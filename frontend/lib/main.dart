@@ -8,6 +8,7 @@ import 'package:frontend/controllers/theme_controller.dart';
 import 'package:frontend/locator.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/themes/app_theme.dart';
+import 'package:frontend/ui/app_text_scale.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:get/get.dart';
 import 'routes/app_pages.dart';
@@ -105,7 +106,6 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     final languageController = Get.find<LanguageController>();
     final themeController = Get.find<ThemeController>();
-
     final previewLocale = DevicePreview.isEnabled(context)
         ? DevicePreview.locale(context)
         : null;
@@ -136,16 +136,19 @@ class _MyAppState extends State<MyApp> {
         builder: (context, child) {
           return DevicePreview.appBuilder(
             context,
-            Stack(
-              children: [
-                const AppBackground(child: SizedBox.expand()),
-                ValueListenableBuilder<String>(
-                  valueListenable: _route,
-                  child: child ?? const SizedBox(),
-                  builder: (context, route, navigator) =>
-                      DesktopAppShell(route: route, child: navigator!),
-                ),
-              ],
+            AppTextScale(
+              controller: themeController,
+              child: Stack(
+                children: [
+                  const AppBackground(child: SizedBox.expand()),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _route,
+                    child: child ?? const SizedBox(),
+                    builder: (context, route, navigator) =>
+                        DesktopAppShell(route: route, child: navigator!),
+                  ),
+                ],
+              ),
             ),
           );
         },
