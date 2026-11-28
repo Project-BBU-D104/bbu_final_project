@@ -20,6 +20,7 @@ class CheckoutCreate(BaseModel):
     checkout_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     customer_id: PositiveId
     payment_type_id: PositiveId
+    currency_id: PositiveId | None = None
     expected_total: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     sale_items: list[CheckoutLine] = Field(min_length=1)
 

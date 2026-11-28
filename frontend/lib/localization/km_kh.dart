@@ -1,4 +1,5 @@
 const Map<String, String> kmKH = {
+  "In cart: @quantity": "ក្នុងរទេះ៖ @quantity",
   "Available: @qty": "មានស្តុក៖ @qty",
   "Retry checkout": "ព្យាយាមទូទាត់ម្ដងទៀត",
   "Review checkout": "ពិនិត្យការទូទាត់",

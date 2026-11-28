@@ -75,6 +75,28 @@ void main() {
       expect(ctr.selectedPaymentType.value, isNull);
     },
   );
+  test('catalog and refreshed cart use the quoted riel price', () async {
+    final product = saleProductJson(1, 'Water')
+      ..['sale_price'] = 2
+      ..['pos_price'] = 8000
+      ..['pos_currency'] = {'id': 2, 'code': 'KHR', 'symbol': '៛'};
+    final sales = SaleTestSaleService()
+      ..categories = [
+        {'products': [product]},
+      ];
+    final ctr = SaleController(service: sales, productService: Products());
+    await ctr.loadProductCategories();
+    final tile = ctr.categories.single['products'].single;
+    expect(tile['sale_price'], 8000);
+    expect(ctr.currency.value?['code'], 'KHR');
+    ctr.addProduct(tile);
+    expect(ctr.subtotal, 8000);
+    product['pos_price'] = 8100;
+    await ctr.loadProductCategories();
+    expect(ctr.subtotal, 8100);
+    expect(ctr.totalItems, 1);
+  });
+
   test('optional barcode enrichment failure still shows products', () async {
     final sales = SaleTestSaleService()
       ..categories = [

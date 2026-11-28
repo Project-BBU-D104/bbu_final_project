@@ -33,6 +33,27 @@ def purchase(session, seed):
     return request, user.id, product.id, a, b
 
 
+def test_catalog_and_checkout_convert_usd_to_riel(session, seed, purchase, monkeypatch):
+    from app.models import Currency
+    from app.routes.api import product_category
+
+    request, user, *_ = purchase
+    riel = Currency(name="Riel", code="KHR", symbol="KHR", exchange_rate=4000)
+    session.add(riel)
+    session.commit()
+    monkeypatch.setattr(product_category, "engine", session.get_bind())
+    product, = product_category.get_product_category()[0]["products"]
+    assert product["pos_price"] == 8000
+    assert product["pos_currency"]["id"] == riel.id
+    request = CheckoutCreate(**(request.model_dump() | {
+        "currency_id": riel.id, "expected_total": "24000.00",
+    }))
+    receipt = checkout_sale(session, request, user)
+    assert receipt.lines[0].sale_price == 8000
+    assert receipt.total == 24000
+    assert session.get(Sale, receipt.sale_id).currency_code == "KHR"
+
+
 def counts(session):
     return [len(session.exec(select(model)).all())
             for model in (Checkout, Sale, SaleItems, SalePayment)]

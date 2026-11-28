@@ -1,6 +1,8 @@
 from sqlmodel import Session, select
 from app.models.sale import Sale
 from app.models.product import Product
+from app.models.currency import Currency
+from app.crud.sale.pricing import pos_unit_price
 from app.schemas.sale.sale import SaleCreate, SaleUpdate
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -63,7 +65,8 @@ def _locked_lines(session: Session, sale_id: int):
 
 
 def _build_sale_items(
-    session: Session, sale_id: int, sale_items: list[SaleItemCreate]
+    session: Session, sale_id: int, sale_items: list[SaleItemCreate],
+    currency: Currency | None = None,
 ) -> tuple[list[SaleItems], Decimal]:
     items = []
     subtotal = Decimal("0.00")
@@ -89,14 +92,16 @@ def _build_sale_items(
     for item in sale_items:
         product = products[item.product_id]
         warehouse_id = _decrease_warehouse_stock(session, product, item)
-        line_subtotal = product.sale_price * item.qty
+        unit_price = (pos_unit_price(product.sale_price, product.currency, currency)
+                      if currency else product.sale_price)
+        line_subtotal = unit_price * item.qty
         subtotal += line_subtotal
         items.append(SaleItems(
             sale_id=sale_id,
             product_id=product.id,
             warehouse_id=warehouse_id,
             qty=item.qty,
-            sale_price=product.sale_price,
+            sale_price=unit_price,
             subtotal=line_subtotal,
         ))
 
@@ -140,7 +145,7 @@ def generate_invoice_no(session: Session) -> str:
     return f"{prefix}{next_number:03d}"
 
 
-def _stage_sale(session: Session, sale: SaleCreate) -> Sale:
+def _stage_sale(session: Session, sale: SaleCreate, currency: Currency | None = None) -> Sale:
     sale_data = sale.model_dump(
         exclude={"sale_items"},
         exclude_none=True,
@@ -148,9 +153,12 @@ def _stage_sale(session: Session, sale: SaleCreate) -> Sale:
     invoice_no = (sale_data.get("invoice_no") or "").strip()
     sale_data["invoice_no"] = invoice_no or generate_invoice_no(session)
     db_sale = Sale.model_validate(sale_data)
+    if currency:
+        db_sale.currency_code = currency.code
+        db_sale.currency_symbol = currency.symbol
     session.add(db_sale)
     session.flush()
-    items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items)
+    items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items, currency)
     db_sale.sale_items.extend(items)
     _set_sale_totals(db_sale)
     session.flush()
@@ -214,7 +222,12 @@ def update_sale(session: Session, sale_id: int, sale: SaleUpdate):
             for old_item in old_items:
                 _restore_warehouse_stock(session, old_item)
 
-            items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items)
+            currency = None
+            if db_sale.currency_code:
+                currency = session.exec(select(Currency).where(Currency.code == db_sale.currency_code)).first()
+                if currency is None:
+                    raise HTTPException(400, "Original sale currency is unavailable.")
+            items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items, currency)
             for old_item in old_items:
                 session.delete(old_item)
             session.add_all(items)

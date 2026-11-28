@@ -1,4 +1,5 @@
 const Map<String, String> enUS = {
+  "In cart: @quantity": "In cart: @quantity",
   "Available: @qty": "Available: @qty",
   "Retry checkout": "Retry checkout",
   "Review checkout": "Review checkout",

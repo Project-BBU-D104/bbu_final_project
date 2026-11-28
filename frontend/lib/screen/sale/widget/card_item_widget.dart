@@ -33,7 +33,9 @@ class CardItemWidget extends StatelessWidget {
         ? 'Sold out'.tr
         : rows.length == 1
         ? '${rows.first['warehouse_name']} · ${rows.first['qty']}'
-        : 'Select warehouse'.tr;
+        : 'Available: @qty'.trParams({
+            'qty': rows.fold<int>(0, (total, row) => total + (row['qty'] as int)).toString(),
+          });
     final tap = rows.isEmpty || soldOut ? null : onTap;
     return Semantics(
       button: true,
@@ -67,7 +69,7 @@ class CardItemWidget extends StatelessWidget {
                 maxLines: grid ? 1 : null,
                 overflow: grid ? TextOverflow.ellipsis : null,
               ),
-              Text('Quantity: @quantity'.trParams({'quantity': '$quantity'})),
+              Text('In cart: @quantity'.trParams({'quantity': '$quantity'})),
             ];
             if (grid) {
               return Column(

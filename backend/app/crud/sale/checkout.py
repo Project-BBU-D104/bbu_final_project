@@ -6,9 +6,10 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
+from app.crud.sale.pricing import pos_currency
 from app.crud.sale.sale import _stage_sale
 from app.crud.sale.sale_payment import _stage_sale_payment
-from app.models import Checkout, Customer, PaymentType
+from app.models import Checkout, Customer, PaymentType, User
 from app.schemas.sale.checkout import CheckoutCreate, CheckoutReceipt, ReceiptLine
 from app.schemas.sale.sale import SaleCreate
 from app.schemas.sale.sale_payment import SalePaymentCreate
@@ -17,7 +18,7 @@ from app.schemas.sale.sale_payment import SalePaymentCreate
 def checkout_sale(session: Session, request: CheckoutCreate, user_id: int) -> CheckoutReceipt:
     lines = sorted(request.sale_items, key=lambda r: (r.product_id, r.warehouse_id))
     items = [line.model_dump() for line in lines]
-    canonical = request.model_dump(mode="json") | {
+    canonical = request.model_dump(mode="json", exclude_none=True) | {
         "sale_items": items, "expected_total": format(request.expected_total, ".2f"),
     }
     digest = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode()).hexdigest()
@@ -44,11 +45,16 @@ def checkout_sale(session: Session, request: CheckoutCreate, user_id: int) -> Ch
             raise HTTPException(400, "Selected customer no longer exists.")
         if method is None or not method.status:
             raise HTTPException(400, "Selected payment type is unavailable.")
+        currency = None
+        if request.currency_id is not None:
+            currency = pos_currency(session, session.get(User, user_id).system_configuration_id)
+            if currency is None or request.currency_id != currency.id:
+                raise HTTPException(400, "Sale currency changed. Refresh the cart.")
         now = datetime.now(timezone.utc)
         sale = _stage_sale(session, SaleCreate(
             user_id=user_id, customer_id=customer.id, payment_method=method.name,
             invoice_no=request.checkout_id, sale_items=items, sale_date=now, status="completed",
-        ))
+        ), currency)
         if sale.total_amount != request.expected_total:
             raise HTTPException(400, "Cart prices have changed. Review the updated total.")
         sale.invoice_no = f"POS-{sale.id}"

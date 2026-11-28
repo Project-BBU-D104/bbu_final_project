@@ -102,6 +102,7 @@ void main() {
       ],
     });
     await pumpSalesPage(tester, SaleScreen(), size: const Size(1440, 900));
+    expect(find.text('Available: 2'), findsOneWidget);
     await tester.tap(find.text('Bread'));
     expect(ctr.cart, isEmpty);
     await tester.tap(find.text('Water'));

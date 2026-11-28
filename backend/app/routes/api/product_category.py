@@ -1,4 +1,9 @@
-from fastapi import APIRouter
+from typing import Annotated
+from fastapi import APIRouter, Depends
+from sqlmodel import Session, select
+from app.crud.sale.pricing import pos_currency, pos_unit_price
+from app.models import Currency, User
+from app.security import get_current_user
 from sqlalchemy import text
 from database import engine
 
@@ -8,7 +13,7 @@ router = APIRouter(
 )
 
 @router.get("/")
-def get_product_category():
+def get_product_category(user: Annotated[User, Depends(get_current_user)] = None):
 
     sql = text("""
         SELECT
@@ -18,6 +23,7 @@ def get_product_category():
             p.name AS product_name,
             p.photo,
             p.sale_price,
+            p.currency_id,
             p.barcode,
             w.id AS warehouse_id,
             w.name AS warehouse_name,
@@ -36,12 +42,17 @@ def get_product_category():
             p.name,
             p.photo,
             p.sale_price,
-            p.barcode, w.id, w.name
+            p.currency_id, p.barcode, w.id, w.name
         ORDER BY c.id, p.id, w.id
     """)
 
-    with engine.connect() as conn:
-        result = conn.execute(sql).mappings().all()
+    with Session(engine) as session:
+        result = session.execute(sql).mappings().all()
+        if not result:
+            return []
+        target = pos_currency(session, user.system_configuration_id if user else None)
+        currencies = {row.id: row for row in session.exec(select(Currency)).all()}
+        display_currency = {"id": target.id, "code": target.code, "symbol": target.symbol}
 
     categories = {}
     products = {}
@@ -62,6 +73,8 @@ def get_product_category():
                 "name": row["product_name"],
                 "photo": row["photo"],
                 "sale_price": row["sale_price"],
+                "pos_price": pos_unit_price(row["sale_price"], currencies[row["currency_id"]], target),
+                "pos_currency": display_currency,
                 "barcode": row["barcode"],
                 "qty": 0,
                 "warehouse_availability": [],

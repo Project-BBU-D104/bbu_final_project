@@ -165,6 +165,7 @@ class SaleController extends GetxController {
       if (response is! List) throw const FormatException('Expected list');
       {
         final currencies = List<Map<String, dynamic>>.from(response);
+        if (_catalog?.values.firstOrNull?['pos_currency'] != null) return;
         currency.value =
             currencies.firstWhereOrNull((c) => c['is_default'] == true) ??
             currencies.firstOrNull;
@@ -255,7 +256,11 @@ class SaleController extends GetxController {
             final product = Map<String, dynamic>.from(rawProduct);
             final id = int.tryParse(product['id']?.toString() ?? '');
             if (id == null) throw const FormatException('Invalid product ID');
-            return {...product, 'id': id};
+            return {
+              ...product,
+              'id': id,
+              if (product['pos_price'] != null) 'sale_price': product['pos_price'],
+            };
           }).toList();
           return category;
         }).toList();
@@ -265,6 +270,11 @@ class SaleController extends GetxController {
             for (final product in category['products'])
               product['id'] as int: product as Map<String, dynamic>,
         };
+        final displayCurrency = _catalog!.values.firstOrNull?['pos_currency'];
+        if (displayCurrency is Map<String, dynamic>) {
+          currency.value = displayCurrency;
+          currencyLoadError.value = '';
+        }
         categories.value = categoryList;
         if (cart.isNotEmpty) {
           final limits = {
@@ -278,6 +288,10 @@ class SaleController extends GetxController {
             for (final entry in cart.entries)
               entry.key: {
                 ...entry.value,
+                if (_catalog![entry.key.$1] case final product?) ...{
+                  'sale_price': product['sale_price'],
+                  'pos_currency': product['pos_currency'],
+                },
                 'available_qty': limits[entry.key] ?? 0,
               },
           });
@@ -475,6 +489,8 @@ class SaleController extends GetxController {
           'checkout_id': id,
           'customer_id': customer['id'],
           'payment_type_id': paymentType['id'],
+          if (confirmedProducts.first['pos_currency'] case final Map currency)
+            'currency_id': currency['id'],
           'expected_total': total.toStringAsFixed(2),
           'sale_items': [
             for (final p in confirmedProducts)
