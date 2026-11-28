@@ -41,7 +41,7 @@ class _QuietSaleController extends SaleController {
     : super(service: sales, productService: SaleTestProductService());
   @override
   // ignore: must_call_super
-  void onInit() {}
+  void onInit() => seedSaleCurrency(this);
 }
 
 Future<void> _pumpWriteShell(
@@ -258,6 +258,39 @@ void main() {
     );
   }
 
+  testWidgets('uncertain atomic checkout invalidates cached history', (
+    tester,
+  ) async {
+    final sales = _IntegrationSales();
+    await SaleListController(service: sales).onGetSaleList();
+    final held = Completer<dynamic>();
+    sales.heldCreate = held;
+    final ctr = SaleController(service: sales);
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    await pumpSalesPage(tester, const Scaffold());
+    final checkout = ctr.onPayment();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pump();
+    final during = SaleListController(service: sales)..onInit();
+    await tester.pump();
+    expect(sales.reads, 1);
+    held.completeError(Exception('offline'));
+    await tester.pumpAndSettle();
+    await checkout;
+    final after = SaleListController(service: sales)..onInit();
+    await tester.pump();
+    expect(sales.reads, 2);
+    expect(sales.deleteCalls, isEmpty);
+    expect(ctr.totalItems, 1);
+    during.onClose();
+    after.onClose();
+    ctr.onClose();
+  });
+
   testWidgets('successful checkout invalidates history loaded during payment', (
     tester,
   ) async {
@@ -268,6 +301,7 @@ void main() {
       service: sales,
       productService: SaleTestProductService(),
     );
+    seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};

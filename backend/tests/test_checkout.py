@@ -51,7 +51,10 @@ def test_catalog_and_checkout_convert_usd_to_riel(session, seed, purchase, monke
     receipt = checkout_sale(session, request, user)
     assert receipt.lines[0].sale_price == 8000
     assert receipt.total == 24000
-    assert session.get(Sale, receipt.sale_id).currency_code == "KHR"
+    sale = session.get(Sale, receipt.sale_id)
+    assert sale.currency_code == "KHR"
+    assert sale.sale_items[0].original_currency_code == "USD"
+    assert sale.sale_items[0].original_unit_price == Decimal("2.00")
 
 
 def counts(session):

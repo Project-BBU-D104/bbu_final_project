@@ -7,6 +7,7 @@ import 'package:frontend/controllers/sale/sale_controller.dart';
 import 'package:frontend/screen/sale/sale_screen/sale_screen.dart';
 import 'package:frontend/screen/sale/current_sale/current_sale_screen.dart';
 import 'package:frontend/screen/sale/widget/payment_success_widget.dart';
+import 'package:frontend/screen/sale/widget/payment_footer_widget.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/localization/app_translation.dart';
 import 'package:frontend/themes/app_theme.dart';
@@ -20,7 +21,7 @@ class NavigationSaleController extends SaleController {
     : super(service: sales, productService: SaleTestProductService());
   @override
   // ignore: must_call_super
-  void onInit() {}
+  void onInit() => seedSaleCurrency(this);
 }
 
 void main() {
@@ -63,7 +64,6 @@ void main() {
     expect(sales.requests, hasLength(1));
     expect(Get.currentRoute, '/payment-success');
   });
-
   testWidgets('leaving a sale with selected products requires confirmation', (
     tester,
   ) async {
@@ -100,7 +100,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Leave sale?'), findsOneWidget);
+    expect(find.text('Confirm'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, '/sale');
@@ -108,7 +108,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Leave sale?'), findsOneWidget);
+    expect(find.text('Confirm'), findsOneWidget);
     await tester.tap(find.text('Leave'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, '/home');
@@ -119,7 +119,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(Get.currentRoute, '/home');
-    expect(find.text('Leave sale?'), findsNothing);
+    expect(find.text('Confirm'), findsNothing);
   });
 
   testWidgets('sell through current cart confirmation receipt and back', (
@@ -171,15 +171,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Water'));
     await tester.pump();
-    await tester.tap(find.textContaining('Continue'));
+    await tester.tap(find.byType(PaymentFooterWidget));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, '/current-sale');
     expect(find.byType(CustomAppBar), findsOneWidget);
-    await tester.ensureVisible(find.text('Back to products'));
-    await tester.tap(find.text('Back to products'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(ctr.totalItems, 1);
-    await tester.tap(find.textContaining('Continue'));
+    await tester.tap(find.byType(PaymentFooterWidget));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Payment'));
     await tester.tap(find.text('Payment'));

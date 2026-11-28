@@ -68,13 +68,16 @@ def get_product_category(user: Annotated[User, Depends(get_current_user)] = None
             }
 
         if row["product_id"] not in products:
+            source = currencies[row["currency_id"]]
             product = {
                 "id": row["product_id"],
                 "name": row["product_name"],
                 "photo": row["photo"],
                 "sale_price": row["sale_price"],
-                "pos_price": pos_unit_price(row["sale_price"], currencies[row["currency_id"]], target),
+                "pos_price": pos_unit_price(row["sale_price"], source, target),
                 "pos_currency": display_currency,
+                "currency_id": source.id,
+                "currency": {"id": source.id, "name": source.name, "code": source.code, "symbol": source.symbol},
                 "barcode": row["barcode"],
                 "qty": 0,
                 "warehouse_availability": [],

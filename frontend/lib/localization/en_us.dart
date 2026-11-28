@@ -46,11 +46,22 @@ const Map<String, String> enUS = {
   "Add @name, quantity @quantity": "Add @name, quantity @quantity",
   "Select payment type": "Select payment type",
   "Payment successful": "Payment successful",
+  "Your payment has been recorded.": "Your payment has been recorded.",
+  "Receipt details": "Receipt details",
   "Current Sale": "Current Sale",
   "Order Summary": "Order Summary",
   "Transaction ID": "Transaction ID",
   "Export Receipt": "Export Receipt",
   "Continue · @quantity · @total": "Continue · @quantity · @total",
+  "Continue": "Continue",
+  "List view": "List view",
+  "Layout": "Layout",
+  "Grid view": "Grid view",
+  "Columns: @count": "Columns: @count",
+  "@count columns": "@count columns",
+  "Qty: @quantity": "Qty: @quantity",
+  "Amount: @amount": "Amount: @amount",
+  "Exchange rate: @rate": "Exchange rate: @rate",
   "Loading payment types...": "Loading payment types...",
   "Increase quantity": "Increase quantity",
   "Field": "Field",
@@ -61,6 +72,14 @@ const Map<String, String> enUS = {
 
   "Unable to load currency. Please try again.":
       "Unable to load currency. Please try again.",
+  "Unable to load the configured sale currency. Please check system configuration and retry.":
+      "Unable to load the configured sale currency. Please check system configuration and retry.",
+  "Unable to calculate the sale total. Check product currencies and exchange rates.":
+      "Unable to calculate the sale total. Check product currencies and exchange rates.",
+  "Prices or exchange rates changed. Reload and review the total before paying.":
+      "Prices or exchange rates changed. Reload and review the total before paying.",
+  "The server must be updated before this sale can be paid.":
+      "The server must be updated before this sale can be paid.",
   "Unable to complete payment. Please try again.":
       "Unable to complete payment. Please try again.",
   "Charge @amount to @customer using @method?":
@@ -255,7 +274,6 @@ const Map<String, String> enUS = {
   "Cancel": "Cancel",
   "true": "true",
   "false": "false",
-  "Leave sale?": "Leave sale?",
   "You have selected products. Are you sure you want to leave?":
       "You have selected products. Are you sure you want to leave?",
   "Leave": "Leave",
@@ -446,6 +464,8 @@ const Map<String, String> enUS = {
   'Select Language': 'Select Language',
   'Recent Purchase Order': 'Recent Purchase Order',
   'Recent Sale Order': 'Recent Sale Order',
+  'Unable to open sale. Please try again.':
+      'Unable to open sale. Please try again.',
   'View All': 'View All',
   'Login': 'Login',
   'Enter username': 'Enter username',

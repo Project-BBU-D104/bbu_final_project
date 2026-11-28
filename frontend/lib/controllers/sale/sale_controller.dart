@@ -1,18 +1,23 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:frontend/controllers/search_controller.dart';
+import 'package:frontend/constants/enum.dart';
 import 'package:frontend/controllers/sale/sale_list_controller.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/global.dart';
 import 'package:frontend/services/main_service/customer_service.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/currency_service.dart';
 import 'package:frontend/services/main_service/payment_type_service.dart';
 import 'package:frontend/services/main_service/product_service.dart';
-import 'dart:math';
-import 'package:frontend/constants/enum.dart';
-import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/sale_service.dart';
+import 'package:frontend/services/main_service/system_configuration_service.dart';
+import 'package:frontend/services/storage_service.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/barcode_utils.dart';
 import 'package:frontend/utils/currency_formatter.dart';
+import 'package:frontend/utils/sale_currency_calculator.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
 
@@ -23,11 +28,16 @@ class SaleController extends GetxController {
     CustomerService? customerService,
     CurrencyService? currencyService,
     PaymentTypeService? paymentTypeService,
+    IStorageService? storageService,
+    SystemConfigurationService? configurationService,
   }) : service = service ?? SaleService(),
        productService = productService ?? ProductService(),
        customerService = customerService ?? CustomerService(),
        currencyService = currencyService ?? CurrencyService(),
-       paymentTypeService = paymentTypeService ?? PaymentTypeService();
+       paymentTypeService = paymentTypeService ?? PaymentTypeService(),
+       _storageService = storageService,
+       configurationService =
+           configurationService ?? SystemConfigurationService();
 
   final SaleService service;
   final ProductService productService;
@@ -36,13 +46,25 @@ class SaleController extends GetxController {
   final PaymentTypeService paymentTypeService;
 
   Map<int, Map<String, dynamic>>? _catalog;
+  final SystemConfigurationService configurationService;
+  final IStorageService? _storageService;
+  IStorageService get _localStorage => _storageService ?? storage;
+  Map<String, dynamic>? get _quotedCurrency =>
+      _catalog?.values.firstOrNull?['pos_currency'] as Map<String, dynamic>?;
+
   final categories = <Map<String, dynamic>>[].obs;
   final customers = <Map<String, dynamic>>[].obs;
   final paymentTypes = <Map<String, dynamic>>[].obs;
+  final currencies = <Map<String, dynamic>>[].obs;
   final currency = Rxn<Map<String, dynamic>>();
   final selectedCustomer = Rxn<Map<String, dynamic>>();
   final selectedPaymentType = Rxn<Map<String, dynamic>>();
   final cart = <(int, int), Map<String, dynamic>>{}.obs;
+
+  /// Null keeps the adaptive default until the user chooses a layout.
+  final productGridView = RxnBool();
+  final productGridColumns = 2.obs;
+  Future<void> _layoutSave = Future.value();
   final isLoading = false.obs;
   final isCustomersLoading = false.obs;
   final isPaymentTypesLoading = false.obs;
@@ -54,6 +76,7 @@ class SaleController extends GetxController {
   final paymentTypesLoadError = ''.obs;
   final currencyLoadError = ''.obs;
   final checkoutError = ''.obs;
+  final needsPriceRefresh = false.obs;
   final isConfirmingPayment = false.obs;
   bool get checkoutBusy =>
       isConfirmingPayment.value || isProcessingPayment.value;
@@ -61,14 +84,14 @@ class SaleController extends GetxController {
   String? _owner;
   final checkoutConflict = false.obs;
   String? get _scope {
-    final id = storage.lastUserLoginRead['user']?['id'];
+    final id = _localStorage.lastUserLoginRead['user']?['id'];
     return id == null ? null : '${service.baseUrl}|$id';
   }
 
   bool get hasPendingCheckout => _pending.value != null && _owner == _scope;
   bool get cartLocked => checkoutBusy || hasPendingCheckout;
   Map<String, dynamic> get _entries => Map<String, dynamic>.from(
-    storage.readStorage<Map>(StorageKey.pendingCheckouts) ?? {},
+    _localStorage.readStorage<Map>(StorageKey.pendingCheckouts) ?? {},
   );
 
   void restorePendingCheckout() {
@@ -84,7 +107,7 @@ class SaleController extends GetxController {
     } else {
       entries[owner] = entry;
     }
-    await storage.writeStorage(StorageKey.pendingCheckouts, entries);
+    await _localStorage.writeStorage(StorageKey.pendingCheckouts, entries);
     if (_scope == owner) {
       _owner = owner;
       _pending.value = entry;
@@ -110,7 +133,27 @@ class SaleController extends GetxController {
       cart.isNotEmpty &&
       cart.values.every((row) => row['qty'] <= row['available_qty']) &&
       selectedCustomer.value != null &&
-      selectedPaymentType.value != null;
+      selectedPaymentType.value != null &&
+      !needsPriceRefresh.value &&
+      subtotal != null &&
+      subtotal! > 0;
+
+  /// Exchange rates share a base, so their ratio gives riel per US dollar.
+  double? get usdToKhrRate {
+    double? rateFor(String code) {
+      final row = currencies.firstWhereOrNull(
+        (item) => item['code']?.toString().trim().toUpperCase() == code,
+      );
+      final rate = double.tryParse(row?['exchange_rate']?.toString() ?? '');
+      return rate != null && rate.isFinite && rate > 0 ? rate : null;
+    }
+
+    final usd = rateFor('USD');
+    final khr = rateFor('KHR');
+    if (usd == null || khr == null) return null;
+    final result = khr / usd;
+    return result.isFinite && result > 0 ? result : null;
+  }
 
   @override
   void onClose() {
@@ -151,27 +194,84 @@ class SaleController extends GetxController {
   void onInit() {
     super.onInit();
     restorePendingCheckout();
+    loadProductLayout();
     loadProductCategories();
     loadCustomers();
     loadPaymentTypes();
     loadCurrency();
   }
 
-  /// The sale grid and cart total are priced in the shop's default currency.
+  void loadProductLayout() {
+    final saved = _localStorage.readStorage<dynamic>(StorageKey.saleLayout);
+    if (saved is! Map) return;
+    final grid = saved['grid'];
+    final columns = saved['columns'];
+    if (grid is bool) productGridView.value = grid;
+    if (columns is int &&
+        columns >= 2 &&
+        columns <= AppTokens.saleGridMaxColumns) {
+      productGridColumns.value = columns;
+    }
+  }
+
+  Future<void> setProductLayout({required bool grid, int? columns}) {
+    if (columns != null &&
+        (columns < 2 || columns > AppTokens.saleGridMaxColumns)) {
+      return Future.value();
+    }
+    if (columns != null) productGridColumns.value = columns;
+    productGridView.value = grid;
+    final preference = {'grid': grid, 'columns': productGridColumns.value};
+    _layoutSave = _layoutSave
+        .then(
+          (_) => _localStorage.writeStorage(StorageKey.saleLayout, preference),
+        )
+        .catchError((Object error) {
+          debugPrint('Unable to save sale layout: $error');
+        });
+    return _layoutSave;
+  }
+
+  /// Load the currency selected in the signed-in user's system configuration.
   Future<void> loadCurrency() async {
     currencyLoadError.value = '';
     try {
-      final response = await currencyService.getCurrencies();
-      if (response is! List) throw const FormatException('Expected list');
-      {
-        final currencies = List<Map<String, dynamic>>.from(response);
-        if (_catalog?.values.firstOrNull?['pos_currency'] != null) return;
-        currency.value =
-            currencies.firstWhereOrNull((c) => c['is_default'] == true) ??
-            currencies.firstOrNull;
+      final user = _localStorage.lastUserLoginRead['user'];
+      final configId = user is Map
+          ? int.tryParse(user['system_configuration_id']?.toString() ?? '')
+          : null;
+      if (configId == null) {
+        throw const FormatException('Missing system configuration');
       }
+      final results = await Future.wait([
+        currencyService.getCurrencies(),
+        configurationService.getSystemConfigurationById(configId),
+      ]);
+      final response = results[0];
+      final config = results[1];
+      if (response is! List || config is! Map) {
+        throw const FormatException('Invalid currency configuration');
+      }
+      final configured = config['default_currency'];
+      final id = configured is Map
+          ? configured['id']
+          : config['default_currency_id'];
+      final rows = List<Map<String, dynamic>>.from(response);
+      final selected = rows.firstWhereOrNull(
+        (row) => id != null && row['id']?.toString() == id.toString(),
+      );
+      if (selected == null) {
+        throw const FormatException('Configured currency missing');
+      }
+      currencies.assignAll(rows);
+      currency.value = _quotedCurrency ?? selected;
     } catch (error) {
-      currencyLoadError.value = 'Unable to load currency. Please try again.'.tr;
+      currencies.clear();
+      currency.value = _quotedCurrency;
+      if (_quotedCurrency != null) return;
+      currencyLoadError.value =
+          'Unable to load the configured sale currency. Please check system configuration and retry.'
+              .tr;
     }
   }
 
@@ -259,12 +359,13 @@ class SaleController extends GetxController {
             return {
               ...product,
               'id': id,
-              if (product['pos_price'] != null) 'sale_price': product['pos_price'],
+              if (product['pos_price'] != null)
+                'sale_price': product['pos_price'],
             };
           }).toList();
           return category;
         }).toList();
-        await _mergeProductBarcodes(categoryList);
+        await _mergeProductDetails(categoryList);
         _catalog = {
           for (final category in categoryList)
             for (final product in category['products'])
@@ -290,6 +391,9 @@ class SaleController extends GetxController {
                 ...entry.value,
                 if (_catalog![entry.key.$1] case final product?) ...{
                   'sale_price': product['sale_price'],
+                  'currency_id': product['currency_id'],
+                  'currency': product['currency'],
+                  'pos_price': product['pos_price'],
                   'pos_currency': product['pos_currency'],
                 },
                 'available_qty': limits[entry.key] ?? 0,
@@ -304,9 +408,8 @@ class SaleController extends GetxController {
     }
   }
 
-  /// The product-category endpoint does not always return the barcode.
-  /// Merge barcodes from the product endpoint so barcode search works.
-  Future<void> _mergeProductBarcodes(
+  /// Older product-category APIs omit barcodes and product currencies.
+  Future<void> _mergeProductDetails(
     List<Map<String, dynamic>> categoryList,
   ) async {
     try {
@@ -314,6 +417,7 @@ class SaleController extends GetxController {
       if (response is! List) return;
 
       final barcodes = <int, String>{};
+      final currenciesByProduct = <int, Map<String, dynamic>>{};
 
       for (final product in response) {
         if (product is! Map) continue;
@@ -323,6 +427,10 @@ class SaleController extends GetxController {
 
         if (id != null && barcode.isNotEmpty) {
           barcodes[id] = barcode;
+        }
+        final productCurrency = product['currency'];
+        if (id != null && productCurrency is Map) {
+          currenciesByProduct[id] = Map<String, dynamic>.from(productCurrency);
         }
       }
 
@@ -338,6 +446,10 @@ class SaleController extends GetxController {
 
           if (barcode != null) {
             product['barcode'] = barcode;
+          }
+          final productCurrency = currenciesByProduct[id];
+          if (product['currency'] == null && productCurrency != null) {
+            product['currency'] = productCurrency;
           }
         }
       }
@@ -359,6 +471,21 @@ class SaleController extends GetxController {
       return [];
     }
     return rows.cast<Map<String, dynamic>>();
+  }
+
+  /// Return the product's own currency, without guessing when it is missing.
+  Map<String, dynamic>? currencyForProduct(Map<String, dynamic> product) {
+    final quote = product['pos_currency'];
+    if (quote is Map<String, dynamic>) return quote;
+    final raw = product['currency'];
+    final productCurrency = raw is Map ? Map<String, dynamic>.from(raw) : null;
+    final id = product['currency_id'] ?? productCurrency?['id'];
+    final known = currencies.firstWhereOrNull(
+      (row) => id != null && row['id']?.toString() == id.toString(),
+    );
+    if (known != null) return {...?productCurrency, ...known};
+    if (productCurrency?['symbol'] != null) return productCurrency;
+    return null;
   }
 
   void addProduct(Map<String, dynamic> product, {int? warehouseId}) {
@@ -405,16 +532,63 @@ class SaleController extends GetxController {
     (total, product) => total + (product['qty'] as int),
   );
 
-  double get subtotal => cart.values.fold<double>(
-    0,
-    (total, product) =>
-        total +
-        (double.tryParse(product['sale_price']?.toString() ?? '') ?? 0) *
-            (product['qty'] as int),
-  );
+  BigInt? get _subtotalMinor {
+    final target = currency.value;
+    if (target == null || target['id'] == null || target['code'] == null) {
+      return null;
+    }
+    var total = BigInt.zero;
+    for (final product in cart.values) {
+      final qty = product['qty'];
+      if (qty is! int || qty <= 0) return null;
+      final quote = product['pos_currency'];
+      if (quote != null && (quote is! Map || quote['id'] != target['id'])) {
+        return null;
+      }
+      // Quoted units are already rounded in the sale currency.
+      final quoted = quote != null;
+      final unit = SaleCurrencyCalculator.convertedLineMinor(
+        price: quoted ? product['pos_price'] : product['sale_price'],
+        quantity: 1,
+        source: quoted
+            ? const {'exchange_rate': 1}
+            : currencyForProduct(product),
+        target: quoted ? {...target, 'exchange_rate': 1} : target,
+      );
+      if (unit == null) return null;
+      total += unit * BigInt.from(qty);
+    }
+    final max = SaleCurrencyCalculator.decimalPlaces(target) == 0
+        ? BigInt.parse('9999999999')
+        : BigInt.parse('999999999999');
+    return total <= max ? total : null;
+  }
+
+  String? get confirmedSubtotal {
+    final target = currency.value;
+    final total = _subtotalMinor;
+    if (target == null || total == null) return null;
+    return SaleCurrencyCalculator.formatMinor(
+      total,
+      SaleCurrencyCalculator.decimalPlaces(target),
+    );
+  }
+
+  double? get subtotal => double.tryParse(confirmedSubtotal ?? '');
 
   void onCurrentSale() {
     Get.toNamed(AppRoutes.currentSale);
+  }
+
+  Future<void> refreshSalePrices() async {
+    if (checkoutBusy) return;
+    await Future.wait([loadCurrency(), loadProductCategories()]);
+    if (currencyLoadError.value.isEmpty &&
+        productLoadError.value.isEmpty &&
+        subtotal != null) {
+      needsPriceRefresh.value = false;
+      checkoutError.value = '';
+    }
   }
 
   Future<void> onPayment() async {
@@ -449,7 +623,7 @@ class SaleController extends GetxController {
       final confirmedProducts = selectedProducts
           .map((row) => Map<String, dynamic>.from(row))
           .toList();
-      final total = subtotal;
+      final total = subtotal!;
       final displayCurrency = currency.value;
       final method = paymentType['name']?.toString() ?? '';
       final confirmed = await Get.dialog<bool>(
@@ -489,8 +663,7 @@ class SaleController extends GetxController {
           'checkout_id': id,
           'customer_id': customer['id'],
           'payment_type_id': paymentType['id'],
-          if (confirmedProducts.first['pos_currency'] case final Map currency)
-            'currency_id': currency['id'],
+          'currency_id': displayCurrency!['id'],
           'expected_total': total.toStringAsFixed(2),
           'sale_items': [
             for (final p in confirmedProducts)
@@ -524,10 +697,19 @@ class SaleController extends GetxController {
         receipt = await service.checkout(request);
       } on ApiException catch (error) {
         if (_scope != owner) return;
+        if (error.statusCode >= 500) SaleListController.invalidateCache();
         checkoutError.value = error.message;
-        if (error.statusCode == 404) {
+        if ((error.statusCode == 404 &&
+                error.message.toLowerCase() == 'not found') ||
+            (error.statusCode == 405 &&
+                error.message.toLowerCase() == 'method not allowed')) {
           checkoutError.value = 'Checkout requires a backend upgrade.'.tr;
-        } else if ([400, 422].contains(error.statusCode)) {
+        } else if ([400, 404, 422].contains(error.statusCode)) {
+          if (error.message ==
+                  'Cart prices have changed. Review the updated total.' ||
+              error.message == 'Sale currency changed. Refresh the cart.') {
+            needsPriceRefresh.value = true;
+          }
           await loadProductCategories();
           if (_scope != owner) return;
           _restoreDraft(request);
@@ -557,6 +739,7 @@ class SaleController extends GetxController {
         arguments: {...receipt, 'currency': entry['currency']},
       );
     } catch (_) {
+      SaleListController.invalidateCache();
       checkoutError.value = 'Unable to complete payment. Please try again.'.tr;
     } finally {
       isProcessingPayment.value = false;

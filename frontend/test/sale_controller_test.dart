@@ -32,6 +32,28 @@ void main() {
     Get.testMode = true;
   });
   tearDown(Get.reset);
+  test('loads USD to KHR rate from both currency records', () async {
+    final currencies = SaleTestCurrencyService()
+      ..rows = [
+        {'code': 'USD', 'exchange_rate': '2', 'is_default': true},
+        {'code': 'KHR', 'exchange_rate': 8000},
+      ];
+    final ctr = SaleController(currencyService: currencies);
+    ctr.currencies.assignAll(currencies.rows);
+    expect(ctr.usdToKhrRate, 4000);
+
+    currencies.rows = [
+      {'code': 'USD', 'exchange_rate': 0},
+      {'code': 'KHR', 'exchange_rate': 4000},
+    ];
+    ctr.currencies.assignAll(currencies.rows);
+    expect(ctr.usdToKhrRate, isNull);
+    currencies.rows = [
+      {'code': 'USD', 'exchange_rate': 1},
+    ];
+    ctr.currencies.assignAll(currencies.rows);
+    expect(ctr.usdToKhrRate, isNull);
+  });
   test(
     'reloaded method and customer selections use current map instances',
     () async {
@@ -82,7 +104,9 @@ void main() {
       ..['pos_currency'] = {'id': 2, 'code': 'KHR', 'symbol': '៛'};
     final sales = SaleTestSaleService()
       ..categories = [
-        {'products': [product]},
+        {
+          'products': [product],
+        },
       ];
     final ctr = SaleController(service: sales, productService: Products());
     await ctr.loadProductCategories();
@@ -122,6 +146,42 @@ void main() {
     await ctr.loadProductCategories();
     expect(ctr.categories, isEmpty);
   });
+  test(
+    'older product responses supply product currency when available',
+    () async {
+      final sales = SaleTestSaleService()
+        ..categories = [
+          {
+            'id': 1,
+            'products': [
+              {...saleProductJson(1, 'Water')}
+                ..remove('currency_id')
+                ..remove('currency'),
+              {...saleProductJson(2, 'Books')}
+                ..remove('currency_id')
+                ..remove('currency'),
+            ],
+          },
+        ];
+      final products = SaleTestProductService()
+        ..rows = [
+          {
+            ...saleProductJson(1, 'Water'),
+            'currency_id': 7,
+            'currency': {'id': 7, 'name': 'Riel', 'symbol': '៛'},
+          },
+        ];
+      final ctr = SaleController(service: sales, productService: products);
+      ctr.currency.value = {'id': 8, 'code': 'USD', 'symbol': r'$'};
+      ctr.currencies.add({'id': 7, 'code': 'KHR', 'symbol': '៛'});
+      await ctr.loadProductCategories();
+      final rows = (ctr.categories.single['products'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(ctr.currencyForProduct(rows.first)?['code'], 'KHR');
+      expect(ctr.currencyForProduct(rows.first)?['symbol'], '៛');
+      expect(ctr.currencyForProduct(rows.last), isNull);
+    },
+  );
   for (final failure in [
     'timeout',
     'malformed',
@@ -147,6 +207,7 @@ void main() {
         service: sales,
         productService: SaleTestProductService(),
       );
+      seedSaleCurrency(ctr);
       ctr.addProduct(product);
       ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
       ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
@@ -232,6 +293,7 @@ void main() {
         },
       ];
       await resumed.loadProductCategories();
+      seedSaleCurrency(resumed);
       resumed.addProduct(product);
       resumed.selectedCustomer.value = {'id': 1};
       resumed.selectedPaymentType.value = {'id': 1};
@@ -248,6 +310,7 @@ void main() {
     (storage as FakeStorageService).values.clear();
     final sales = SaleTestSaleService();
     final ctr = SaleController(service: sales);
+    seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
@@ -291,6 +354,7 @@ void main() {
       final service = Categories();
       final ctr = SaleController(service: service, productService: Products());
       final product = saleProductJson(1, 'Water');
+      seedSaleCurrency(ctr);
       ctr.addProduct(product);
       ctr.addProduct(product);
       service.response = [

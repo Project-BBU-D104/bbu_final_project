@@ -11,6 +11,7 @@ import 'package:frontend/controllers/sale/sale_controller.dart';
 import 'package:frontend/screen/sale/sale_screen/sale_screen.dart';
 import 'package:frontend/screen/payment/sale_with_payment/widget/payment_method_card_widget.dart';
 import 'package:frontend/services/export_service.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:get/get.dart';
 import 'sale_test_support.dart';
 import 'customer_test_support.dart' show setUpCustomerTests;
@@ -20,7 +21,7 @@ class ReviewSaleController extends SaleController {
     : super(service: sales, productService: SaleTestProductService());
   @override
   // ignore: must_call_super
-  void onInit() {}
+  void onInit() => seedSaleCurrency(this);
 }
 
 void main() {
@@ -92,6 +93,33 @@ void main() {
         stored['user'] = user;
       }
     });
+  }
+  for (final status in [404, 405]) {
+    testWidgets(
+      'old server response $status does not retry an unsafe checkout',
+      (tester) async {
+        final sales = SaleTestSaleService()
+          ..createError = ApiException(
+            status,
+            status == 404 ? 'Not Found' : 'Method Not Allowed',
+          );
+        final ctr = ReviewSaleController(sales);
+        seedSaleCurrency(ctr);
+        ctr.addProduct(saleProductJson(1, 'Water'));
+        ctr.selectedCustomer.value = {'id': 1};
+        ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+        await pumpSalesPage(tester, const Scaffold());
+        final action = ctr.onPayment();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        await action;
+        expect(sales.requests, hasLength(1));
+        expect(sales.requests.first.containsKey('invoice_no'), isFalse);
+        expect(sales.createCalls, isEmpty);
+        expect(ctr.totalItems, 1);
+      },
+    );
   }
   testWidgets('mounted method reload and keyboard quantity remain usable', (
     tester,

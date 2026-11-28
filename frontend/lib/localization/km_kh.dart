@@ -46,11 +46,22 @@ const Map<String, String> kmKH = {
   "Add @name, quantity @quantity": "បន្ថែម @name ចំនួន @quantity",
   "Select payment type": "ជ្រើសប្រភេទបង់ប្រាក់",
   "Payment successful": "ការបង់ប្រាក់បានជោគជ័យ",
+  "Your payment has been recorded.": "ការបង់ប្រាក់របស់អ្នកត្រូវបានកត់ត្រា។",
+  "Receipt details": "ព័ត៌មានបង្កាន់ដៃ",
   "Current Sale": "ការលក់បច្ចុប្បន្ន",
   "Order Summary": "សង្ខេបការបញ្ជាទិញ",
   "Transaction ID": "លេខប្រតិបត្តិការ",
   "Export Receipt": "នាំចេញបង្កាន់ដៃ",
   "Continue · @quantity · @total": "បន្ត · @quantity · @total",
+  "Continue": "បន្ត",
+  "List view": "បង្ហាញជាបញ្ជី",
+  "Layout": "ទម្រង់បង្ហាញ",
+  "Grid view": "បង្ហាញជាក្រឡា",
+  "Columns: @count": "ចំនួនជួរឈរ៖ @count",
+  "@count columns": "@count ជួរឈរ",
+  "Qty: @quantity": "ចំនួន៖ @quantity",
+  "Amount: @amount": "ចំនួនទឹកប្រាក់៖ @amount",
+  "Exchange rate: @rate": "អត្រាប្តូរប្រាក់៖ @rate",
   "Loading payment types...": "កំពុងផ្ទុកប្រភេទបង់ប្រាក់...",
   "Increase quantity": "បង្កើនចំនួន",
   "Field": "ប្រអប់",
@@ -61,6 +72,14 @@ const Map<String, String> kmKH = {
 
   "Unable to load currency. Please try again.":
       "មិនអាចផ្ទុករូបិយប័ណ្ណបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  "Unable to load the configured sale currency. Please check system configuration and retry.":
+      "មិនអាចផ្ទុករូបិយប័ណ្ណលក់បានទេ។ សូមពិនិត្យការកំណត់ប្រព័ន្ធ ហើយព្យាយាមម្តងទៀត។",
+  "Unable to calculate the sale total. Check product currencies and exchange rates.":
+      "មិនអាចគណនាតម្លៃសរុបបានទេ។ សូមពិនិត្យរូបិយប័ណ្ណទំនិញ និងអត្រាប្តូរប្រាក់។",
+  "Prices or exchange rates changed. Reload and review the total before paying.":
+      "តម្លៃ ឬអត្រាប្តូរប្រាក់បានផ្លាស់ប្តូរ។ សូមផ្ទុកឡើងវិញ និងពិនិត្យតម្លៃសរុបមុនបង់ប្រាក់។",
+  "The server must be updated before this sale can be paid.":
+      "ត្រូវធ្វើបច្ចុប្បន្នភាពម៉ាស៊ីនមេ មុនពេលអាចបង់ប្រាក់បាន។",
   "Unable to complete payment. Please try again.":
       "មិនអាចបញ្ចប់ការបង់ប្រាក់បានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Charge @amount to @customer using @method?":
@@ -249,7 +268,6 @@ const Map<String, String> kmKH = {
   "Cancel": "បោះបង់",
   "true": "ពិត",
   "false": "មិនពិត",
-  "Leave sale?": "ចាកចេញពីការលក់?",
   "You have selected products. Are you sure you want to leave?":
       "អ្នកបានជ្រើសរើសទំនិញ។ តើអ្នកប្រាកដថាចង់ចាកចេញមែនទេ?",
   "Leave": "ចាកចេញ",
@@ -442,6 +460,8 @@ const Map<String, String> kmKH = {
   'Select Language': 'ជ្រើសរើសភាសា',
   'Recent Purchase Order': 'ការបញ្ជាទិញថ្មីៗ',
   'Recent Sale Order': 'ការលក់ថ្មីៗ',
+  'Unable to open sale. Please try again.':
+      'មិនអាចបើកព័ត៌មានលក់បានទេ។ សូមព្យាយាមម្តងទៀត។',
   'View All': 'មើលទាំងអស់',
   'Login': 'ចូលប្រព័ន្ធ',
   'Enter username': 'បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់',
