@@ -22,6 +22,7 @@ import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:frontend/widget/test_product_scanner_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'product_redesign_test.dart' show pumpProductScreen;
 import 'product_test_support.dart';
@@ -102,7 +103,7 @@ class _FakeUploadController extends ImageUploadController {
   }
 
   @override
-  Future<void> pickImage() async {}
+  Future<XFile?> pickImage() async => null;
 
   @override
   Future<String?> uploadImage({

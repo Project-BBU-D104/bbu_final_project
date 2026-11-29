@@ -691,6 +691,8 @@ const Map<String, String> kmKH = {
   'Select Currency': 'ជ្រើសរើសរូបិយប័ណ្ណ',
   'This is a sample description': 'នេះជាគំរូនៃការពិពណ៌នា',
   'Upload Image': 'បញ្ចូលរូបភាព',
+  'Could not upload image. Please try again.':
+      'មិនអាចបញ្ចូលរូបភាពបានទេ។ សូមព្យាយាមម្តងទៀត។',
   'Pricing': 'តម្លៃ',
   'Image and description': 'រូបភាព និងការពិពណ៌នា',
   'Enter a product name.': 'បញ្ចូលឈ្មោះផលិតផល។',

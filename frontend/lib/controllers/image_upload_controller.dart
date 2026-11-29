@@ -6,72 +6,66 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ImageUploadController extends GetxController {
+  ImageUploadController({SupabaseStorageService? storage})
+    : storage = storage ?? SupabaseStorageService();
 
   final picker = ImagePicker();
-  final storage = SupabaseStorageService();
-  var file = Rxn<File>();
-  var imageUrl = "".obs;
-  var loading = false.obs;
+  final SupabaseStorageService storage;
+  final previewBytes = Rxn<Uint8List>();
+  final imageUrl = ''.obs;
+  final loading = false.obs;
+  final uploadFailed = false.obs;
 
-  Future<void> pickImage() async {
-    if (kIsWeb) {
-      return;
+  Future<XFile?> pickImage() async {
+    if (kIsWeb || Platform.isAndroid || Platform.isIOS) {
+      return picker.pickImage(source: ImageSource.gallery);
     }
 
-    if (Platform.isAndroid || Platform.isIOS) {
-      final picked = await picker.pickImage(
-        source: ImageSource.gallery,
-      );
-
-      if (picked != null) {
-        file.value = File(
-          picked.path,
-        );
-      }
-
-    } else {
-      FilePickerResult? result =
-          await FilePicker.platform.pickFiles(
-            type: FileType.image,
-          );
-
-      if (result != null &&
-          result.files.single.path != null) {
-        file.value = File(
-          result.files.single.path!,
-        );
-      }
-    }
+    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    return result?.xFiles.single;
   }
 
   void clearImage() {
-    file.value = null;
-    imageUrl.value = "";
+    previewBytes.value = null;
+    imageUrl.value = '';
+    uploadFailed.value = false;
   }
 
   Future<String?> uploadImage({
     required String bucket,
-    String folder = "",
+    String folder = '',
   }) async {
-    if (file.value == null) {
-      return null;
-    }
+    if (loading.value) return null;
 
     loading.value = true;
+    uploadFailed.value = false;
 
     try {
+      final picked = await pickImage();
+      if (picked == null) return null;
 
-      final url =
-          await storage.uploadImage(
-            file: file.value!,
-            bucket: bucket,
-            folder: folder,
-          );
-
-      if (url != null) {
-        imageUrl.value = url;
-        return url;
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) {
+        uploadFailed.value = true;
+        return null;
       }
+
+      final url = await storage.uploadImage(
+        bytes: bytes,
+        filename: picked.name,
+        bucket: bucket,
+        folder: folder,
+      );
+      if (url == null) {
+        uploadFailed.value = true;
+        return null;
+      }
+
+      previewBytes.value = bytes;
+      imageUrl.value = url;
+      return url;
+    } catch (_) {
+      uploadFailed.value = true;
       return null;
     } finally {
       loading.value = false;
