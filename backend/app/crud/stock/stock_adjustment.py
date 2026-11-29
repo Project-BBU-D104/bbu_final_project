@@ -6,7 +6,7 @@ from app.schemas.stock.stock_adjustment import StockAdjustmentCreate, StockAdjus
 from datetime import datetime, timezone
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException
-from app.models.warehouse_stock import WarehouseStock
+from app.crud.warehouse.warehouse_stock import get_stock_by_product_and_warehouse
 
 
 def _stock_adjustment_options():
@@ -37,18 +37,6 @@ def generate_reference_no(session: Session) -> str:
 
     return f"SDJ{last_number + 1:04d}"
 
-def _locked_adjustment_stock(session: Session, warehouse_id: int, product_id: int) -> WarehouseStock:
-    stock = session.exec(
-        select(WarehouseStock)
-        .where(WarehouseStock.warehouse_id == warehouse_id, WarehouseStock.product_id == product_id)
-        .order_by(WarehouseStock.id)
-        .limit(1).with_for_update().execution_options(populate_existing=True)
-    ).first()
-    if stock is None:
-        raise HTTPException(404, "Product not found in warehouse.")
-    return stock
-
-
 def _adjustment_delta(adjustment_type: str, qty: int) -> int:
     if qty <= 0:
         raise HTTPException(400, "Quantity must be a positive whole number.")
@@ -61,7 +49,9 @@ def _adjustment_delta(adjustment_type: str, qty: int) -> int:
 
 def create_stock_adjustment(session: Session, stock_adjustment: StockAdjustmentCreate):
     try:
-        stock = _locked_adjustment_stock(session, stock_adjustment.warehouse_id, stock_adjustment.product_id)
+        stock = get_stock_by_product_and_warehouse(
+            session, stock_adjustment.warehouse_id, stock_adjustment.product_id, lock=True,
+        )
         new_qty = stock.qty + _adjustment_delta(stock_adjustment.adjustment_type, stock_adjustment.qty)
         if new_qty < 0:
             raise HTTPException(400, "Insufficient stock.")
@@ -114,19 +104,22 @@ def update_stock_adjustment(
         adjustment_type = data.get("adjustment_type", adjustment.adjustment_type)
         delta = _adjustment_delta(adjustment_type, qty)
         original_delta = _adjustment_delta(adjustment.adjustment_type, adjustment.qty)
-        stock = _locked_adjustment_stock(session, adjustment.warehouse_id, adjustment.product_id)
-        previous_qty = stock.qty - original_delta
-        new_qty = previous_qty + delta
-        if previous_qty < 0 or new_qty < 0:
-            raise HTTPException(400, "Insufficient stock.")
+        stock = get_stock_by_product_and_warehouse(
+            session, adjustment.warehouse_id, adjustment.product_id, lock=True,
+        )
+        if delta != original_delta:
+            previous_qty = stock.qty - original_delta
+            new_qty = previous_qty + delta
+            if previous_qty < 0 or new_qty < 0:
+                raise HTTPException(400, "Insufficient stock.")
+            stock.qty = new_qty
+            adjustment.previous_qty = previous_qty
+            adjustment.new_qty = new_qty
 
-        stock.qty = new_qty
         adjustment.sqlmodel_update({
             "user_id": data.get("user_id", adjustment.user_id),
             "adjustment_type": adjustment_type,
             "qty": qty,
-            "previous_qty": previous_qty,
-            "new_qty": new_qty,
             "reason": reason,
             "reference_no": data.get("reference_no", adjustment.reference_no),
             "updated_at": data.get("updated_at") or datetime.now(timezone.utc),
@@ -147,7 +140,9 @@ def delete_stock_adjustment(session: Session, stock_adjustment_id: int):
         if adjustment is None:
             return None
 
-        stock = _locked_adjustment_stock(session, adjustment.warehouse_id, adjustment.product_id)
+        stock = get_stock_by_product_and_warehouse(
+            session, adjustment.warehouse_id, adjustment.product_id, lock=True,
+        )
         new_qty = stock.qty - _adjustment_delta(adjustment.adjustment_type, adjustment.qty)
         if new_qty < 0:
             raise HTTPException(400, "Stock cannot be negative.")

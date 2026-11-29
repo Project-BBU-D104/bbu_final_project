@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/stock_adjustment_controller.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:get/get.dart';
 import 'package:frontend/controllers/search_controller.dart' as search;
 import 'package:frontend/controllers/warehouse_controller.dart';
@@ -107,6 +108,7 @@ void main() {
     final context = await adjustmentContext(tester);
     await draft();
     c.editingAdjustment.value = adjustmentJson(1);
+    c.adjustmentQtyController.text = '4';
     stock.qty = 2;
     await c.loadCurrentQty();
     expect(c.validateDraft(), false);
@@ -118,6 +120,46 @@ void main() {
     c.adjustmentQtyController.text = '11';
     await c.loadCurrentQty();
     expect(c.validateDraft(), false);
+  });
+  testWidgets('reason edit keeps the recorded quantities after stock is sold', (
+    tester,
+  ) async {
+    final context = await adjustmentContext(tester);
+    stock.qty = 2;
+    await draft();
+    c.editingAdjustment.value = adjustmentJson(1);
+    c.calculateNewQty();
+    expect(c.currentQtyController.text, '7');
+    expect(c.newQtyController.text, '10');
+    await c.onUpdateStockAdjustment(context, 1);
+    expect(service.updateCalls, 1);
+    expect(service.payload, containsPair('reason', 'Stocktake'));
+  });
+  testWidgets('adjustment can restore a legacy negative balance to zero', (
+    tester,
+  ) async {
+    final context = await adjustmentContext(tester);
+    stock.qty = -2;
+    await draft();
+    c.adjustmentQtyController.text = '1';
+    expect(c.currentQtyController.text, '-2');
+    expect(c.newQtyController.text, '-1');
+    expect(c.validateDraft(), false);
+    c.adjustmentQtyController.text = '2';
+    expect(c.newQtyController.text, '0');
+    await c.onSaveStockAdjustment(context);
+    expect(service.payload, containsPair('qty', 2));
+    expect(service.payload, containsPair('reason', 'Stocktake'));
+  });
+  test('ambiguous balance lookup shows the server explanation', () async {
+    const detail =
+        'Multiple stock rows for product 1 in warehouse 1. Review the balances.';
+    stock.gates['1/1'] = Completer();
+    final loading = draft();
+    stock.gates['1/1']!.completeError(ApiException(409, detail));
+    await loading;
+    expect(c.currentQtyKnown.value, false);
+    expect(c.stockError.value, detail);
   });
   testWidgets('adjustment payload retains server authority', (tester) async {
     final context = await adjustmentContext(tester);
