@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/image_upload_controller.dart';
 import 'package:frontend/controllers/product_controller.dart';
-import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:frontend/widget/test_product_scanner_page.dart';
 import 'package:get/get.dart';
@@ -375,37 +373,14 @@ class _ProductFormWidgetState extends State<ProductFormWidget> {
                               ),
                               const SizedBox(height: 28),
                               heading('Image and description'),
-                              if (kIsWeb) ...[
-                                // The shared upload plugin has no browser
-                                // support; show the existing photo without an
-                                // operative upload action.
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: AppCachedImage(
-                                    url: c.productPhotoController.text,
-                                    height: 120,
-                                    width: double.infinity,
-                                    fallbackIcon: Icons.image,
-                                    fallbackIconSize: 60,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Image upload is unavailable in the browser.'
-                                      .tr,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ] else
-                                ImageUploadWidget(
-                                  bucket: 'product',
-                                  folder: 'products',
-                                  imageUrl: c.productPhotoController.text,
-                                  onUploaded: (url) {
-                                    c.productPhotoController.text = url;
-                                  },
-                                ),
+                              ImageUploadWidget(
+                                bucket: 'product',
+                                folder: 'products',
+                                imageUrl: c.productPhotoController.text,
+                                onUploaded: (url) {
+                                  c.productPhotoController.text = url;
+                                },
+                              ),
                               const SizedBox(height: 16),
                               TextFormField(
                                 controller: c.productDescriptionController,
