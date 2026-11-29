@@ -10,20 +10,23 @@ import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_section_card.dart';
 import 'package:frontend/ui/app_table.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 class PurchaseReportScreen extends StatefulWidget {
-  const PurchaseReportScreen({super.key});
+  const PurchaseReportScreen({super.key, this.service});
+
+  final PurchaseService? service;
 
   @override
   State<PurchaseReportScreen> createState() => _PurchaseReportScreenState();
 }
 
 class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
-  final PurchaseService _service = PurchaseService();
+  late final PurchaseService _service = widget.service ?? PurchaseService();
   final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   DateTime _startDate = _monthStart();
   DateTime _endDate = _monthEnd();
@@ -158,98 +161,137 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
   );
 
   Widget _buildChart() {
-    final totalsByDate = <DateTime, double>{};
+    final totals = <int, Map<DateTime, double>>{};
+    final codes = <int, String>{};
     for (final purchase in _filteredPurchases) {
+      final id = purchase['currency_id'];
+      final code = purchaseCurrencyCode(purchase);
+      if (id is! int || code == null) continue;
+      codes[id] = code;
       final date = DateUtils.dateOnly(_purchaseDate(purchase)!);
-      totalsByDate.update(
-        date,
-        (total) => total + _purchaseTotal(purchase)!,
-        ifAbsent: () => _purchaseTotal(purchase)!,
-      );
+      final days = totals.putIfAbsent(id, () => {});
+      days[date] = (days[date] ?? 0) + _purchaseTotal(purchase)!;
     }
-    final dates = totalsByDate.keys.toList()..sort();
-    final spots = [
-      for (var index = 0; index < dates.length; index++)
-        FlSpot(index.toDouble(), totalsByDate[dates[index]]!),
-    ];
-    final maxY = spots.fold<double>(
-      0,
-      (maxValue, spot) => spot.y > maxValue ? spot.y : maxValue,
-    );
+    final dates = totals.values.expand((days) => days.keys).toSet().toList()
+      ..sort();
+    final ids = codes.keys.toList()
+      ..sort((a, b) => codes[a]!.compareTo(codes[b]!));
     final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+    final scheme = theme.colorScheme;
+    final colors = [
+      scheme.primary,
+      scheme.secondary,
+      scheme.tertiary,
+      scheme.error,
+      scheme.onSurfaceVariant,
+    ];
+    final lines = [
+      for (final (index, id) in ids.indexed)
+        LineChartBarData(
+          spots: [
+            for (final (dayIndex, date) in dates.indexed)
+              FlSpot(dayIndex.toDouble(), totals[id]![date] ?? 0),
+          ],
+          color: colors[index % colors.length],
+        ),
+    ];
+    final maxY = lines
+        .expand((line) => line.spots)
+        .fold<double>(
+          0,
+          (maxValue, spot) => spot.y > maxValue ? spot.y : maxValue,
+        );
 
     return AppSectionCard(
       title: 'Purchase Chart',
-      child: spots.isEmpty
-          ? const AppEmptyState(message: 'No purchases found')
-          : SizedBox(
-              height: 240,
-              child: LineChart(
-                LineChartData(
-                  minY: 0,
-                  maxY: maxY == 0 ? 1 : maxY * 1.2,
-                  minX: 0,
-                  maxX: spots.length == 1 ? 1 : (spots.length - 1).toDouble(),
-                  gridData: FlGridData(
-                    getDrawingHorizontalLine: (value) =>
-                        FlLine(color: theme.colorScheme.outlineVariant),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: dates.length <= 6
-                            ? 1
-                            : (dates.length / 5).ceilToDouble(),
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index < 0 || index >= dates.length) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.sm),
-                            child: Text(
-                              DateFormat('dd/MM').format(dates[index]),
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          );
-                        },
+      child: lines.isEmpty
+          ? const AppEmptyState(
+              message: 'No purchases with a recorded currency',
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: AppSpacing.lg,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final (index, id) in ids.indexed)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: AppSpacing.sm,
+                            color: lines[index].color,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(codes[id]!),
+                        ],
                       ),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 52,
-                        getTitlesWidget: (value, meta) => Text(
-                          NumberFormat.compact().format(value),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
-                    ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      barWidth: 3,
-                      color: color,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: color.withValues(alpha: 0.15),
-                      ),
-                    ),
                   ],
                 ),
-              ),
+                const SizedBox(height: AppSpacing.lg),
+                SizedBox(
+                  height: 240,
+                  child: LineChart(
+                    LineChartData(
+                      minY: 0,
+                      maxY: maxY == 0 ? 1 : maxY * 1.2,
+                      minX: 0,
+                      maxX: dates.length == 1
+                          ? 1
+                          : (dates.length - 1).toDouble(),
+                      gridData: FlGridData(
+                        getDrawingHorizontalLine: (value) =>
+                            FlLine(color: theme.colorScheme.outlineVariant),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            interval: dates.length <= 6
+                                ? 1
+                                : (dates.length / 5).ceilToDouble(),
+                            getTitlesWidget: (value, meta) {
+                              final index = value.toInt();
+                              if (index < 0 || index >= dates.length) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.sm,
+                                ),
+                                child: Text(
+                                  DateFormat('dd/MM').format(dates[index]),
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 52,
+                            getTitlesWidget: (value, meta) => Text(
+                              NumberFormat.compact().format(value),
+                              style: theme.textTheme.labelSmall,
+                            ),
+                          ),
+                        ),
+                      ),
+                      lineBarsData: lines,
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }
@@ -296,17 +338,17 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
         AppTableColumn(
           title: 'Total',
           builder: (context, purchase) =>
-              Text(formatSaleAmount(purchase['total_amount'])),
+              Text(formatPurchaseAmount(purchase['total_amount'], purchase)),
         ),
         AppTableColumn(
           title: 'Paid',
           builder: (context, purchase) =>
-              Text(formatSaleAmount(purchase['paid_amount'])),
+              Text(formatPurchaseAmount(purchase['paid_amount'], purchase)),
         ),
         AppTableColumn(
           title: 'Due',
           builder: (context, purchase) =>
-              Text(formatSaleAmount(purchase['due_amount'])),
+              Text(formatPurchaseAmount(purchase['due_amount'], purchase)),
         ),
       ],
     );
@@ -320,6 +362,7 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
       'Supplier',
       'Date',
       'Status',
+      'Currency',
       'Total',
       'Paid',
       'Due',
@@ -333,6 +376,7 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
           salePaymentStatusLabel(
             purchase['payment_status'] ?? purchase['status'],
           ),
+          purchaseCurrencyCode(purchase) ?? 'Currency unrecorded'.tr,
           _purchaseTotal(purchase),
           double.tryParse(purchase['paid_amount']?.toString() ?? '') ?? '',
           double.tryParse(purchase['due_amount']?.toString() ?? '') ?? '',

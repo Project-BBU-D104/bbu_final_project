@@ -36,7 +36,7 @@ void main() {
       ),
     );
     expect(find.text('INV-1'), findsOneWidget);
-    expect(find.text('\$10.00'), findsOneWidget);
+    expect(find.text('10.00 Currency unrecorded'), findsOneWidget);
     expect(find.text('-'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -90,7 +90,7 @@ void main() {
     expect(find.text('INV-1'), findsOneWidget);
     expect(find.text('INV-2'), findsOneWidget);
     // Total and Due are both 10.00 in each of the two rows.
-    expect(find.text('\$10.00'), findsNWidgets(4));
+    expect(find.text('10.00 USD'), findsNWidgets(4));
   });
 
   testWidgets('table keeps bounded columns with long text', (tester) async {
@@ -206,9 +206,36 @@ void main() {
     expect(find.byType(PurchaseDetailWidget), findsOneWidget);
     expect(find.text('INV-1'), findsWidgets);
     expect(find.text('Widget'), findsOneWidget);
-    expect(find.text('\$10.00'), findsWidgets);
+    expect(find.text('10.00 USD'), findsWidgets);
     expect(find.text('No items in this purchase'), findsNothing);
   });
+
+  for (final width in [390.0, 1440.0]) {
+    testWidgets('purchase balances show recorded KHR at width $width', (
+      tester,
+    ) async {
+      final service = FakePurchaseService()
+        ..items = [
+          {
+            ...purchaseJson(1, total: 40000, paid: 39999.50, due: .50),
+            'currency_id': 2,
+            'currency': {'id': 2, 'code': 'KHR'},
+          },
+        ];
+      final c = await seedPurchase(service);
+      await pumpPurchaseHost(
+        tester,
+        home: PurchasesScreen(),
+        size: Size(width, 900),
+      );
+      for (final amount in ['40,000.00', '39,999.50', '0.50']) {
+        expect(find.text('$amount KHR'), findsOneWidget);
+      }
+      c.gotoPurchaseDetail(c.purchaseList.first);
+      await tester.pumpAndSettle();
+      expect(find.text('0.50 KHR'), findsOneWidget);
+    });
+  }
 
   testWidgets('delete from detail closes it and refreshes the list', (
     tester,

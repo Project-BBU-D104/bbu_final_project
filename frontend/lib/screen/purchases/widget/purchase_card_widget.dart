@@ -1,16 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
-import 'package:intl/intl.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 
 class PurchaseCardWidget extends StatelessWidget {
   const PurchaseCardWidget({super.key, required this.purchase});
   final Map<String, dynamic> purchase;
-
-  String _amount(dynamic value) => NumberFormat.currency(
-    symbol: '\$',
-    decimalDigits: 2,
-  ).format(double.tryParse(value?.toString() ?? '0') ?? 0);
 
   String _statusLabel(dynamic raw) {
     final status = (raw ?? '').toString().trim();
@@ -105,9 +100,18 @@ class PurchaseCardWidget extends StatelessWidget {
                       purchase['payment_status'] ?? purchase['status'],
                     ),
                   ),
-                  info('Total', _amount(purchase['total_amount'])),
-                  info('Paid', _amount(purchase['paid_amount'])),
-                  info('Due', _amount(purchase['due_amount'])),
+                  info(
+                    'Total',
+                    formatPurchaseAmount(purchase['total_amount'], purchase),
+                  ),
+                  info(
+                    'Paid',
+                    formatPurchaseAmount(purchase['paid_amount'], purchase),
+                  ),
+                  info(
+                    'Due',
+                    formatPurchaseAmount(purchase['due_amount'], purchase),
+                  ),
                 ],
               ),
             ],

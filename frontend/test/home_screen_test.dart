@@ -262,6 +262,37 @@ void main() {
     expect(find.text('Amount: 12.00'), findsOneWidget);
   });
 
+  testWidgets(
+    'recent purchases show invoice amounts in their recorded currency',
+    (tester) async {
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: Scaffold(
+            body: RecentOrdersWidget(
+              title: 'Recent Purchase Order',
+              items: const [
+                {
+                  'id': 9,
+                  'invoice_no': 'PUR-9',
+                  'currency_id': 2,
+                  'currency': {'id': 2, 'code': 'KHR'},
+                  'subtotal': 39000,
+                  'total_amount': 40000,
+                },
+              ],
+              isPurchase: true,
+              loading: false,
+              hasError: false,
+              onRetry: () {},
+              onViewAll: () {},
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Total: 40,000.00 KHR'), findsOneWidget);
+    },
+  );
+
   test(
     'Recent orders distinguish loading, failure, retry, and empty results',
     () async {

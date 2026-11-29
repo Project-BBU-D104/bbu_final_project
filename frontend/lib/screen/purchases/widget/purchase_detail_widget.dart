@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:intl/intl.dart';
 import 'package:get/get.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
@@ -16,11 +17,6 @@ class PurchaseDetailWidget extends StatelessWidget {
   final ctr = Get.isRegistered<PurchaseController>()
       ? Get.find<PurchaseController>()
       : Get.put(PurchaseController());
-
-  String _formatCurrency(dynamic value) {
-    final number = double.tryParse(value?.toString() ?? '0') ?? 0;
-    return NumberFormat.currency(symbol: '\$', decimalDigits: 2).format(number);
-  }
 
   String _formatDate(dynamic value) {
     if (value == null) return '-';
@@ -233,6 +229,7 @@ class PurchaseDetailWidget extends StatelessWidget {
                           _itemRow(
                             context,
                             Map<String, dynamic>.from(items[i] as Map),
+                            current,
                           ),
                         if (i != items.length - 1)
                           const Divider(height: 1, indent: 16, endIndent: 16),
@@ -243,19 +240,20 @@ class PurchaseDetailWidget extends StatelessWidget {
         ],
       );
 
+      String amount(String key) => formatPurchaseAmount(current[key], current);
       final summary = HomeSectionCard(
         child: Column(
           children: [
-            _summaryRow(context, 'Subtotal', current['subtotal']),
-            _summaryRow(context, 'Tax', current['tax_amount']),
-            _summaryRow(context, 'Discount', current['discount_amount']),
+            _summaryRow(context, 'Subtotal', amount('subtotal')),
+            _summaryRow(context, 'Tax', amount('tax_amount')),
+            _summaryRow(context, 'Discount', amount('discount_amount')),
             const Divider(height: 20),
-            _summaryRow(context, 'Total', current['total_amount'], bold: true),
-            _summaryRow(context, 'Paid', current['paid_amount']),
+            _summaryRow(context, 'Total', amount('total_amount'), bold: true),
+            _summaryRow(context, 'Paid', amount('paid_amount')),
             _summaryRow(
               context,
               'Due',
-              current['due_amount'],
+              amount('due_amount'),
               valueColor:
                   (double.tryParse(current['due_amount']?.toString() ?? '0') ??
                           0) >
@@ -270,9 +268,8 @@ class PurchaseDetailWidget extends StatelessWidget {
       return Scaffold(
         appBar: appBar,
         body: HomeTabLayout(
-          
           translateTitle: false,
-          
+
           leading: desktop
               ? IconButton.outlined(
                   tooltip: 'Back'.tr,
@@ -400,7 +397,11 @@ class PurchaseDetailWidget extends StatelessWidget {
     );
   }
 
-  Widget _itemRow(BuildContext context, Map<String, dynamic> item) {
+  Widget _itemRow(
+    BuildContext context,
+    Map<String, dynamic> item,
+    Map<String, dynamic> purchase,
+  ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final product = item['product'];
@@ -438,7 +439,7 @@ class PurchaseDetailWidget extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$qty x ${_formatCurrency(item['cost_price'])}',
+                  '$qty x ${formatPurchaseAmount(item['cost_price'], purchase)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -446,10 +447,13 @@ class PurchaseDetailWidget extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            _formatCurrency(item['subtotal']),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              formatPurchaseAmount(item['subtotal'], purchase),
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -460,7 +464,7 @@ class PurchaseDetailWidget extends StatelessWidget {
   Widget _summaryRow(
     BuildContext context,
     String label,
-    dynamic value, {
+    String value, {
     bool bold = false,
     Color? valueColor,
   }) {
@@ -479,12 +483,14 @@ class PurchaseDetailWidget extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            _formatCurrency(value),
-            textAlign: TextAlign.end,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-              color: valueColor,
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+                color: valueColor,
+              ),
             ),
           ),
         ],

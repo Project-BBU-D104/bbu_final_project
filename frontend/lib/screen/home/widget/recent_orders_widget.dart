@@ -29,8 +29,8 @@ class RecentOrdersWidget extends StatelessWidget {
   final int? openingOrderId;
 
   String _amount(Map<String, dynamic> order) {
-    if (isPurchase) return (order['subtotal'] ?? '').toString();
     final value = order['total_amount'] ?? order['subtotal'];
+    if (isPurchase) return formatPurchaseAmount(value, order);
     final code = order['currency_code']?.toString();
     final symbol = order['currency_symbol']?.toString();
     final amount = double.tryParse(value?.toString() ?? '');
