@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide SearchController;
+import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/product_controller.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/global.dart';
@@ -25,6 +26,8 @@ class PurchaseController extends GetxController {
   final RxnInt selectedSupplier = RxnInt();
   final RxnInt selectedProduct = RxnInt();
   final RxnInt selectedWarehouse = RxnInt();
+  final selectedCurrencyId = RxnInt();
+  final currencyLocked = false.obs;
   final formKey = GlobalKey<FormState>();
   final invoiceCtrl = TextEditingController();
   final taxCtrl = TextEditingController(text: '0');
@@ -51,6 +54,37 @@ class PurchaseController extends GetxController {
   String _query = '';
   Worker? _searchWorker;
 
+  CurrencyController get currencies => Get.isRegistered<CurrencyController>()
+      ? Get.find<CurrencyController>()
+      : Get.put(CurrencyController());
+  Iterable<Map<String, dynamic>> get activeCurrencies =>
+      currencies.currencyList.where((currency) => currency['status'] == true);
+
+  String? get currencyCode {
+    final recorded = editingPurchase.value;
+    if (recorded != null) return recorded['currency']?['code'] as String?;
+    for (final currency in activeCurrencies) {
+      if (currency['id'] == selectedCurrencyId.value) {
+        return currency['code'] as String?;
+      }
+    }
+    return null;
+  }
+
+  void _selectDefaultCurrency() {
+    if (selectedCurrencyId.value != null || currencyLocked.value) return;
+    final defaults = activeCurrencies.where(
+      (currency) => currency['is_default'] == true,
+    );
+    if (defaults.length == 1)
+      selectedCurrencyId.value = defaults.single['id'] as int;
+  }
+
+  void selectCurrency(int? id) {
+    if (!currencyLocked.value && editingPurchase.value == null)
+      selectedCurrencyId.value = id;
+  }
+
   double get itemsSubtotal =>
       items.fold(0.0, (sum, item) => sum + item.subtotal);
   double get total =>
@@ -65,13 +99,18 @@ class PurchaseController extends GetxController {
       _cachedAt != null && DateTime.now().difference(_cachedAt!) < _cacheTtl;
 
   void _listeners() {
-    taxCtrl.addListener(() => tax.value = double.tryParse(taxCtrl.text) ?? 0);
-    discountCtrl.addListener(
-      () => discount.value = double.tryParse(discountCtrl.text) ?? 0,
-    );
-    paidCtrl.addListener(
-      () => paid.value = double.tryParse(paidCtrl.text) ?? 0,
-    );
+    void listen(TextEditingController input, RxDouble amount) {
+      input.addListener(() {
+        final raw = input.text.trim();
+        final parsed = double.tryParse(raw);
+        if (raw.isNotEmpty && parsed != 0) currencyLocked.value = true;
+        amount.value = parsed ?? 0;
+      });
+    }
+
+    listen(taxCtrl, tax);
+    listen(discountCtrl, discount);
+    listen(paidCtrl, paid);
   }
 
   void resetForm() {
@@ -85,14 +124,16 @@ class PurchaseController extends GetxController {
     selectedSupplier.value = null;
     selectedProduct.value = null;
     selectedWarehouse.value = null;
+    selectedCurrencyId.value = null;
+    editingPurchase.value = null;
+    currencyLocked.value = false;
     purchaseDate.value = DateTime.now();
 
     for (final i in items) {
       i.dispose();
     }
-    items
-      ..clear()
-      ..add(PurchaseItemForm());
+    items..clear();
+    addItemRow();
   }
 
   void pickPurchaseDate(DateTime date) {
@@ -100,7 +141,11 @@ class PurchaseController extends GetxController {
   }
 
   void addItemRow() {
-    items.add(PurchaseItemForm());
+    final row = PurchaseItemForm();
+    row.costCtrl.addListener(() {
+      if (row.costCtrl.text.trim().isNotEmpty) currencyLocked.value = true;
+    });
+    items.add(row);
   }
 
   void removeItemRow(PurchaseItemForm item) {
@@ -186,7 +231,15 @@ class PurchaseController extends GetxController {
     if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
     resetForm();
     formError.value = '';
-    _showForm(context, AddPurchaseWidget());
+    _selectDefaultCurrency();
+    final currencyChanges = ever(
+      currencies.currencyList,
+      (_) => _selectDefaultCurrency(),
+    );
+    _showForm(
+      context,
+      AddPurchaseWidget(),
+    ).whenComplete(currencyChanges.dispose);
   }
 
   Future<void> _showForm(BuildContext context, Widget child) async {
@@ -236,6 +289,7 @@ class PurchaseController extends GetxController {
 
       editingPurchaseId.value = purchaseId;
       editingPurchase.value = purchase;
+      selectedCurrencyId.value = purchase['currency_id'] as int?;
       invoiceCtrl.text = purchase['invoice_no'] ?? '';
       taxCtrl.text = (purchase['tax_amount'] ?? 0).toString();
       discountCtrl.text = (purchase['discount_amount'] ?? 0).toString();
@@ -299,6 +353,14 @@ class PurchaseController extends GetxController {
     if (isSaving.value || isClosed) return;
     formError.value = '';
     if (!formKey.currentState!.validate()) return;
+    if (selectedCurrencyId.value == null || currencyCode == null) {
+      formError.value =
+          (purchaseId == null
+                  ? 'Please select a currency'
+                  : 'Reconcile the invoice currency before editing.')
+              .tr;
+      return;
+    }
     if (purchaseId != null && purchaseId == 0) {
       formError.value = 'Unable to save purchase. Please try again.'.tr;
       return;
@@ -313,7 +375,10 @@ class PurchaseController extends GetxController {
     }
     final invalidRow = items.any(
       (i) =>
-          i.product.value == null || !i.hasValidQuantity || i.cost.value <= 0,
+          i.product.value == null ||
+          !i.hasValidQuantity ||
+          !i.cost.value.isFinite ||
+          i.cost.value <= 0,
     );
     if (invalidRow) {
       formError.value = 'Choose a product, quantity and cost for each item'.tr;
@@ -323,6 +388,7 @@ class PurchaseController extends GetxController {
     final payload = <String, dynamic>{
       'supplier_id': selectedSupplier.value,
       'warehouse_id': selectedWarehouse.value,
+      'currency_id': selectedCurrencyId.value,
       'invoice_no': invoiceCtrl.text.trim(),
       if (purchaseId == null)
         'user_id': storage.lastUserLoginRead['user']['id'],

@@ -20,11 +20,6 @@ Future<PurchasePaymentController> seed(
         {'id': 2, 'name': 'Cash'},
       ],
     ),
-    currencyCtr: FakeCurrencyController(
-      currencies: [
-        {'id': 1, 'name': 'USD', 'symbol': '\$'},
-      ],
-    ),
   );
   await c.onGetPaymentList();
   Get.put<PurchasePaymentController>(c);
@@ -36,7 +31,6 @@ Future<PurchasePaymentController> seed(
 Future<void> fillValid(PurchasePaymentController c) async {
   c.selectedPurchaseId.value = 3;
   c.selectedPaymentTypeId.value = 2;
-  c.selectedCurrencyId.value = 1;
   c.amountCtrl.text = '40';
   c.noteCtrl.text = ' First ';
   c.purchaseDate.value = DateTime.utc(2026, 11, 9);
@@ -60,7 +54,6 @@ void main() {
     expect(s.createCalls, 0);
     expect(find.text('Please select a purchase'), findsOneWidget);
     expect(find.text('Please select a payment type'), findsOneWidget);
-    expect(find.text('Please select a currency'), findsOneWidget);
     expect(find.text('Enter a valid amount'), findsOneWidget);
   });
 
@@ -84,6 +77,34 @@ void main() {
       'status': 'completed',
       'note': 'First',
     });
+  });
+
+  testWidgets('switching to a KHR invoice clears and denominates the payment', (
+    tester,
+  ) async {
+    final service = FakePurchasePaymentService();
+    final c = await seed(tester, service);
+    c.purchaseCtr.purchaseList.add({
+      ...purchaseFixture(id: 4, invoiceNo: 'KHR-4', due: 36000),
+      'currency_id': 2,
+      'currency': {'id': 2, 'code': 'KHR'},
+    });
+    c.addPurchasePayment(tester.element(find.byType(PurchasePaymentScreen)));
+    await tester.pumpAndSettle();
+    await fillValid(c);
+    await tester.pumpAndSettle();
+    final dropdown = find.byKey(const ValueKey('purchase-3'));
+    await tester.ensureVisible(dropdown);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('KHR-4').last);
+    await tester.pumpAndSettle();
+    expect(c.amountCtrl.text, isEmpty);
+    c.amountCtrl.text = '1000';
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(service.lastCreatedData?['currency_id'], 2);
   });
 
   testWidgets('write failure preserves the draft and shows an error', (
@@ -144,8 +165,8 @@ void main() {
     expect(c.paymentNoCtrl.text, 'PP-11');
     expect(c.selectedPurchaseId.value, 3);
     expect(c.selectedPaymentTypeId.value, 2);
-    expect(c.selectedCurrencyId.value, 1);
-    expect(find.text('PUR-3 - Due: 60.0'), findsOneWidget);
+    expect(c.invoiceCurrencyId, 1);
+    expect(find.text('PUR-3 · Due 60.0 USD'), findsOneWidget);
     c.amountCtrl.text = '45';
     await tester.ensureVisible(find.text('Update'));
     await tester.tap(find.text('Update'));
@@ -153,6 +174,40 @@ void main() {
     expect(s.lastUpdatedData?['amount'], 45.0);
     expect(s.lastUpdatedData?['payment_no'], 'PP-11');
   });
+
+  testWidgets(
+    'edit falls back to a recorded invoice and blocks an unresolved one',
+    (tester) async {
+      final original = purchasePaymentJson(11);
+      final service = FakePurchasePaymentService(payments: [original]);
+      final c = await seed(tester, service);
+      c.purchaseCtr.purchaseList.clear();
+      final host = tester.element(find.byType(PurchasePaymentScreen));
+      await c.editPurchasePayment(host, original);
+      await tester.pumpAndSettle();
+      expect(c.invoiceCurrencyId, 1);
+      expect(c.maxAmount, 100);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      await c.editPurchasePayment(host, {
+        ...original,
+        'purchase': {
+          ...purchaseFixture(),
+          'currency_id': null,
+          'currency': null,
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Reconcile the invoice currency before editing.'),
+        findsOneWidget,
+      );
+      await c.onUpdatePurchasePayment(
+        tester.element(find.byType(EditPurchasePaymentWidget)),
+      );
+      expect(service.updateCalls, 0);
+    },
+  );
 
   testWidgets('a second add tap during the purchase load opens one form', (
     tester,
@@ -164,11 +219,6 @@ void main() {
       paymentTypeCtr: FakePaymentTypeController(
         types: [
           {'id': 2, 'name': 'Cash'},
-        ],
-      ),
-      currencyCtr: FakeCurrencyController(
-        currencies: [
-          {'id': 1, 'name': 'USD', 'symbol': '\$'},
         ],
       ),
     );

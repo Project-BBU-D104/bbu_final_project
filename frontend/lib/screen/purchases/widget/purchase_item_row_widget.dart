@@ -8,12 +8,16 @@ class PurchaseItemRowWidget extends StatelessWidget {
     super.key,
     required this.item,
     required this.onRemove,
+    required this.currencyId,
+    required this.currencyCode,
     this.canRemove = true,
     this.enabled = true,
   });
 
   final PurchaseItemForm item;
   final VoidCallback onRemove;
+  final int? currencyId;
+  final String? currencyCode;
   final bool canRemove;
   final bool enabled;
 
@@ -58,8 +62,12 @@ class PurchaseItemRowWidget extends StatelessWidget {
                                 (p) => p["id"] == value,
                               );
                               item.product.value = product;
-                              item.costCtrl.text = (product["cost_price"] ?? 0)
-                                  .toString();
+                              final cost =
+                                  currencyId != null &&
+                                      product['currency']?['id'] == currencyId
+                                  ? product['cost_price']
+                                  : null;
+                              item.costCtrl.text = cost?.toString() ?? '';
                             }
                           : null,
                       validator: (value) =>
@@ -97,18 +105,19 @@ class PurchaseItemRowWidget extends StatelessWidget {
                 Expanded(
                   child: TextFormField(
                     controller: item.costCtrl,
-                    enabled: enabled,
+                    enabled: enabled && currencyId != null,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     decoration: InputDecoration(
                       labelText: 'Cost Price'.tr,
+                      suffixText: currencyCode,
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     validator: (value) {
                       final cost = double.tryParse(value ?? '');
-                      return cost == null || cost <= 0
+                      return cost == null || !cost.isFinite || cost <= 0
                           ? 'Enter a cost greater than zero'.tr
                           : null;
                     },

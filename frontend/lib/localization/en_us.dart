@@ -697,6 +697,10 @@ const Map<String, String> enUS = {
   'No description available.': 'No description available.',
   'Update': 'Update',
   'Select Currency': 'Select Currency',
+  'Currency unrecorded': 'Currency unrecorded',
+  'Reconcile the invoice currency before editing.': 'Reconcile the invoice currency before editing.',
+  'Recorded payment currencies conflict. Reconcile the purchase before editing.':
+      'Recorded payment currencies conflict. Reconcile the purchase before editing.',
   'This is a sample description': 'This is a sample description',
   'Upload Image': 'Upload Image',
   'Could not upload image. Please try again.':

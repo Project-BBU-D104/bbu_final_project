@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/product_controller.dart';
+import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/supplier_controller.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/localization/app_translation.dart';
@@ -53,6 +54,8 @@ Map<String, dynamic> purchaseJson(
       ? null
       : {'id': supplierId, 'name': supplierName},
   'warehouse': {'id': 1, 'name': 'Main'},
+  'currency_id': 1,
+  'currency': {'id': 1, 'code': 'USD'},
   'user': {'id': 5, 'name': 'Admin'},
   'purchase_date': purchaseDate,
   'description': null,
@@ -155,12 +158,27 @@ class DelayedPurchaseService extends FakePurchaseService {
 class FakeProductController extends ProductController {
   @override
   List<Map<String, dynamic>> get products => [
-    {'id': 1, 'name': 'Widget'},
+    {
+      'id': 1,
+      'name': 'Widget',
+      'currency': {'id': 1},
+      'cost_price': 5,
+    },
     {'id': 2, 'name': 'Gadget'},
   ];
 
   @override
   Future<void> getProducts({bool showLoading = true}) async {}
+}
+
+class FakePurchaseCurrencyController extends CurrencyController {
+  @override
+  void onInit() {
+    currencyList.assignAll([
+      {'id': 1, 'code': 'USD', 'status': true, 'is_default': true},
+      {'id': 2, 'code': 'KHR', 'status': true, 'is_default': false},
+    ]);
+  }
 }
 
 class FakeWarehouseController extends WarehouseController {
@@ -209,6 +227,7 @@ void setUpPurchaseTests() {
   }
   Get.testMode = true;
   Get.put<ProductController>(FakeProductController());
+  Get.put<CurrencyController>(FakePurchaseCurrencyController());
   Get.put<WarehouseController>(FakeWarehouseController());
   Get.put<SupplierController>(
     SupplierController(service: FakePurchaseSupplierService()),

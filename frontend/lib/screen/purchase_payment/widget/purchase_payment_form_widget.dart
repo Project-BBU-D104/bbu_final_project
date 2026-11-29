@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_payment_controller.dart';
+import 'package:frontend/ui/app_form.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/sales_report_utils.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -43,6 +45,8 @@ class PurchasePaymentFormWidget extends StatelessWidget {
       final busy = ctr.isSaving.value;
       final error = ctr.formError.value;
       final editing = ctr.isEditing;
+      final currencyCode = ctr.invoiceCurrencyCode;
+      final currencyProblem = ctr.currencyProblem;
 
       return PopScope(
         canPop: !busy,
@@ -116,38 +120,34 @@ class PurchasePaymentFormWidget extends StatelessWidget {
                         _purchaseDropdown(context, busy),
                         const SizedBox(height: 20),
                       ],
-                      LayoutBuilder(
-                        builder: (context, constraints) => Wrap(
-                          spacing: 16,
-                          runSpacing: 20,
-                          children: [
-                            for (final field in [
-                              _paymentTypeDropdown(context, busy),
-                              _currencyDropdown(context, busy),
-                            ])
-                              SizedBox(
-                                width: constraints.maxWidth >= 560
-                                    ? (constraints.maxWidth - 16) / 2
-                                    : constraints.maxWidth,
-                                child: field,
-                              ),
-                          ],
+                      if (currencyProblem != null) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(currencyProblem),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      TextFormField(
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      _paymentTypeDropdown(context, busy),
+                      const SizedBox(height: AppSpacing.xl),
+                      AppFormField(
+                        label: 'Amount',
+                        hint: 'Enter Amount',
                         controller: ctr.amountCtrl,
-                        enabled: !busy,
+                        enabled:
+                            !busy &&
+                            currencyProblem == null &&
+                            currencyCode != null,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: InputDecoration(
-                          labelText: 'Amount'.tr,
-                          hintText: 'Enter Amount'.tr,
-                        ),
+                        suffix: currencyCode == null
+                            ? null
+                            : Center(widthFactor: 2, child: Text(currencyCode)),
                         validator: (value) {
                           final amount = double.tryParse(value?.trim() ?? '');
-                          if (amount == null || amount <= 0) {
+                          if (amount == null ||
+                              !amount.isFinite ||
+                              amount <= 0) {
                             return 'Enter a valid amount'.tr;
                           }
                           if (amount > ctr.maxAmount) {
@@ -230,7 +230,7 @@ class PurchasePaymentFormWidget extends StatelessWidget {
                             child: Text('Cancel'.tr),
                           ),
                           FilledButton(
-                            onPressed: busy
+                            onPressed: busy || currencyProblem != null
                                 ? null
                                 : () => editing
                                       ? ctr.onUpdatePurchasePayment(context)
@@ -273,14 +273,12 @@ class PurchasePaymentFormWidget extends StatelessWidget {
   }
 
   List<Widget> _readOnlyIdentity(BuildContext context) {
-    final purchase = ctr.originalPayment?['purchase'];
+    final purchase = ctr.selectedPurchase;
 
     return [
       InputDecorator(
         decoration: InputDecoration(labelText: 'Purchase'.tr),
-        child: Text(
-          "${purchase?['invoice_no'] ?? ''} - Due: ${purchase?['due_amount'] ?? ''}",
-        ),
+        child: Text(purchase == null ? '' : _invoiceLabel(purchase)),
       ),
       const SizedBox(height: 20),
       InputDecorator(
@@ -288,6 +286,11 @@ class PurchasePaymentFormWidget extends StatelessWidget {
         child: Text(ctr.paymentNoCtrl.text),
       ),
     ];
+  }
+
+  String _invoiceLabel(Map<String, dynamic> purchase) {
+    final currency = purchase['currency']?['code'] ?? 'Currency unrecorded'.tr;
+    return "${purchase['invoice_no']} · ${'Due'.tr} ${purchase['due_amount']} $currency";
   }
 
   Widget _purchaseDropdown(BuildContext context, bool busy) {
@@ -312,18 +315,18 @@ class PurchasePaymentFormWidget extends StatelessWidget {
       return DropdownButtonFormField<int>(
         key: ValueKey('purchase-${ctr.selectedPurchaseId.value}'),
         initialValue: ctr.selectedPurchaseId.value,
+        isExpanded: true,
         decoration: InputDecoration(labelText: 'Select Purchase'.tr),
         items: purchases.map((purchase) {
           return DropdownMenuItem<int>(
             value: int.tryParse(purchase['id'].toString()),
             child: Text(
-              "${purchase['invoice_no']} - Due: ${purchase['due_amount']}",
+              _invoiceLabel(purchase),
+              overflow: TextOverflow.ellipsis,
             ),
           );
         }).toList(),
-        onChanged: busy
-            ? null
-            : (value) => ctr.selectedPurchaseId.value = value,
+        onChanged: busy ? null : ctr.selectPurchase,
         validator: (_) => ctr.selectedPurchaseId.value == null
             ? 'Please select a purchase'.tr
             : null,
@@ -357,37 +360,6 @@ class PurchasePaymentFormWidget extends StatelessWidget {
             : (value) => ctr.selectedPaymentTypeId.value = value,
         validator: (_) => ctr.selectedPaymentTypeId.value == null
             ? 'Please select a payment type'.tr
-            : null,
-      );
-    });
-  }
-
-  Widget _currencyDropdown(BuildContext context, bool busy) {
-    return Obx(() {
-      if (ctr.currencyCtr.isLoading.value) {
-        return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(12),
-            child: CircularProgressIndicator(),
-          ),
-        );
-      }
-
-      return DropdownButtonFormField<int>(
-        key: ValueKey('currency-${ctr.selectedCurrencyId.value}'),
-        initialValue: ctr.selectedCurrencyId.value,
-        decoration: InputDecoration(labelText: 'Select Currency'.tr),
-        items: ctr.currencyCtr.currencyList.map((currency) {
-          return DropdownMenuItem<int>(
-            value: int.tryParse(currency["id"].toString()),
-            child: Text(currency["name"]?.toString() ?? ""),
-          );
-        }).toList(),
-        onChanged: busy
-            ? null
-            : (value) => ctr.selectedCurrencyId.value = value,
-        validator: (_) => ctr.selectedCurrencyId.value == null
-            ? 'Please select a currency'.tr
             : null,
       );
     });

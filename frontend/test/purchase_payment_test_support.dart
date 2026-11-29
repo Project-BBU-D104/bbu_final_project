@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/payment_type_controller.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/controllers/purchase/purchase_payment_controller.dart';
@@ -24,6 +23,8 @@ Map<String, dynamic> purchaseFixture({
   'id': id,
   'invoice_no': invoiceNo,
   'due_amount': due,
+  'currency_id': 1,
+  'currency': {'id': 1, 'code': 'USD'},
   'total_amount': total,
   'supplier': {'id': 9, 'name': 'Supplier A'},
 };
@@ -150,12 +151,6 @@ class FakePaymentTypeController extends PaymentTypeController {
   }
 }
 
-class FakeCurrencyController extends CurrencyController {
-  FakeCurrencyController({required List<Map<String, dynamic>> currencies}) {
-    currencyList.value = currencies;
-  }
-}
-
 void setUpPurchasePaymentTests() {
   dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
   if (!locator.isRegistered<IStorageService>()) {
@@ -207,11 +202,6 @@ Future<PurchasePaymentController> seedPurchasePaymentController({
     paymentTypeCtr: FakePaymentTypeController(
       types: [
         {'id': 2, 'name': 'Cash'},
-      ],
-    ),
-    currencyCtr: FakeCurrencyController(
-      currencies: [
-        {'id': 1, 'name': 'USD', 'symbol': '\$'},
       ],
     ),
   );

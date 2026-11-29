@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart' hide SearchController;
-import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/payment_type_controller.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/controllers/search_controller.dart';
 import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/purchase_payment/widget/add_purchase_payment_widget.dart';
 import 'package:frontend/screen/purchase_payment/widget/edit_purchase_payment_widget.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/purchase/purchase_payment_service.dart';
 import 'package:frontend/utils/sales_report_utils.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
@@ -17,16 +17,13 @@ class PurchasePaymentController extends GetxController {
     PurchasePaymentService? service,
     PurchaseController? purchaseCtr,
     PaymentTypeController? paymentTypeCtr,
-    CurrencyController? currencyCtr,
   }) : service = service ?? PurchasePaymentService(),
        purchaseCtr = purchaseCtr ?? Get.put(PurchaseController()),
-       paymentTypeCtr = paymentTypeCtr ?? Get.put(PaymentTypeController()),
-       currencyCtr = currencyCtr ?? Get.put(CurrencyController());
+       paymentTypeCtr = paymentTypeCtr ?? Get.put(PaymentTypeController());
 
   final PurchasePaymentService service;
   final PurchaseController purchaseCtr;
   final PaymentTypeController paymentTypeCtr;
-  final CurrencyController currencyCtr;
 
   final isLoading = false.obs;
   final isSaving = false.obs;
@@ -42,7 +39,6 @@ class PurchasePaymentController extends GetxController {
   final noteCtrl = TextEditingController();
 
   final selectedPaymentTypeId = RxnInt();
-  final selectedCurrencyId = RxnInt();
   final selectedPurchaseId = RxnInt();
   final editingPaymentId = RxnInt();
   final paymentStatus = "completed".obs;
@@ -140,7 +136,6 @@ class PurchasePaymentController extends GetxController {
     noteCtrl.clear();
     selectedPurchaseId.value = null;
     selectedPaymentTypeId.value = null;
-    selectedCurrencyId.value = null;
     paymentStatus.value = "completed";
     purchaseDate.value = DateTime.now();
 
@@ -167,6 +162,44 @@ class PurchasePaymentController extends GetxController {
         return purchase;
       }
     }
+    final recorded = _originalPayment?['purchase'];
+    return recorded is Map<String, dynamic> && recorded['id'] == purchaseId
+        ? recorded
+        : null;
+  }
+
+  void selectPurchase(int? id) {
+    if (id != selectedPurchaseId.value) amountCtrl.clear();
+    selectedPurchaseId.value = id;
+    formError.value = '';
+  }
+
+  int? get invoiceCurrencyId => selectedPurchase?['currency_id'] as int?;
+  String? get invoiceCurrencyCode =>
+      selectedPurchase?['currency']?['code'] as String?;
+
+  String? get currencyProblem {
+    final invoice = selectedPurchase;
+    if (selectedPurchaseId.value == null) return null;
+    if (invoiceCurrencyId == null || invoiceCurrencyCode == null) {
+      return 'Reconcile the invoice currency before editing.'.tr;
+    }
+    if (isEditing) return _paymentCurrencyProblem(_originalPayment!, invoice);
+    return null;
+  }
+
+  String? _paymentCurrencyProblem(
+    Map<String, dynamic> payment,
+    dynamic invoice,
+  ) {
+    final invoiceCurrency = invoice?['currency_id'];
+    if (invoiceCurrency == null || invoice?['currency']?['code'] == null) {
+      return 'Reconcile the invoice currency before editing.'.tr;
+    }
+    if (invoiceCurrency != payment['currency']?['id']) {
+      return 'Recorded payment currencies conflict. Reconcile the purchase before editing.'
+          .tr;
+    }
     return null;
   }
 
@@ -174,19 +207,19 @@ class PurchasePaymentController extends GetxController {
       parseAmount(selectedPurchase?["due_amount"]);
 
   double get maxAmount {
+    if (currencyProblem != null) return 0;
     if (!isEditing) return selectedPurchaseDue;
 
-    final refreshedPurchase = selectedPurchase;
-    final currentDue = refreshedPurchase != null
-        ? parseAmount(refreshedPurchase['due_amount'])
-        : parseAmount(_originalPayment?['purchase']?['due_amount']);
     final originalAmount = parseAmount(_originalPayment?['amount']);
     final originalStatus = _originalPayment?['status']
         ?.toString()
         .trim()
         .toLowerCase();
 
-    return currentDue + (originalStatus == 'completed' ? originalAmount : 0);
+    final sameInvoice =
+        selectedPurchaseId.value == _originalPayment?['purchase']?['id'];
+    return selectedPurchaseDue +
+        (sameInvoice && originalStatus == 'completed' ? originalAmount : 0);
   }
 
   Future<void> editPurchasePayment(
@@ -205,9 +238,6 @@ class PurchasePaymentController extends GetxController {
       );
       selectedPaymentTypeId.value = int.tryParse(
         payment['payment_type']?['id']?.toString() ?? '',
-      );
-      selectedCurrencyId.value = int.tryParse(
-        payment['currency']?['id']?.toString() ?? '',
       );
       paymentNoCtrl.text = payment['payment_no']?.toString() ?? '';
       amountCtrl.text = payment['amount']?.toString() ?? '';
@@ -274,6 +304,11 @@ class PurchasePaymentController extends GetxController {
   }) async {
     if (isSaving.value || isClosed) return;
     formError.value = '';
+    final problem = currencyProblem;
+    if (problem != null) {
+      formError.value = problem;
+      return;
+    }
     if (!(formKey.currentState?.validate() ?? false)) return;
 
     final paymentId = editingPaymentId.value;
@@ -282,7 +317,7 @@ class PurchasePaymentController extends GetxController {
         _originalPayment?['supplier'] ?? selectedPurchase?['supplier'];
     final supplierId = int.tryParse(supplier?['id']?.toString() ?? '');
     final paymentTypeId = selectedPaymentTypeId.value;
-    final currencyId = selectedCurrencyId.value;
+    final currencyId = invoiceCurrencyId;
     final amount = double.tryParse(amountCtrl.text.trim());
 
     if (purchaseId == null ||
@@ -290,6 +325,9 @@ class PurchasePaymentController extends GetxController {
         paymentTypeId == null ||
         currencyId == null ||
         amount == null ||
+        !amount.isFinite ||
+        amount <= 0 ||
+        amount > maxAmount ||
         (editing && paymentId == null)) {
       formError.value = "Check the payment details and purchase balance".tr;
       return;
@@ -339,10 +377,11 @@ class PurchasePaymentController extends GetxController {
             : "Purchase payment created successfully".tr,
         type: ToastType.success,
       );
-    } catch (_) {
+    } catch (error) {
       if (!isClosed) {
-        formError.value =
-            'Unable to save purchase payment. Please try again.'.tr;
+        formError.value = error is ApiException && error.statusCode == 409
+            ? error.message
+            : 'Unable to save purchase payment. Please try again.'.tr;
       }
     } finally {
       if (!isClosed) isSaving.value = false;
@@ -356,6 +395,17 @@ class PurchasePaymentController extends GetxController {
   }) async {
     if (isSaving.value || isClosed) return;
     formError.value = '';
+    final payment = purchasePaymentList.firstWhereOrNull(
+      (row) => row['id'] == id,
+    );
+    final problem = payment == null
+        ? null
+        : _paymentCurrencyProblem(payment, payment['purchase']);
+    if (problem != null) {
+      formError.value = problem;
+      ToastWidget.show(message: problem, type: ToastType.error);
+      return;
+    }
     await showConfirmDialog(
       context: context,
       message: "Do you want to delete this purchase payment?".tr,
@@ -374,9 +424,10 @@ class PurchasePaymentController extends GetxController {
             message: "Purchase payment deleted successfully".tr,
             type: ToastType.success,
           );
-        } catch (_) {
-          formError.value =
-              'Unable to delete purchase payment. Please try again.'.tr;
+        } catch (error) {
+          formError.value = error is ApiException && error.statusCode == 409
+              ? error.message
+              : 'Unable to delete purchase payment. Please try again.'.tr;
           ToastWidget.show(message: formError.value, type: ToastType.error);
         } finally {
           if (!isClosed) isSaving.value = false;

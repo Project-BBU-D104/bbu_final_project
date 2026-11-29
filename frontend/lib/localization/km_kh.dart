@@ -695,6 +695,11 @@ const Map<String, String> kmKH = {
   'No description available.': 'គ្មានការពិពណ៌នាទេ។',
   'Update': 'ធ្វើបច្ចុប្បន្នភាព',
   'Select Currency': 'ជ្រើសរើសរូបិយប័ណ្ណ',
+  'Currency unrecorded': 'មិនបានកត់ត្រារូបិយប័ណ្ណ',
+  'Reconcile the invoice currency before editing.':
+      'សូមផ្ទៀងផ្ទាត់រូបិយប័ណ្ណក្នុងវិក្កយបត្រមុននឹងកែប្រែ។',
+  'Recorded payment currencies conflict. Reconcile the purchase before editing.':
+      'រូបិយប័ណ្ណនៃការទូទាត់មិនត្រូវគ្នា។ សូមផ្ទៀងផ្ទាត់ការទិញមុននឹងកែប្រែ។',
   'This is a sample description': 'នេះជាគំរូនៃការពិពណ៌នា',
   'Upload Image': 'បញ្ចូលរូបភាព',
   'Could not upload image. Please try again.':

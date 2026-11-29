@@ -37,11 +37,6 @@ Future<Harness> pumpScreen(
         {'id': 2, 'name': 'Cash'},
       ],
     ),
-    currencyCtr: FakeCurrencyController(
-      currencies: [
-        {'id': 1, 'name': 'USD', 'symbol': '\$'},
-      ],
-    ),
   );
   Get.put<PurchasePaymentController>(ctr);
 
@@ -106,11 +101,11 @@ void main() {
       expect(harness.ctr.editingPaymentId.value, 11);
       expect(harness.ctr.selectedPurchaseId.value, 3);
       expect(harness.ctr.selectedPaymentTypeId.value, 2);
-      expect(harness.ctr.selectedCurrencyId.value, 1);
+      expect(harness.ctr.invoiceCurrencyId, 1);
       expect(harness.ctr.paymentNoCtrl.text, 'PP-11');
       expect(double.parse(harness.ctr.amountCtrl.text), 40.0);
       expect(harness.ctr.paymentStatus.value, 'completed');
-      expect(find.text('PUR-3 - Due: 0.0'), findsOneWidget);
+      expect(find.text('PUR-3 · Due 0.0 USD'), findsOneWidget);
       expect(harness.purchaseCtr.refreshCalls, greaterThan(0));
     },
   );

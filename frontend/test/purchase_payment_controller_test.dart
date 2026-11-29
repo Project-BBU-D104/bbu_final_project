@@ -13,7 +13,6 @@ void main() {
       service: FakePurchasePaymentService(),
       purchaseCtr: FakePurchaseController(),
       paymentTypeCtr: FakePaymentTypeController(types: []),
-      currencyCtr: FakeCurrencyController(currencies: []),
     );
     await c.onGetPaymentList();
     expect(c.purchasePaymentList, hasLength(2));
@@ -26,7 +25,6 @@ void main() {
       service: s,
       purchaseCtr: FakePurchaseController(),
       paymentTypeCtr: FakePaymentTypeController(types: []),
-      currencyCtr: FakeCurrencyController(currencies: []),
     );
     await c.onGetPaymentList();
     s.failGet = true;
@@ -49,7 +47,6 @@ void main() {
       service: s,
       purchaseCtr: FakePurchaseController(),
       paymentTypeCtr: FakePaymentTypeController(types: []),
-      currencyCtr: FakeCurrencyController(currencies: []),
     );
     await c.onGetPaymentList();
     c.searchPayments(' alpha ');
@@ -63,7 +60,6 @@ void main() {
       service: s,
       purchaseCtr: FakePurchaseController(),
       paymentTypeCtr: FakePaymentTypeController(types: []),
-      currencyCtr: FakeCurrencyController(currencies: []),
     );
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     c.isSaving.value = true;

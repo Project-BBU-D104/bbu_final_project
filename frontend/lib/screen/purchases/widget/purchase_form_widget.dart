@@ -4,6 +4,8 @@ import 'package:frontend/controllers/supplier_controller.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/screen/purchases/widget/purchase_item_row_widget.dart';
 import 'package:frontend/screen/purchases/widget/summary_row_widget.dart';
+import 'package:frontend/ui/app_form.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:intl/intl.dart';
 import 'package:get/get.dart';
 
@@ -43,15 +45,30 @@ class PurchaseFormWidget extends StatelessWidget {
         borderSide: BorderSide(color: colors.onSurface.withValues(alpha: .1)),
       ),
     );
-    Widget amount(String label, TextEditingController controller) =>
-        TextFormField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: decoration(label),
-        );
+    Widget amount(
+      String label,
+      TextEditingController controller,
+      String? code,
+      bool busy,
+    ) => AppFormField(
+      label: label,
+      controller: controller,
+      enabled: !busy && code != null,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      suffix: code == null ? null : Center(widthFactor: 2, child: Text(code)),
+      validator: (value) =>
+          (value == null ||
+              value.isEmpty ||
+              (double.tryParse(value)?.isFinite ?? false))
+          ? null
+          : 'Enter a valid amount'.tr,
+    );
     return Obx(() {
       final busy = ctr.isSaving.value;
       final error = ctr.formError.value;
+      final currencyId = ctr.selectedCurrencyId.value;
+      final currencyCode = ctr.currencyCode;
+      final currencyLocked = ctr.currencyLocked.value;
       return PopScope(
         canPop: !busy,
         child: Material(
@@ -120,6 +137,41 @@ class PurchaseFormWidget extends StatelessWidget {
                         child: Divider(height: 1),
                       ),
                       heading('Purchase details'),
+                      if (editing)
+                        InputDecorator(
+                          decoration: InputDecoration(labelText: 'Currency'.tr),
+                          child: Text(
+                            currencyCode ??
+                                'Reconcile the invoice currency before editing.'
+                                    .tr,
+                          ),
+                        )
+                      else
+                        DropdownButtonFormField<int>(
+                          key: ValueKey('invoice-currency-$currencyId'),
+                          initialValue: currencyCode == null
+                              ? null
+                              : currencyId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Select Currency'.tr,
+                          ),
+                          items: ctr.activeCurrencies
+                              .map(
+                                (currency) => DropdownMenuItem<int>(
+                                  value: currency['id'] as int,
+                                  child: Text(currency['code'] as String),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: busy || currencyLocked
+                              ? null
+                              : ctr.selectCurrency,
+                          validator: (_) => currencyCode == null
+                              ? 'Please select a currency'.tr
+                              : null,
+                        ),
+                      const SizedBox(height: AppSpacing.xl),
                       if (warehouses.isLoading.value)
                         const LinearProgressIndicator()
                       else
@@ -231,6 +283,8 @@ class PurchaseFormWidget extends StatelessWidget {
                         (item) => PurchaseItemRowWidget(
                           key: item.id,
                           item: item,
+                          currencyId: currencyCode == null ? null : currencyId,
+                          currencyCode: currencyCode,
                           canRemove: !busy && ctr.items.length > 1,
                           enabled: !busy,
                           onRemove: () => ctr.removeItemRow(item),
@@ -244,9 +298,19 @@ class PurchaseFormWidget extends StatelessWidget {
                           runSpacing: 20,
                           children: [
                             for (final field in [
-                              amount('Tax', ctr.taxCtrl),
-                              amount('Discount', ctr.discountCtrl),
-                              amount('Paid Amount', ctr.paidCtrl),
+                              amount('Tax', ctr.taxCtrl, currencyCode, busy),
+                              amount(
+                                'Discount',
+                                ctr.discountCtrl,
+                                currencyCode,
+                                busy,
+                              ),
+                              amount(
+                                'Paid Amount',
+                                ctr.paidCtrl,
+                                currencyCode,
+                                busy,
+                              ),
                             ])
                               SizedBox(
                                 width: constraints.maxWidth >= 560
@@ -298,7 +362,7 @@ class PurchaseFormWidget extends StatelessWidget {
                             child: Text('Cancel'.tr),
                           ),
                           FilledButton(
-                            onPressed: busy
+                            onPressed: busy || (editing && currencyCode == null)
                                 ? null
                                 : () => editing
                                       ? ctr.onUpdatePurchase(context)

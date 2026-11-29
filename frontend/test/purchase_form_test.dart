@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/screen/purchases/purchases_screen.dart';
 import 'package:frontend/screen/purchases/widget/add_purchase_widget.dart';
 import 'package:frontend/screen/purchases/widget/edit_purchase_widget.dart';
+import 'package:frontend/screen/purchases/widget/purchase_item_row_widget.dart';
 import 'package:get/get.dart';
 import 'purchase_test_support.dart';
 
@@ -39,6 +41,60 @@ void main() {
     c.taxCtrl.text = tax;
     c.paidCtrl.text = paid;
   }
+
+  testWidgets('a KHR draft keeps manually entered costs in KHR', (
+    tester,
+  ) async {
+    final service = FakePurchaseService();
+    final c = await seed(tester, service);
+    c.addPurchase(tester.element(find.byType(PurchasesScreen)));
+    await tester.pumpAndSettle();
+    final currency = find.byKey(const ValueKey('invoice-currency-1'));
+    await tester.tap(currency);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('KHR').last);
+    await tester.pumpAndSettle();
+    final product = find.descendant(
+      of: find.byType(PurchaseItemRowWidget),
+      matching: find.byType(DropdownButtonFormField<int>),
+    );
+    await tester.ensureVisible(product);
+    await tester.tap(product);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Widget').last);
+    await tester.pumpAndSettle();
+    expect(c.items.first.costCtrl.text, isEmpty);
+
+    fillPurchase(c);
+    await tester.pumpAndSettle();
+    final locked = tester.widget<DropdownButtonFormField<int>>(
+      find.byKey(const ValueKey('invoice-currency-2')),
+    );
+    expect(locked.onChanged, isNull);
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(service.lastCreatedData?['currency_id'], 2);
+  });
+
+  testWidgets('edit displays the recorded currency even when inactive', (
+    tester,
+  ) async {
+    final service = FakePurchaseService();
+    service.items.first.addAll({
+      'currency_id': 2,
+      'currency': {'id': 2, 'code': 'KHR'},
+    });
+    final c = await seed(tester, service);
+    Get.find<CurrencyController>().currencyList.removeWhere(
+      (row) => row['id'] == 2,
+    );
+    await c.editPurchase(tester.element(find.byType(PurchasesScreen)), 1);
+    await tester.pumpAndSettle();
+    expect(find.text('KHR'), findsWidgets);
+    expect(find.byKey(const ValueKey('invoice-currency-2')), findsNothing);
+    expect(c.selectedCurrencyId.value, 2);
+  });
 
   testWidgets('blank required fields never write and show inline errors', (
     tester,
@@ -76,6 +132,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final data = s.lastCreatedData!;
+    expect(data['currency_id'], 1);
     expect(data['supplier_id'], 1);
     expect(data['warehouse_id'], 1);
     expect(data['invoice_no'], 'INV-9');
