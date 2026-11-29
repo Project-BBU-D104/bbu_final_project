@@ -1,6 +1,6 @@
 ﻿# Inventory management system audit and action plan
 
-**Ready for a supervised demo.** A configured installation can take a purchase through receipt, sale, payment, and history. Sale warehouse allocation is implemented and verified on the `improvement` branch. Interrupted checkout, purchase reversals, and supplier settlement remain open risks for daily reconciliation.
+**Ready for a supervised demo.** A configured installation can take a purchase through receipt, sale, payment, and history. Sale warehouse allocation and retry-safe checkout are implemented and verified on the `improvement` branch. Purchase reversals and supplier settlement remain open risks for daily reconciliation.
 
 ## What works today
 
@@ -18,7 +18,11 @@ Each step pairs the change with a check. Steps 1–6 address high-severity findi
 
    **Rollout order.** Apply migration `6e8b1a0dc249`, deploy the backend, then deploy Flutter. An older client can omit the warehouse only when the product has exactly one assigned warehouse. [Migration](backend/alembic/versions/6e8b1a0dc249_sale_item_warehouse.py)
 
-2. **Make checkout atomic and safe to retry.** Commit the sale, initial payment, and stock deduction in one transaction. Reuse the same checkout ID after a timeout. Simulate a lost response after commit and retry the cart. Expect one invoice, one payment, and one deduction. Disable sold-out items, cap quantities at available stock, surface specific stock errors, and show the persisted invoice number and lines on the receipt. [Implementation plan](2026-11-23-atomic-checkout.md) · [Checkout](frontend/lib/controllers/sale/sale_controller.dart) · [Receipt](frontend/lib/screen/sale/widget/payment_success_widget.dart)
+2. **Atomic, retry-safe checkout — implemented on `improvement`.** The sale, initial payment, warehouse stock deduction, and receipt are committed together. After a timeout, the cashier can retry with the same checkout ID and recover the original receipt. The cart caps quantities by warehouse, shows stock errors, and uses the recorded invoice, lines, and total for the receipt and PDF. Implementation commits are `1d679a4`, `09345ce`, and `e1ffc56`, with review fixes in `470f035`. [Implementation plan](2026-11-23-atomic-checkout.md) · [Checkout API](backend/app/crud/sale/checkout.py) · [Receipt](frontend/lib/screen/sale/widget/payment_success_widget.dart)
+
+   **Verification.** Discarding a successful checkout response on disposable MySQL and retrying returned the original receipt with one invoice, one initial payment, and one stock deduction. All 100 backend tests and 136 focused Flutter checks passed. The full Flutter suite reproduced 73 baseline failures, and the analyzer reported 17 findings outside the changed files. A physical POS trial remains pending. [Checkout tests](backend/tests/test_checkout.py) · [MySQL concurrency tests](backend/tests/test_checkout_mysql.py)
+
+   **Rollout order.** Apply the database migrations, deploy the API, then deploy the Flutter POS. Recovery is available when the POS uses the atomic endpoint. [Migration](backend/alembic/versions/2cb6e932ad07_add_pos_checkouts.py)
 
 3. **Protect stock history.** Validate the net whole-unit change per warehouse before editing or deleting a receipt. Receive ten, sell eight, then attempt to delete the receipt. The operation should explain the shortage and preserve the receipt and remaining two units. Require transfers for moves, reasoned adjustments for corrections, and block deletion of live balances. Check that editing a product cannot silently relocate stock. [Implementation plan](2026-11-23-protect-stock-history.md) · [Purchases](backend/app/crud/purchase/purchase.py) · [Products](backend/app/crud/product/product.py) · [Balances](backend/app/crud/warehouse/warehouse_stock.py)
 
