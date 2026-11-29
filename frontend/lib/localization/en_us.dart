@@ -157,6 +157,7 @@ const Map<String, String> enUS = {
   "Adjustment type and quantity": "Adjustment type and quantity",
   "Current and resulting stock": "Current and resulting stock",
   "Reference and reason": "Reference and reason",
+  "Enter a reason for this adjustment": "Enter a reason for this adjustment",
   "Preview reverses the original movement before applying your changes.":
       "Preview reverses the original movement before applying your changes.",
   "Current stock unknown": "Current stock unknown",

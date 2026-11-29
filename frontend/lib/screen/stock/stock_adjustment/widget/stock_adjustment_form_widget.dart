@@ -106,6 +106,7 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final saving = c.isSaving.value;
+    final selectingPair = widget.stockAdjustmentId == null && !saving;
     final stockLoading = c.isStockLoading.value;
     final known = c.currentQtyKnown.value;
     final stockError = c.stockError.value;
@@ -155,7 +156,7 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                                 value: c.selectedWarehouse.value,
                                 options: warehouseOptions,
                                 error: 'Please select a warehouse',
-                                enabled: !saving && !loadingOptions,
+                                enabled: selectingPair && !loadingOptions,
                                 changed: (value) {
                                   c.selectedWarehouse.value = value;
                                   final options = warehouses
@@ -178,7 +179,7 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                                 value: c.selectedProduct.value,
                                 options: productOptions,
                                 error: 'Select a product',
-                                enabled: !saving && !loadingOptions,
+                                enabled: selectingPair && !loadingOptions,
                                 changed: (value) {
                                   c.selectedProduct.value = value;
                                   c.loadCurrentQty();
@@ -274,11 +275,12 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                               label: 'Reason',
                               fieldKey: _fieldKeys[4],
                               focusNode: _focus[4],
-                              validator: (value) => (value ?? '').trim().isEmpty
-                                  ? 'Reason is required'.tr
-                                  : null,
                               controller: c.reasonController,
                               enabled: !saving,
+                              wrapErrors: true,
+                              validator: (value) => (value ?? '').trim().isEmpty
+                                  ? 'Enter a reason for this adjustment'.tr
+                                  : null,
                               minLines: 2,
                               maxLines: 4,
                             ),

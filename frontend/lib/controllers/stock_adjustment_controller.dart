@@ -208,7 +208,7 @@ class StockAdjustmentController extends GetxController {
     } else if (draftQty == null || draftQty! <= 0) {
       return 'Enter a whole quantity greater than zero';
     } else if (reasonController.text.trim().isEmpty) {
-      return 'Reason is required';
+      return 'Enter a reason for this adjustment';
     }
     return null;
   }

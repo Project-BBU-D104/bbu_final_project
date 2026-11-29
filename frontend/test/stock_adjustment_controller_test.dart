@@ -122,13 +122,23 @@ void main() {
   testWidgets('adjustment payload retains server authority', (tester) async {
     final context = await adjustmentContext(tester);
     await draft();
+    c.reasonController.text = '  Damaged  ';
     await c.onSaveStockAdjustment(context);
+    expect(service.payload, containsPair('reason', 'Damaged'));
     expect(service.payload, containsPair('qty', 3));
     expect(service.payload, containsPair('user_id', 5));
     expect(service.payload, containsPair('product_id', 1));
     expect(service.payload, containsPair('warehouse_id', 1));
     expect(service.payload!.containsKey('previous_qty'), false);
     expect(service.payload!.containsKey('new_qty'), false);
+  });
+  testWidgets('whitespace reason prevents a request', (tester) async {
+    final context = await adjustmentContext(tester);
+    await draft();
+    c.reasonController.text = '  \t  ';
+    await c.onSaveStockAdjustment(context);
+    expect(service.payload, isNull);
+    expect(c.formError.value, 'Enter a reason for this adjustment');
   });
   testWidgets('missing session blocks write and retains draft', (tester) async {
     c.onClose();

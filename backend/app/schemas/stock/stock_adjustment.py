@@ -1,18 +1,23 @@
 from datetime import datetime
 from sqlmodel import SQLModel
-from typing import Optional
+from typing import Annotated, Optional
+
+from pydantic import PositiveInt, StringConstraints
 
 from app.schemas.user.user import UserRead
 from app.schemas.product.product import ProductRead
 from app.schemas.warehouse.warehouse import WarehouseRead
+
+AdjustmentReason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
 
 class StockAdjustmentCreate(SQLModel):
     user_id: int
     product_id: int
     warehouse_id: int
     adjustment_type: str
-    qty: int
-    reason: str
+    qty: PositiveInt
+    reason: AdjustmentReason
     reference_no: str
 
 class StockAdjustmentUpdate(SQLModel):
@@ -20,10 +25,10 @@ class StockAdjustmentUpdate(SQLModel):
     product_id: Optional[int] = None
     warehouse_id: Optional[int] = None
     adjustment_type: Optional[str] = None
-    qty: Optional[int] = None
+    qty: Optional[PositiveInt] = None
     previous_qty: Optional[int] = None
     new_qty: Optional[int] = None
-    reason: Optional[str] = None
+    reason: Optional[AdjustmentReason] = None
     reference_no: Optional[str] = None
     updated_at: Optional[datetime] = None
 
