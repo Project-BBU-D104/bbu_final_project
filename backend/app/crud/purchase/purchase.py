@@ -12,6 +12,8 @@ from app.crud.warehouse.warehouse_stock import (
 )
 from app.models.purchase_requests import PurchaseRequest
 from app.models.system_configuration import SystemConfiguration
+from app.models.user import User
+from app.models.currency import Currency
 from app.crud.purchase.purchase_payment import (
     calculate_purchase_payment,
     get_completed_purchase_payment_total,
@@ -38,7 +40,23 @@ def generate_invoice_no(session: Session) -> str:
     return f"P{last_number + 1:03d}"
 
 def create_purchase(session: Session, purchase: PurchaseCreate):
+    user = session.get(User, purchase.user_id)
+    config = (
+        session.get(SystemConfiguration, user.system_configuration_id)
+        if user and user.system_configuration_id is not None else None
+    )
+    currency = session.get(Currency, config.default_currency_id) if config else None
+    if currency is None:
+        raise HTTPException(
+            status_code=400,
+            detail="The user's system configuration has no purchase currency.",
+        )
     purchase_data = purchase.model_dump(exclude={"items"})
+    purchase_data.update(
+        currency_id=currency.id,
+        currency_code=currency.code,
+        currency_symbol=currency.symbol,
+    )
 
     if not purchase_data.get("invoice_no"):
         purchase_data["invoice_no"] = generate_invoice_no(session)

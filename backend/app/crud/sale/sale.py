@@ -11,25 +11,39 @@ from app.models.warehouse_stock import WarehouseStock
 from app.models.user import User
 from app.models.currency import Currency
 from app.models.system_configuration import SystemConfiguration
+from app.models.warehouse import Warehouse
 from fastapi import HTTPException
 from app.schemas.sale.sale_item import SaleItemCreate
 
 
-def _warehouse_stock_for_product(session: Session, product_id: int):
-    return session.exec(
-        select(WarehouseStock).where(WarehouseStock.product_id == product_id)
-    ).first()
+def sale_warehouse_id(session: Session, user_id: int) -> int:
+    user = session.get(User, user_id)
+    config = session.get(SystemConfiguration, user.system_configuration_id) if user and user.system_configuration_id else None
+    warehouse = session.get(Warehouse, config.default_warehouse_id) if config and config.default_warehouse_id else None
+    if warehouse is None:
+        raise HTTPException(status_code=400, detail="The user's system configuration has no sale warehouse.")
+    return warehouse.id
+
+
+def _warehouse_stock_for_product(session: Session, product_id: int, warehouse_id: int | None):
+    statement = select(WarehouseStock).where(WarehouseStock.product_id == product_id)
+    if warehouse_id is not None:
+        statement = statement.where(WarehouseStock.warehouse_id == warehouse_id)
+    stocks = session.exec(statement.with_for_update()).all()
+    if len(stocks) > 1:
+        raise HTTPException(status_code=409, detail="Cannot identify the sale's original warehouse stock.")
+    return stocks[0] if stocks else None
 
 
 def _decrease_warehouse_stock(
-    session: Session, product: Product, quantity: int
+    session: Session, product: Product, quantity: int, warehouse_id: int
 ) -> None:
-    stock = _warehouse_stock_for_product(session, product.id)
+    stock = _warehouse_stock_for_product(session, product.id, warehouse_id)
 
     if stock is None:
         raise HTTPException(
             status_code=400,
-            detail=f'Product "{product.name}" is not in any warehouse stock.',
+            detail=f'Product "{product.name}" is not assigned to the sale warehouse.',
         )
 
     if stock.qty < quantity:
@@ -46,18 +60,18 @@ def _decrease_warehouse_stock(
 
 
 def _restore_warehouse_stock(
-    session: Session, product_id: int, quantity: int
+    session: Session, product_id: int, quantity: int, warehouse_id: int | None
 ) -> None:
-    stock = _warehouse_stock_for_product(session, product_id)
+    stock = _warehouse_stock_for_product(session, product_id, warehouse_id)
     if stock is None:
-        return
+        raise HTTPException(status_code=409, detail="Cannot restore stock for the sale warehouse.")
 
     stock.qty += quantity
     session.add(stock)
 
 
 def _build_sale_items(
-    session: Session, sale_id: int, sale_items: list[SaleItemCreate],
+    session: Session, sale_id: int, sale_items: list[SaleItemCreate], warehouse_id: int,
     settlement_currency: Currency | None = None,
 ) -> tuple[list[SaleItems], Decimal]:
     items = []
@@ -91,7 +105,7 @@ def _build_sale_items(
 
     for item in sale_items:
         product = products[item.product_id]
-        _decrease_warehouse_stock(session, product, item.qty)
+        _decrease_warehouse_stock(session, product, item.qty, warehouse_id)
         unit_price = product.sale_price
         line_subtotal = unit_price * item.qty
         original = {}
@@ -191,20 +205,22 @@ def generate_invoice_no(session: Session) -> str:
     return f"{prefix}{next_number:03d}"
 
 
-def _add_sale(session: Session, sale: SaleCreate, settlement_currency: Currency | None = None) -> Sale:
+def _add_sale(session: Session, sale: SaleCreate, settlement_currency: Currency | None = None, warehouse_id: int | None = None) -> Sale:
+    warehouse_id = warehouse_id if warehouse_id is not None else sale_warehouse_id(session, sale.user_id)
     sale_data = sale.model_dump(
-        exclude={"sale_items", "reference_no", "expected_currency_id", "expected_total"},
+        exclude={"sale_items", "reference_no", "expected_currency_id", "expected_warehouse_id", "expected_total"},
         exclude_none=True,
     )
     invoice_no = (sale_data.get("invoice_no") or "").strip()
     sale_data["invoice_no"] = invoice_no or generate_invoice_no(session)
     db_sale = Sale.model_validate(sale_data)
+    db_sale.warehouse_id = warehouse_id
     if settlement_currency is not None:
         db_sale.currency_code = settlement_currency.code
         db_sale.currency_symbol = settlement_currency.symbol
     session.add(db_sale)
     session.flush()
-    items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items, settlement_currency)
+    items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items, warehouse_id, settlement_currency)
     db_sale.sale_items.extend(items)
     _set_sale_totals(db_sale)
     return db_sale
@@ -258,7 +274,10 @@ def create_converted_sale_checkout(session: Session, checkout: ConvertedSaleChec
         target = _sale_currency(session, checkout.user_id)
         if target.id != checkout.expected_currency_id:
             raise HTTPException(status_code=409, detail="The sale currency changed. Refresh and review the total.")
-        db_sale = _add_sale(session, checkout, target)
+        warehouse_id = sale_warehouse_id(session, checkout.user_id)
+        if warehouse_id != checkout.expected_warehouse_id:
+            raise HTTPException(status_code=409, detail="The sale warehouse changed. Refresh and review the sale.")
+        db_sale = _add_sale(session, checkout, target, warehouse_id)
         if db_sale.total_amount != checkout.expected_total:
             raise HTTPException(status_code=409, detail="Prices or exchange rates changed. Refresh and review the total.")
         if db_sale.total_amount <= 0:
@@ -324,13 +343,15 @@ def update_sale(session: Session, sale_id: int, sale: SaleUpdate):
                 setattr(db_sale, field, value)
 
         if sale.sale_items is not None:
+            if db_sale.warehouse_id is None:
+                raise HTTPException(status_code=409, detail="Cannot edit items for a sale without a recorded warehouse.")
             # Put the old quantities back before deducting the new ones.
             for old_item in db_sale.sale_items:
                 _restore_warehouse_stock(
-                    session, old_item.product_id, old_item.qty
+                    session, old_item.product_id, old_item.qty, db_sale.warehouse_id
                 )
 
-            items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items)
+            items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items, db_sale.warehouse_id)
             for old_item in db_sale.sale_items:
                 session.delete(old_item)
             db_sale.sale_items = items
@@ -355,8 +376,10 @@ def delete_sale(session: Session, sale_id: int):
 
     try:
         # Put the sold quantities back into warehouse stock.
+        if sale.warehouse_id is None and sale.sale_items:
+            raise HTTPException(status_code=409, detail="Cannot restore stock for a sale without a recorded warehouse.")
         for item in sale.sale_items:
-            _restore_warehouse_stock(session, item.product_id, item.qty)
+            _restore_warehouse_stock(session, item.product_id, item.qty, sale.warehouse_id)
 
         # delete sale items first
         for item in sale.sale_items:

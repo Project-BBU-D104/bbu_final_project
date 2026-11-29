@@ -27,6 +27,7 @@ class FakeConfiguration extends SystemConfigurationService {
     return {
       'id': id,
       'default_currency': {'id': 2, 'symbol': '៛'},
+      'default_warehouse': {'id': 3, 'name': 'Main'},
     };
   }
 }
@@ -199,6 +200,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sales.calls.single['expected_total'], '52030');
       expect(sales.calls.single['expected_currency_id'], 2);
+      expect(sales.calls.single['expected_warehouse_id'], 3);
       expect(Get.currentRoute, '/payment-success');
       expect((Get.arguments as Map)['total'], 52030);
     },
@@ -222,6 +224,33 @@ void main() {
     ctr.selectedPaymentType.value = {'id': 1};
     expect(ctr.subtotal, isNull);
     expect(ctr.canCheckout, isFalse);
+  });
+
+  test('warehouse change requires a review and keeps unavailable items in cart', () async {
+    final rates = SaleTestCurrencyService()
+      ..rows = [
+        {'id': 1, 'code': 'USD', 'symbol': r'$', 'exchange_rate': 1},
+        {'id': 2, 'code': 'KHR', 'symbol': '៛', 'exchange_rate': 4000},
+      ];
+    final sales = ConvertedCheckoutService();
+    final ctr = QuietCurrencyController(
+      rates: rates,
+      config: FakeConfiguration(),
+      storage: ConfiguredStorage(),
+      sales: sales,
+    );
+    await ctr.loadCurrency();
+    ctr.addProduct({...product(1, 'Water', '6', 1), 'warehouse_id': 9});
+    ctr.selectedCustomer.value = {'id': 1};
+    ctr.selectedPaymentType.value = {'id': 1};
+    await ctr.onPayment();
+    expect(sales.calls, isEmpty);
+    expect(ctr.needsPriceRefresh.value, isTrue);
+    expect(ctr.checkoutError.value, contains('warehouse changed'));
+    await ctr.refreshSalePrices();
+    expect(ctr.cart, hasLength(1));
+    expect(ctr.needsPriceRefresh.value, isTrue);
+    expect(ctr.checkoutError.value, contains('Remove cart products'));
   });
 
   testWidgets(

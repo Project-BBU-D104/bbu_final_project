@@ -80,6 +80,12 @@ const Map<String, String> kmKH = {
       "ការលក់ប្រហែលជាត្រូវបានបង្កើត។ សូមពិនិត្យការលក់មុនព្យាយាមម្តងទៀត។",
   "Unable to load products. Please try again.":
       "មិនអាចផ្ទុកផលិតផលបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  "Set a default warehouse in system configuration to make sales.":
+      "សូមកំណត់ឃ្លាំងលំនាំដើមក្នុងការកំណត់ប្រព័ន្ធ ដើម្បីធ្វើការលក់។",
+  "The sale warehouse changed. Reload and review the sale before paying.":
+      "ឃ្លាំងលក់បានផ្លាស់ប្តូរ។ សូមផ្ទុកឡើងវិញ និងពិនិត្យការលក់មុនពេលទូទាត់។",
+  "Remove cart products that are not assigned to the sale warehouse.":
+      "សូមដកផលិតផលដែលមិនមានក្នុងឃ្លាំងលក់ចេញពីកន្ត្រក។",
   "Unable to load sales. Please try again.":
       "មិនអាចផ្ទុកការលក់បានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Unable to load payments. Please try again.":

@@ -49,12 +49,9 @@ class _EditSystemConfigurationWidgetState
     lowStockController = TextEditingController(
       text: config['low_stock_warning']?.toString() ?? '',
     );
-    selectedCurrencyId =
-        int.tryParse(config['default_currency_id']?.toString() ?? '');
-    selectedWarehouseId =
-        int.tryParse(config['default_warehouse_id']?.toString() ?? '');
-    selectedPaymentTypeId =
-        int.tryParse(config['default_payment_type_id']?.toString() ?? '');
+    selectedCurrencyId = _configurationId(config, 'default_currency');
+    selectedWarehouseId = _configurationId(config, 'default_warehouse');
+    selectedPaymentTypeId = _configurationId(config, 'default_payment_type');
     allowDiscount = config['allow_discount'] as bool? ?? true;
     taxEnabled = config['tax_enabled'] as bool? ?? false;
     ctr.loadConfigurationOptions();
@@ -113,29 +110,21 @@ class _EditSystemConfigurationWidgetState
               final paymentTypeIds =
                   ctr.paymentTypes.map(_id).whereType<int>().toSet();
 
-              final currencyValue = currencyIds.contains(selectedCurrencyId)
-                  ? selectedCurrencyId
-                  : _firstId(ctr.currencies);
-              final warehouseValue =
-                  warehouseIds.contains(selectedWarehouseId)
-                      ? selectedWarehouseId!
-                      : -1;
-              final paymentTypeValue =
-                  paymentTypeIds.contains(selectedPaymentTypeId)
-                      ? selectedPaymentTypeId!
-                      : -1;
-
               return Column(
                 children: [
                   _dropdownField(
                     label: 'Default currency',
                     child: DropdownButtonFormField<int>(
-                      initialValue: currencyValue,
+                      initialValue: selectedCurrencyId,
                       decoration: const InputDecoration(
                         hintText: 'Select currency',
                         border: OutlineInputBorder(),
                       ),
-                      items: ctr.currencies
+                      items: [
+                        if (selectedCurrencyId != null &&
+                            !currencyIds.contains(selectedCurrencyId))
+                          _savedOption('default_currency', selectedCurrencyId!),
+                        ...ctr.currencies
                           .map((currency) {
                             final id = _id(currency);
                             if (id == null) return null;
@@ -151,8 +140,8 @@ class _EditSystemConfigurationWidgetState
                               ),
                             );
                           })
-                          .whereType<DropdownMenuItem<int>>()
-                          .toList(),
+                          .whereType<DropdownMenuItem<int>>(),
+                      ],
                       onChanged: (value) =>
                           setState(() => selectedCurrencyId = value),
                     ),
@@ -161,7 +150,7 @@ class _EditSystemConfigurationWidgetState
                   _dropdownField(
                     label: 'Default warehouse',
                     child: DropdownButtonFormField<int>(
-                      initialValue: warehouseValue,
+                      initialValue: selectedWarehouseId ?? -1,
                       decoration: const InputDecoration(
                         hintText: 'Select warehouse',
                         border: OutlineInputBorder(),
@@ -171,6 +160,9 @@ class _EditSystemConfigurationWidgetState
                           value: -1,
                           child: Text('Not set'),
                         ),
+                        if (selectedWarehouseId != null &&
+                            !warehouseIds.contains(selectedWarehouseId))
+                          _savedOption('default_warehouse', selectedWarehouseId!),
                         ...ctr.warehouses
                             .map((warehouse) {
                               final id = _id(warehouse);
@@ -193,7 +185,7 @@ class _EditSystemConfigurationWidgetState
                   _dropdownField(
                     label: 'Default payment type',
                     child: DropdownButtonFormField<int>(
-                      initialValue: paymentTypeValue,
+                      initialValue: selectedPaymentTypeId ?? -1,
                       decoration: const InputDecoration(
                         hintText: 'Select payment type',
                         border: OutlineInputBorder(),
@@ -203,6 +195,9 @@ class _EditSystemConfigurationWidgetState
                           value: -1,
                           child: Text('Not set'),
                         ),
+                        if (selectedPaymentTypeId != null &&
+                            !paymentTypeIds.contains(selectedPaymentTypeId))
+                          _savedOption('default_payment_type', selectedPaymentTypeId!),
                         ...ctr.paymentTypes
                             .map((paymentType) {
                               final id = _id(paymentType);
@@ -248,7 +243,9 @@ class _EditSystemConfigurationWidgetState
               width: double.infinity,
               child: Obx(
                 () => ElevatedButton.icon(
-                  onPressed: ctr.isSaving.value ? null : _save,
+                  onPressed: ctr.isSaving.value || ctr.isOptionsLoading.value
+                      ? null
+                      : _save,
                   icon: ctr.isSaving.value
                       ? const SizedBox(
                           width: 18,
@@ -318,8 +315,20 @@ class _EditSystemConfigurationWidgetState
   int? _id(Map<String, dynamic> item) =>
       int.tryParse(item['id']?.toString() ?? '');
 
-  int? _firstId(List<Map<String, dynamic>> items) =>
-      items.isEmpty ? null : _id(items.first);
+  int? _configurationId(Map<String, dynamic> config, String key) {
+    final nested = config[key];
+    final id = nested is Map ? nested['id'] : null;
+    return int.tryParse((id ?? config['${key}_id'])?.toString() ?? '');
+  }
+
+  DropdownMenuItem<int> _savedOption(String key, int id) {
+    final nested = widget.configuration[key];
+    final name = nested is Map ? nested['name']?.toString() : null;
+    return DropdownMenuItem<int>(
+      value: id,
+      child: Text(name == null || name.isEmpty ? '#$id' : name),
+    );
+  }
 
   Future<void> _save() async {
     final companyName = companyNameController.text.trim();
@@ -328,7 +337,7 @@ class _EditSystemConfigurationWidgetState
       return;
     }
 
-    final currencyId = selectedCurrencyId ?? _firstId(ctr.currencies);
+    final currencyId = selectedCurrencyId;
     if (currencyId == null) {
       Get.snackbar('Required', 'A currency is required');
       return;

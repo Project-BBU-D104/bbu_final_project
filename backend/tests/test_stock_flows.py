@@ -21,7 +21,7 @@ from app.models.sale_payment import SalePayment
 from app.schemas.sale.sale_item import SaleItemCreate
 
 
-def make_user(session):
+def make_user(session, seed=None):
     role = Role(name="Cashier")
     session.add(role)
     session.commit()
@@ -33,6 +33,19 @@ def make_user(session):
     session.add(user)
     session.commit()
     session.refresh(user)
+    if seed is not None:
+        from app.models.system_configuration import SystemConfiguration
+
+        config = SystemConfiguration(
+            company_name="Test shop",
+            default_currency_id=seed["currency"].id,
+            default_warehouse_id=seed["warehouse_a"].id,
+        )
+        session.add(config)
+        session.flush()
+        user.system_configuration_id = config.id
+        session.add(user)
+        session.commit()
     return user
 
 
@@ -81,7 +94,7 @@ def sale_payload(user_id, customer_id, product_id, qty):
 
 
 def test_sale_deducts_warehouse_stock(session, seed):
-    user, customer = make_user(session), make_customer(session)
+    user, customer = make_user(session, seed), make_customer(session)
     product = make_stocked_product(session, seed, qty=10)
 
     sale = create_sale(session, sale_payload(user.id, customer.id, product.id, 3))
@@ -94,7 +107,7 @@ def test_sale_deducts_warehouse_stock(session, seed):
 
 
 def test_checkout_saves_sale_payment_and_stock_together(session, seed):
-    user, customer = make_user(session), make_customer(session)
+    user, customer = make_user(session, seed), make_customer(session)
     product = make_stocked_product(session, seed, qty=10)
     sale = sale_payload(user.id, customer.id, product.id, 3)
 
@@ -115,13 +128,15 @@ def test_checkout_saves_sale_payment_and_stock_together(session, seed):
 
 def test_checkout_endpoint_returns_paid_sale(session, seed, monkeypatch):
     from app.routes.sale import sale as sale_routes
+    from app.security import get_current_user
     from database import get_session
 
-    user, customer = make_user(session), make_customer(session)
+    user, customer = make_user(session, seed), make_customer(session)
     product = make_stocked_product(session, seed, qty=10)
     app = FastAPI()
     app.include_router(sale_routes.router)
     app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: user
 
     async def clear_caches():
         pass
@@ -137,7 +152,7 @@ def test_checkout_endpoint_returns_paid_sale(session, seed, monkeypatch):
 
 
 def test_checkout_rolls_back_sale_and_stock_if_payment_fails(session, seed):
-    user, customer = make_user(session), make_customer(session)
+    user, customer = make_user(session, seed), make_customer(session)
     product = make_stocked_product(session, seed, qty=10)
     sale = sale_payload(user.id, customer.id, product.id, 3)
 
@@ -160,7 +175,7 @@ def test_checkout_rolls_back_sale_and_stock_if_payment_fails(session, seed):
 
 
 def test_overselling_is_rejected_and_nothing_is_saved(session, seed):
-    user, customer = make_user(session), make_customer(session)
+    user, customer = make_user(session, seed), make_customer(session)
     product = make_stocked_product(session, seed, qty=10)
 
     with pytest.raises(HTTPException) as error:
@@ -172,7 +187,7 @@ def test_overselling_is_rejected_and_nothing_is_saved(session, seed):
 
 
 def test_selling_product_with_no_stock_row_is_rejected(session, seed):
-    user, customer = make_user(session), make_customer(session)
+    user, customer = make_user(session, seed), make_customer(session)
     product = create_product(session, ProductCreate(
         category_id=seed["category"].id, unit_id=seed["unit"].id,
         currency_id=seed["currency"].id, name="Ghost", barcode="999",
@@ -191,6 +206,9 @@ from app.crud.purchase.purchase import create_purchase
 from app.crud.purchase.purchase_payment import create_purchase_payment
 from app.models.payment_type import PaymentType
 from app.models.supplier import Supplier
+from app.models.system_configuration import SystemConfiguration
+from app.models.currency import Currency
+from app.models.purchase import Purchase
 from app.schemas.purchase.purchase import PurchaseCreate
 from app.schemas.purchase.purchase_item import PurchaseItemCreate
 from app.schemas.purchase.purchase_payment import PurchasePaymentCreate
@@ -208,6 +226,15 @@ def make_supplier(session):
 
 
 def make_purchase(session, seed, user, supplier, product, qty, total="100.00"):
+    if user.system_configuration_id is None:
+        configuration = SystemConfiguration(
+            company_name="Test shop", default_currency_id=seed["currency"].id,
+        )
+        session.add(configuration)
+        session.flush()
+        user.system_configuration_id = configuration.id
+        session.add(user)
+        session.commit()
     return create_purchase(session, PurchaseCreate(
         user_id=user.id, supplier_id=supplier.id,
         warehouse_id=seed["warehouse_a"].id,
@@ -220,6 +247,49 @@ def make_purchase(session, seed, user, supplier, product, qty, total="100.00"):
             qty=Decimal(qty), subtotal=Decimal(qty),
         )],
     ))
+
+
+def test_purchase_records_configured_currency_and_keeps_snapshot(session, seed):
+    from app.crud.purchase.purchase import update_purchase
+    from app.schemas.purchase.purchase import PurchaseUpdate
+
+    user, supplier = make_user(session), make_supplier(session)
+    product = make_stocked_product(session, seed, qty=0)
+    purchase = make_purchase(session, seed, user, supplier, product, qty=5)
+    purchase_id = purchase.id
+    original_currency_id = seed["currency"].id
+
+    other = Currency(name="Riel", code="KHR", symbol="៛", exchange_rate=4000)
+    session.add(other)
+    session.flush()
+    config = session.get(SystemConfiguration, user.system_configuration_id)
+    config.default_currency_id = other.id
+    seed["currency"].symbol = "US$"
+    session.add_all([config, seed["currency"]])
+    session.commit()
+    updated = update_purchase(session, purchase_id, PurchaseUpdate())
+
+    assert updated.currency_id == original_currency_id
+    assert updated.currency_code == "USD"
+    assert updated.currency_symbol == "$"
+
+
+def test_purchase_without_configured_currency_is_rejected(session, seed):
+    user, supplier = make_user(session), make_supplier(session)
+    product = make_stocked_product(session, seed, qty=0)
+    payload = PurchaseCreate(
+        user_id=user.id, supplier_id=supplier.id,
+        warehouse_id=seed["warehouse_a"].id, purchase_date=datetime.now(timezone.utc),
+        subtotal=1, tax_amount=0, discount_amount=0, total_amount=1,
+        paid_amount=0, due_amount=1,
+        items=[PurchaseItemCreate(product_id=product.id, cost_price=1, qty=1, subtotal=1)],
+    )
+
+    with pytest.raises(HTTPException, match="purchase currency"):
+        create_purchase(session, payload)
+
+    assert session.exec(select(Purchase)).all() == []
+    assert stock_qty(session, product.id, seed["warehouse_a"].id) == 0
 
 
 def make_payment_type(session):

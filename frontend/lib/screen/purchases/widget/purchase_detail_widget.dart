@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:intl/intl.dart';
 import 'package:get/get.dart';
@@ -19,7 +20,13 @@ class PurchaseDetailWidget extends StatelessWidget {
 
   String _formatCurrency(dynamic value) {
     final number = double.tryParse(value?.toString() ?? '0') ?? 0;
-    return NumberFormat.currency(symbol: '\$', decimalDigits: 2).format(number);
+    return CurrencyFormatter.format(
+      number,
+      _purchase?['currency_code'] == null ? null : {
+        'code': _purchase?['currency_code'],
+        'symbol': _purchase?['currency_symbol'],
+      },
+    );
   }
 
   String _formatDate(dynamic value) {

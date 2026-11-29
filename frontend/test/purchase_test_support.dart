@@ -47,6 +47,9 @@ Map<String, dynamic> purchaseJson(
   List<Map<String, dynamic>>? items,
 }) => {
   'id': id,
+  'currency_id': 1,
+  'currency_code': 'USD',
+  'currency_symbol': r'$',
   'invoice_no': invoiceNo,
   'supplier': supplierId == null
       ? null
@@ -160,7 +163,26 @@ class FakeProductController extends ProductController {
 class FakeWarehouseController extends WarehouseController {
   FakeWarehouseController() {
     warehouseList.assignAll([
-      {'id': 1, 'name': 'Main'},
+      {
+        'id': 1,
+        'name': 'Main',
+        'warehouse_stock': [
+          {
+            'product': {'id': 1, 'name': 'Widget', 'cost_price': 5},
+            'qty': 0,
+          },
+        ],
+      },
+      {
+        'id': 2,
+        'name': 'Branch',
+        'warehouse_stock': [
+          {
+            'product': {'id': 2, 'name': 'Gadget', 'cost_price': 3},
+            'qty': 1,
+          },
+        ],
+      },
     ]);
   }
 

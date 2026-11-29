@@ -198,9 +198,7 @@ class CurrentSaleWidget extends StatelessWidget {
                         ),
                       if (ctr.checkoutError.value.isNotEmpty) ...[
                         Text(ctr.checkoutError.value),
-                        if (ctr.checkoutError.value ==
-                            'Prices or exchange rates changed. Reload and review the total before paying.'
-                                .tr)
+                        if (ctr.needsPriceRefresh.value)
                           TextButton(
                             onPressed: ctr.checkoutBusy
                                 ? null

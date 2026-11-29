@@ -56,6 +56,40 @@ class PurchaseController extends GetxController {
       (itemsSubtotal + tax.value - discount.value).clamp(0, double.infinity);
   double get due => (total - paid.value).clamp(0, double.infinity);
 
+  List<Map<String, dynamic>> get availableProducts {
+    final warehouseId = selectedWarehouse.value;
+    if (warehouseId == null) return [];
+    final warehouses = Get.find<WarehouseController>().warehouseList;
+    final warehouse = warehouses.firstWhereOrNull(
+      (w) => w['id'] == warehouseId,
+    );
+    final stock = warehouse?['warehouse_stock'];
+    if (stock is! List) return [];
+    final products = <int, Map<String, dynamic>>{};
+    for (final entry in stock) {
+      if (entry is! Map || entry['product'] is! Map) continue;
+      final product = Map<String, dynamic>.from(entry['product'] as Map);
+      final id = product['id'];
+      if (id is int) products[id] = product;
+    }
+    return products.values.toList();
+  }
+
+  void selectWarehouse(int? warehouseId) {
+    if (selectedWarehouse.value == warehouseId) return;
+    selectedWarehouse.value = warehouseId;
+    final availableIds = availableProducts
+        .map((product) => product['id'])
+        .toSet();
+    for (final item in items) {
+      if (item.product.value != null &&
+          !availableIds.contains(item.product.value!['id'])) {
+        item.product.value = null;
+        item.costCtrl.clear();
+      }
+    }
+  }
+
   static final List<Map<String, dynamic>> _cache = [];
   static DateTime? _cachedAt;
   static const Duration _cacheTtl = Duration(seconds: 60);
@@ -185,6 +219,7 @@ class PurchaseController extends GetxController {
     if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
     resetForm();
     formError.value = '';
+    Get.find<WarehouseController>().getWarehouses();
     _showForm(context, AddPurchaseWidget());
   }
 
@@ -232,6 +267,7 @@ class PurchaseController extends GetxController {
       if (isClosed || !context.mounted || route?.isCurrent != true) return;
       if (response is! Map) throw const FormatException('Expected purchase');
       final purchase = Map<String, dynamic>.from(response);
+      Get.find<WarehouseController>().getWarehouses();
 
       editingPurchaseId.value = purchaseId;
       editingPurchase.value = purchase;
@@ -310,8 +346,20 @@ class PurchaseController extends GetxController {
       formError.value = 'Please select a supplier'.tr;
       return;
     }
+    final warehouses = Get.find<WarehouseController>();
+    if (warehouses.isLoading.value || warehouses.loadError.value.isNotEmpty) {
+      formError.value = 'Unable to load warehouses. Please try again.'.tr;
+      return;
+    }
+    final availableIds = availableProducts
+        .map((product) => product['id'])
+        .toSet();
     final invalidRow = items.any(
-      (i) => i.product.value == null || i.qty.value <= 0 || i.cost.value <= 0,
+      (i) =>
+          i.product.value == null ||
+          !availableIds.contains(i.product.value!['id']) ||
+          i.qty.value <= 0 ||
+          i.cost.value <= 0,
     );
     if (invalidRow) {
       formError.value = 'Choose a product, quantity and cost for each item'.tr;

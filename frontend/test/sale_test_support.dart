@@ -28,6 +28,7 @@ void seedSaleCurrency(SaleController controller) {
   final usd = {'id': 1, 'code': 'USD', 'symbol': r'$', 'exchange_rate': 1};
   controller.currencies.assignAll([usd]);
   controller.currency.value = usd;
+  controller.saleWarehouseId.value = 1;
 }
 
 Map<String, dynamic> saleJson(int id, {String invoice = 'SALE-1'}) => {

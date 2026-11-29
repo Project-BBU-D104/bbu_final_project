@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/controllers/product_controller.dart';
+import 'package:frontend/controllers/purchase/purchase_controller.dart';
+import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/screen/purchases/widget/purchase_item_form.dart';
 import 'package:get/get.dart';
 
@@ -17,7 +18,8 @@ class PurchaseItemRowWidget extends StatelessWidget {
   final bool canRemove;
   final bool enabled;
 
-  final productCtr = Get.find<ProductController>();
+  final purchaseCtr = Get.find<PurchaseController>();
+  final warehouses = Get.find<WarehouseController>();
 
   @override
   Widget build(BuildContext context) {
@@ -30,17 +32,32 @@ class PurchaseItemRowWidget extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Obx(
-                    () => DropdownButtonFormField<int>(
+                  child: Obx(() {
+                    final products = purchaseCtr.availableProducts;
+                    final selectedId = item.product.value?["id"];
+                    final validSelection = products.any(
+                      (p) => p['id'] == selectedId,
+                    );
+                    final canSelect =
+                        enabled &&
+                        purchaseCtr.selectedWarehouse.value != null &&
+                        !warehouses.isLoading.value &&
+                        warehouses.loadError.value.isEmpty;
+                    return DropdownButtonFormField<int>(
                       key: ValueKey(item.product.value?["id"]),
-                      value: item.product.value?["id"],
+                      value: validSelection ? selectedId : null,
                       isExpanded: true,
                       decoration: InputDecoration(
                         labelText: 'Product'.tr,
+                        hintText: purchaseCtr.selectedWarehouse.value == null
+                            ? 'Select a warehouse'.tr
+                            : products.isEmpty
+                            ? 'No products available'.tr
+                            : null,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
-                      items: productCtr.products
+                      items: products
                           .map(
                             (product) => DropdownMenuItem<int>(
                               value: product["id"],
@@ -48,13 +65,13 @@ class PurchaseItemRowWidget extends StatelessWidget {
                             ),
                           )
                           .toList(),
-                      onChanged: enabled
+                      onChanged: canSelect
                           ? (value) {
                               if (value == null) {
                                 item.product.value = null;
                                 return;
                               }
-                              final product = productCtr.products.firstWhere(
+                              final product = products.firstWhere(
                                 (p) => p["id"] == value,
                               );
                               item.product.value = product;
@@ -64,8 +81,8 @@ class PurchaseItemRowWidget extends StatelessWidget {
                           : null,
                       validator: (value) =>
                           value == null ? 'Select a product'.tr : null,
-                    ),
-                  ),
+                    );
+                  }),
                 ),
                 if (canRemove)
                   IconButton(

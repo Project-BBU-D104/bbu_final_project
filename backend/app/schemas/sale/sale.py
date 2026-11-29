@@ -66,6 +66,7 @@ class SaleCheckoutRead(SQLModel):
 
 class ConvertedSaleCheckoutCreate(SaleCheckoutCreate):
     expected_currency_id: int
+    expected_warehouse_id: int
     expected_total: Decimal = Field(ge=0)
 
 class SaleRead(SQLModel):
@@ -86,6 +87,7 @@ class SaleRead(SQLModel):
     payment_method: Optional[str] = None
     currency_code: Optional[str] = None
     currency_symbol: Optional[str] = None
+    warehouse_id: Optional[int] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     deleted_at : Optional[datetime] = None

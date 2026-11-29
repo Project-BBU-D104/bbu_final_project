@@ -122,6 +122,18 @@ class PurchaseFormWidget extends StatelessWidget {
                       heading('Purchase details'),
                       if (warehouses.isLoading.value)
                         const LinearProgressIndicator()
+                      else if (warehouses.loadError.value.isNotEmpty)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(warehouses.loadError.value.tr),
+                            ),
+                            TextButton(
+                              onPressed: busy ? null : warehouses.getWarehouses,
+                              child: Text('Retry'.tr),
+                            ),
+                          ],
+                        )
                       else
                         Obx(
                           () => DropdownButtonFormField<int>(
@@ -142,9 +154,7 @@ class PurchaseFormWidget extends StatelessWidget {
                                   ),
                                 )
                                 .toList(),
-                            onChanged: busy
-                                ? null
-                                : (v) => ctr.selectedWarehouse.value = v,
+                            onChanged: busy ? null : ctr.selectWarehouse,
                             validator: (v) => v == null
                                 ? 'Please select a warehouse'.tr
                                 : null,

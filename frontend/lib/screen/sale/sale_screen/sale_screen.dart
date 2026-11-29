@@ -150,7 +150,12 @@ class SaleScreen extends StatelessWidget {
                                 children: [
                                   Text(ctr.productLoadError.value),
                                   TextButton(
-                                    onPressed: ctr.loadProductCategories,
+                                    onPressed: () async {
+                                      await Future.wait([
+                                        ctr.loadCurrency(),
+                                        ctr.loadProductCategories(),
+                                      ]);
+                                    },
                                     child: Text('Retry'.tr),
                                   ),
                                 ],

@@ -30,6 +30,9 @@ class Purchase(SQLModel, table=True):
     due_amount: Decimal = Field(sa_column=Numeric(10, 2))
     payment_status: str
     status: str
+    currency_id: Optional[int] = Field(default=None, foreign_key="currency.id")
+    currency_code: Optional[str] = None
+    currency_symbol: Optional[str] = None
     deleted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

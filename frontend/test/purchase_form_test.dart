@@ -90,6 +90,39 @@ void main() {
     ]);
   });
 
+  testWidgets('item choices follow the warehouse and include zero stock', (
+    tester,
+  ) async {
+    final c = await seed(tester, FakePurchaseService());
+    c.addPurchase(tester.element(find.byType(PurchasesScreen)));
+    await tester.pumpAndSettle();
+
+    expect(c.availableProducts, isEmpty);
+    c.selectWarehouse(1);
+    await tester.pump();
+    expect(c.availableProducts.map((p) => p['name']), ['Widget']);
+    final productField = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<int> &&
+          widget.decoration.labelText == 'Product',
+    );
+    await tester.ensureVisible(productField);
+    await tester.tap(productField);
+    await tester.pumpAndSettle();
+    expect(find.text('Widget'), findsOneWidget);
+    expect(find.text('Gadget'), findsNothing);
+    await tester.tap(find.text('Widget').last);
+    await tester.pumpAndSettle();
+    expect(c.items.first.costCtrl.text, '5');
+
+    c.selectWarehouse(2);
+    await tester.pump();
+    expect(c.availableProducts.map((p) => p['name']), ['Gadget']);
+    expect(c.items.first.product.value, isNull);
+    expect(c.items.first.costCtrl.text, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('write failure preserves the draft and shows an error', (
     tester,
   ) async {

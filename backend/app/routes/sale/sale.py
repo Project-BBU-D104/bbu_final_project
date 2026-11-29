@@ -34,14 +34,18 @@ async def checkout_converted_sale(
 
 
 @router.post("/checkout/", response_model=SaleCheckoutRead)
-async def checkout_sale(checkout: SaleCheckoutCreate, session: Session = Depends(get_session)):
+async def checkout_sale(checkout: SaleCheckoutCreate, session: Session = Depends(get_session), user=Depends(get_current_user)):
+    if checkout.user_id != user.id:
+        raise HTTPException(status_code=403, detail="The sale user does not match the signed-in user.")
     result = create_sale_checkout(session, checkout)
     await _clear_sale_caches()
     return result
 
 
 @router.post("/", response_model=SaleRead)
-async def create_new_sale(payment: SaleCreate, session: Session = Depends(get_session)):
+async def create_new_sale(payment: SaleCreate, session: Session = Depends(get_session), user=Depends(get_current_user)):
+    if payment.user_id != user.id:
+        raise HTTPException(status_code=403, detail="The sale user does not match the signed-in user.")
     result = create_sale(session, payment)
     await _clear_sale_caches()
     return result

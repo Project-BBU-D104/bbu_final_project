@@ -36,9 +36,25 @@ void main() {
       ),
     );
     expect(find.text('INV-1'), findsOneWidget);
-    expect(find.text('\$10.00'), findsOneWidget);
+    expect(find.text('10.00'), findsOneWidget);
     expect(find.text('-'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('card shows the saved purchase currency', (tester) async {
+    await pumpPurchaseHost(
+      tester,
+      home: Scaffold(
+        body: PurchaseCardWidget(
+          purchase: {
+            ...purchaseJson(1),
+            'currency_code': 'KHR',
+            'currency_symbol': '៛',
+          },
+        ),
+      ),
+    );
+    expect(find.text('៛10'), findsNWidgets(2));
   });
 
   testWidgets('card translates payment status', (tester) async {

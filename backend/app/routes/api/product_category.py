@@ -1,6 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
-from database import engine
+from sqlmodel import Session
+from database import get_session
+from app.crud.sale.sale import sale_warehouse_id
+from app.security import get_current_user
 
 router = APIRouter(
     prefix="/api/product-category",
@@ -8,7 +11,8 @@ router = APIRouter(
 )
 
 @router.get("/")
-def get_product_category():
+def get_product_category(session: Session = Depends(get_session), user=Depends(get_current_user)):
+    warehouse_id = sale_warehouse_id(session, user.id)
 
     sql = text("""
         SELECT
@@ -29,7 +33,7 @@ def get_product_category():
         JOIN product p
             ON p.category_id = c.id
         JOIN warehouse_stock ws
-            ON ws.product_id = p.id
+            ON ws.product_id = p.id AND ws.warehouse_id = :warehouse_id
         LEFT JOIN currency product_currency
             ON product_currency.id = p.currency_id
         GROUP BY
@@ -47,8 +51,7 @@ def get_product_category():
         ORDER BY c.id, p.id
     """)
 
-    with engine.connect() as conn:
-        result = conn.execute(sql).mappings().all()
+    result = session.execute(sql, {"warehouse_id": warehouse_id}).mappings().all()
 
     categories = {}
 
@@ -70,6 +73,7 @@ def get_product_category():
                 "sale_price": row["sale_price"],
                 "barcode": row["barcode"],
                 "currency_id": row["currency_id"],
+                "warehouse_id": warehouse_id,
                 "currency": {
                     "id": row["currency_id"],
                     "name": row["currency_name"],

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
-import 'package:intl/intl.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 
 class PurchaseTableWidget extends StatelessWidget {
@@ -9,10 +9,14 @@ class PurchaseTableWidget extends StatelessWidget {
 
   const PurchaseTableWidget({super.key, required this.purchases});
 
-  String _amount(dynamic value) => NumberFormat.currency(
-    symbol: '\$',
-    decimalDigits: 2,
-  ).format(double.tryParse(value?.toString() ?? '0') ?? 0);
+  String _amount(dynamic value, Map<String, dynamic> purchase) =>
+      CurrencyFormatter.format(
+        double.tryParse(value?.toString() ?? '0') ?? 0,
+        purchase['currency_code'] == null ? null : {
+          'code': purchase['currency_code'],
+          'symbol': purchase['currency_symbol'],
+        },
+      );
 
   String _statusLabel(dynamic raw) {
     final status = (raw ?? '').toString().trim();
@@ -131,9 +135,9 @@ class PurchaseTableWidget extends StatelessWidget {
         DataCell(
           cell(_statusLabel(purchase['payment_status'] ?? purchase['status'])),
         ),
-        DataCell(cell(_amount(purchase['total_amount']))),
-        DataCell(cell(_amount(purchase['paid_amount']))),
-        DataCell(cell(_amount(purchase['due_amount']))),
+        DataCell(cell(_amount(purchase['total_amount'], purchase))),
+        DataCell(cell(_amount(purchase['paid_amount'], purchase))),
+        DataCell(cell(_amount(purchase['due_amount'], purchase))),
       ],
     );
   }

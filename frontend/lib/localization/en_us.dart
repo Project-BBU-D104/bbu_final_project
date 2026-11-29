@@ -80,6 +80,12 @@ const Map<String, String> enUS = {
       "The sale may have been created. Check Sales before trying again.",
   "Unable to load products. Please try again.":
       "Unable to load products. Please try again.",
+  "Set a default warehouse in system configuration to make sales.":
+      "Set a default warehouse in system configuration to make sales.",
+  "The sale warehouse changed. Reload and review the sale before paying.":
+      "The sale warehouse changed. Reload and review the sale before paying.",
+  "Remove cart products that are not assigned to the sale warehouse.":
+      "Remove cart products that are not assigned to the sale warehouse.",
 
   "Unable to load sales. Please try again.":
       "Unable to load sales. Please try again.",

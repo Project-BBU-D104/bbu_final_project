@@ -54,6 +54,7 @@ class SaleController extends GetxController {
   final paymentTypes = <Map<String, dynamic>>[].obs;
   final currencies = <Map<String, dynamic>>[].obs;
   final currency = Rxn<Map<String, dynamic>>();
+  final saleWarehouseId = RxnInt();
   final selectedCustomer = Rxn<Map<String, dynamic>>();
   final selectedPaymentType = Rxn<Map<String, dynamic>>();
   final cart = <int, Map<String, dynamic>>{}.obs;
@@ -82,6 +83,7 @@ class SaleController extends GetxController {
       cart.isNotEmpty &&
       selectedCustomer.value != null &&
       selectedPaymentType.value != null &&
+      saleWarehouseId.value != null &&
       !needsPriceRefresh.value &&
       subtotal != null &&
       subtotal! > 0;
@@ -200,6 +202,13 @@ class SaleController extends GetxController {
         throw const FormatException('Invalid currency configuration');
       }
       final configured = config['default_currency'];
+      final configuredWarehouse = config['default_warehouse'];
+      saleWarehouseId.value = int.tryParse(
+        (configuredWarehouse is Map
+                ? configuredWarehouse['id']
+                : config['default_warehouse_id'])
+            ?.toString() ?? '',
+      );
       final id = configured is Map
           ? configured['id']
           : config['default_currency_id'];
@@ -215,6 +224,7 @@ class SaleController extends GetxController {
     } catch (error) {
       currencies.clear();
       currency.value = null;
+      saleWarehouseId.value = null;
       currencyLoadError.value =
           'Unable to load the configured sale currency. Please check system configuration and retry.'
               .tr;
@@ -321,7 +331,10 @@ class SaleController extends GetxController {
         }
       }
     } catch (error) {
-      productLoadError.value = 'Unable to load products. Please try again.'.tr;
+      productLoadError.value = error is ApiException &&
+              error.message == "The user's system configuration has no sale warehouse."
+          ? 'Set a default warehouse in system configuration to make sales.'.tr
+          : 'Unable to load products. Please try again.'.tr;
     } finally {
       isLoading.value = false;
     }
@@ -472,6 +485,18 @@ class SaleController extends GetxController {
     if (currencyLoadError.value.isEmpty &&
         productLoadError.value.isEmpty &&
         subtotal != null) {
+      final availableIds = {
+        for (final category in categories)
+          for (final product in (category['products'] as List))
+            product['id'],
+      };
+      if (cart.keys.any((id) => !availableIds.contains(id))) {
+        needsPriceRefresh.value = true;
+        checkoutError.value =
+            'Remove cart products that are not assigned to the sale warehouse.'
+                .tr;
+        return;
+      }
       needsPriceRefresh.value = false;
       checkoutError.value = '';
     }
@@ -506,6 +531,21 @@ class SaleController extends GetxController {
     final expectedCurrencyId = int.tryParse(
       targetCurrency?['id']?.toString() ?? '',
     );
+    final expectedWarehouseId = saleWarehouseId.value;
+    if (expectedWarehouseId == null) {
+      checkoutError.value =
+          'Set a default warehouse in system configuration to make sales.'.tr;
+      return;
+    }
+    if (selectedProducts.any((product) =>
+        product['warehouse_id'] != null &&
+        product['warehouse_id'].toString() != expectedWarehouseId.toString())) {
+      needsPriceRefresh.value = true;
+      checkoutError.value =
+          'The sale warehouse changed. Reload and review the sale before paying.'
+              .tr;
+      return;
+    }
     if (expectedTotal == null ||
         expectedCurrencyId == null ||
         subtotal == null ||
@@ -579,15 +619,24 @@ class SaleController extends GetxController {
             ...saleData,
             'reference_no': reference,
             'expected_currency_id': expectedCurrencyId,
+            'expected_warehouse_id': expectedWarehouseId,
             'expected_total': expectedTotal,
           });
         } on ApiException catch (error) {
           checkoutRejected = error.statusCode >= 400 && error.statusCode < 500;
           if (error.statusCode == 409) {
             needsPriceRefresh.value = true;
+            checkoutError.value = error.message ==
+                    'The sale warehouse changed. Refresh and review the sale.'
+                ? 'The sale warehouse changed. Reload and review the sale before paying.'.tr
+                : 'Prices or exchange rates changed. Reload and review the total before paying.'.tr;
+          } else if (error.message ==
+              "The user's system configuration has no sale warehouse.") {
             checkoutError.value =
-                'Prices or exchange rates changed. Reload and review the total before paying.'
-                    .tr;
+                'Set a default warehouse in system configuration to make sales.'.tr;
+          } else if (error.message.startsWith('Not enough stock for ') ||
+              error.message.contains('is not assigned to the sale warehouse.')) {
+            checkoutError.value = error.message;
           } else if ((error.statusCode == 404 &&
                   error.message == 'Not Found') ||
               (error.statusCode == 405 &&
@@ -620,6 +669,7 @@ class SaleController extends GetxController {
           'currency': targetCurrency,
         };
         cart.clear();
+        loadProductCategories();
         selectedCustomer.value = null;
         selectedPaymentType.value = null;
         Get.offNamed(AppRoutes.paymentSuccess, arguments: receipt);

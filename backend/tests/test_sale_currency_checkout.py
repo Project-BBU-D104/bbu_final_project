@@ -24,7 +24,7 @@ def configured_sale(session, seed, target_code="KHR"):
     session.add_all([usd, riel])
     session.flush()
     target = riel if target_code == "KHR" else usd
-    config = SystemConfiguration(company_name="Shop", default_currency_id=target.id)
+    config = SystemConfiguration(company_name="Shop", default_currency_id=target.id, default_warehouse_id=seed["warehouse_a"].id)
     session.add(config)
     session.flush()
     user.system_configuration_id = config.id
@@ -39,6 +39,7 @@ def checkout_for(user, customer, items, target, expected):
     base["sale_items"] = [SaleItemCreate(product_id=p.id, qty=q) for p, q in items]
     return ConvertedSaleCheckoutCreate(
         **base, reference_no="PAY-1", expected_currency_id=target.id,
+        expected_warehouse_id=user.system_configuration.default_warehouse_id,
         expected_total=Decimal(expected),
     )
 
