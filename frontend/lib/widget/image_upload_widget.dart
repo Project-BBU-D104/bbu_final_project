@@ -4,7 +4,6 @@ import 'package:frontend/widget/app_cached_image.dart';
 import 'package:get/get.dart';
 
 class ImageUploadWidget extends StatelessWidget {
-
   ImageUploadWidget({
     super.key,
     this.imageUrl,
@@ -12,7 +11,6 @@ class ImageUploadWidget extends StatelessWidget {
     required this.bucket,
     this.folder = "",
   });
-
 
   final String? imageUrl;
   final Function(String url) onUploaded;
@@ -28,34 +26,30 @@ class ImageUploadWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
+      final preview = ctr.previewBytes.value;
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          border: Border.all(
-            color: Colors.grey.shade300,
-          ),
-          borderRadius:
-            BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             /// IMAGE PREVIEW
-            if (ctr.file.value != null)
+            if (preview != null)
               ClipRRect(
-                borderRadius:
-                    BorderRadius.circular(8),
-                child: Image.file(
-                  ctr.file.value!,
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  preview,
                   height: 120,
                   width: double.infinity,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
                 ),
               )
-            else if (imageUrl != null &&
-                     imageUrl!.isNotEmpty)
+            else if (imageUrl != null && imageUrl!.isNotEmpty)
               ClipRRect(
-                borderRadius:
-                    BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(8),
 
                 child: AppCachedImage(
                   url: imageUrl,
@@ -66,11 +60,9 @@ class ImageUploadWidget extends StatelessWidget {
                 ),
               )
             else
-              const Icon(
-                Icons.image,
-                size: 80,
-              ),
+              const Icon(Icons.image, size: 80),
             const SizedBox(height: 10),
+
             /// PICK + UPLOAD BUTTON
             SizedBox(
               width: double.infinity,
@@ -78,13 +70,11 @@ class ImageUploadWidget extends StatelessWidget {
                 onPressed: ctr.loading.value
                     ? null
                     : () async {
-                        await ctr.pickImage();
-                        final url =
-                            await ctr.uploadImage(
-                              bucket: bucket,
-                              folder: folder,
-                            );
-                        if (url != null) {
+                        final url = await ctr.uploadImage(
+                          bucket: bucket,
+                          folder: folder,
+                        );
+                        if (url != null && context.mounted) {
                           onUploaded(url);
                         }
                       },
@@ -92,21 +82,22 @@ class ImageUploadWidget extends StatelessWidget {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child:
-                            CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(
-                        Icons.photo,
-                      ),
+                    : const Icon(Icons.photo),
                 label: Text(
-                  ctr.loading.value
-                      ? "Uploading..."
-                      : "Upload Image".tr,
+                  ctr.loading.value ? "Uploading..." : "Upload Image".tr,
                 ),
               ),
             ),
+            if (ctr.uploadFailed.value)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Could not upload image. Please try again.'.tr,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
           ],
         ),
       );

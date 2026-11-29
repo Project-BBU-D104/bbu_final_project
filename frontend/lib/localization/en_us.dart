@@ -699,6 +699,8 @@ const Map<String, String> enUS = {
   'Select Currency': 'Select Currency',
   'This is a sample description': 'This is a sample description',
   'Upload Image': 'Upload Image',
+  'Could not upload image. Please try again.':
+      'Could not upload image. Please try again.',
   'Pricing': 'Pricing',
   'Image and description': 'Image and description',
   'Enter a product name.': 'Enter a product name.',

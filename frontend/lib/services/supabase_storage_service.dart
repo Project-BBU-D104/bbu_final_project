@@ -1,53 +1,46 @@
+import 'dart:typed_data';
 
-import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseStorageService {
-  SupabaseClient get supabase =>
-      Supabase.instance.client;
+  SupabaseStorageService({SupabaseClient? client}) : _client = client;
+
+  final SupabaseClient? _client;
+  SupabaseClient get supabase => _client ?? Supabase.instance.client;
 
   Future<String?> uploadImage({
-    required File file,
+    required Uint8List bytes,
+    required String filename,
     required String bucket,
-    String folder = "",
+    String folder = '',
   }) async {
     try {
-      final filename =
-          "${DateTime.now().millisecondsSinceEpoch}.jpg";
-      final path = folder.isNotEmpty
-          ? "$folder/$filename"
-          : filename;
-      await supabase.storage
-          .from(bucket)
-          .upload(
-            path,
-            file,
-            fileOptions: const FileOptions(
-              cacheControl: '3600',
-              upsert: false,
-            ),
-          );
-      final url =
-          supabase.storage
-              .from(bucket)
-              .getPublicUrl(path);
-      return url;
-    } catch (e) {
-    
+      final extension =
+          RegExp(r'\.([a-zA-Z0-9]{1,10})$').firstMatch(filename)?.group(1) ??
+          'jpg';
+      final objectName =
+          '${DateTime.now().microsecondsSinceEpoch}.${extension.toLowerCase()}';
+      final path = folder.isEmpty ? objectName : '$folder/$objectName';
+      final storage = supabase.storage.from(bucket);
+      await storage.uploadBinary(
+        path,
+        bytes,
+        fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
+      );
+      return storage.getPublicUrl(path);
+    } catch (_) {
       return null;
     }
   }
+
   Future<bool> deleteImage({
     required String bucket,
     required String path,
   }) async {
     try {
-      await supabase.storage
-          .from(bucket)
-          .remove([path]);
+      await supabase.storage.from(bucket).remove([path]);
       return true;
-    } catch(e) {
-      
+    } catch (e) {
       return false;
     }
   }
