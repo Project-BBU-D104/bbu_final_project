@@ -1,10 +1,12 @@
 // ignore_for_file: must_call_super
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/controllers/image_upload_controller.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/controllers/system_configuration_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
@@ -13,6 +15,7 @@ import 'package:frontend/services/main_service/user_service.dart';
 import 'package:frontend/screen/user/widget/user_form_widget.dart';
 import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/ui/app_form.dart';
+import 'package:frontend/widget/app_cached_image.dart';
 import 'package:get/get.dart';
 
 class _SlowUsers implements UserService {
@@ -25,6 +28,7 @@ class _SlowUsers implements UserService {
     'name': 'Stock Clerk',
     'role': {'id': 1},
     'system_configuration_id': 2,
+    if (id == 8) 'photo': 'https://cdn.example/users/next.png',
   };
   @override
   Future<dynamic> createUser(Map<String, dynamic> data) async {
@@ -108,6 +112,7 @@ void main() {
     Get.reset();
     Get.testMode = true;
     final service = _SlowUsers();
+    Get.put<RoleController>(_NoopRoleController());
     Get.put(
       UserController(
         service: service,
@@ -224,6 +229,14 @@ void main() {
 
     expect(service.createCalls, 1);
     expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Upload Image'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
       tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
       isNull,
     );
@@ -233,16 +246,73 @@ void main() {
     );
     final close = find.widgetWithIcon(IconButton, Icons.close);
     expect(tester.widget<IconButton>(close).onPressed, isNull);
-    await tester.binding.handlePopRoute();
+    await Navigator.of(tester.element(find.byType(UserFormWidget))).maybePop();
     await tester.pump();
     expect(find.byType(Dialog), findsOneWidget);
     service.createResponse.complete({});
     await tester.pumpAndSettle();
   });
 
+  testWidgets('user form blocks Save and dismissal during a photo upload', (
+    tester,
+  ) async {
+    await _openableForm(tester, const Size(1024, 480));
+    final upload = Get.find<ImageUploadController>();
+    upload.loading.value = true;
+    await tester.pump();
+
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+      isNull,
+    );
+    final close = find.widgetWithIcon(IconButton, Icons.close);
+    expect(tester.widget<IconButton>(close).onPressed, isNull);
+    await Navigator.of(tester.element(find.byType(UserFormWidget))).maybePop();
+    await tester.pump();
+    expect(find.byType(Dialog), findsOneWidget);
+
+    upload.loading.value = false;
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('editing another user starts with that user’s saved photo', (
+    tester,
+  ) async {
+    await _openableForm(tester, const Size(1024, 480), editing: true);
+    final upload = Get.find<ImageUploadController>();
+    upload.previewBytes.value = Uint8List.fromList([1]);
+    upload.uploadFailed.value = true;
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.close));
+    await tester.pumpAndSettle();
+
+    Get.put<ImageUploadController>(upload);
+    Get.find<UserController>().editUser(tester.element(find.text('Open')), 8);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(upload.previewBytes.value, isNull);
+    expect(
+      find.text('Could not upload image. Please try again.'),
+      findsNothing,
+    );
+    expect(
+      tester.widget<AppCachedImage>(find.byType(AppCachedImage)).url,
+      'https://cdn.example/users/next.png',
+    );
+  });
+
   testWidgets('user form uses supplier rounded filled fields', (tester) async {
     Get.reset();
     Get.testMode = true;
+    Get.put<RoleController>(_NoopRoleController());
     Get.put(
       UserController(
         service: _SlowUsers(),

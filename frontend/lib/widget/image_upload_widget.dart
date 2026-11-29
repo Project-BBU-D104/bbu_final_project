@@ -10,6 +10,7 @@ class ImageUploadWidget extends StatelessWidget {
     required this.onUploaded,
     required this.bucket,
     this.folder = "",
+    this.enabled = true,
   });
 
   final String? imageUrl;
@@ -20,6 +21,7 @@ class ImageUploadWidget extends StatelessWidget {
 
   /// Optional folder inside bucket
   final String folder;
+  final bool enabled;
 
   final ctr = Get.put(ImageUploadController());
 
@@ -67,7 +69,7 @@ class ImageUploadWidget extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: ctr.loading.value
+                onPressed: !enabled || ctr.loading.value
                     ? null
                     : () async {
                         final url = await ctr.uploadImage(

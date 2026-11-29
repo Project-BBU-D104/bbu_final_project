@@ -376,6 +376,7 @@ class _ProductFormWidgetState extends State<ProductFormWidget> {
                               ImageUploadWidget(
                                 bucket: 'product',
                                 folder: 'products',
+                                enabled: enabled,
                                 imageUrl: c.productPhotoController.text,
                                 onUploaded: (url) {
                                   c.productPhotoController.text = url;
