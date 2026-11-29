@@ -11,6 +11,7 @@ import 'package:frontend/services/main_service/warehouse_service.dart';
 import 'package:frontend/services/main_service/product_service.dart';
 import 'dart:async';
 import 'package:frontend/services/main_service/warehouse_stock_service.dart';
+import 'package:frontend/services/api_service.dart';
 
 Map<String, dynamic> warehouseStockJson(
   int id, {
@@ -29,9 +30,10 @@ Map<String, dynamic> warehouseStockJson(
 class FakeWarehouseStockService extends WarehouseStockService {
   List<Map<String, dynamic>> rows = [warehouseStockJson(1)];
   bool failRead = false, failWrite = false;
-  int createCalls = 0, updateCalls = 0, deleteCalls = 0;
-  Map<String, dynamic>? lastCreatedData, lastUpdatedData;
-  Completer<dynamic>? writeGate, readGate, detailGate;
+  int createCalls = 0, deleteCalls = 0;
+  Map<String, dynamic>? lastCreatedData;
+  Completer<dynamic>? writeGate, readGate;
+  ApiException? deleteError;
   @override
   Future<dynamic> getWarehouseStock() async {
     if (readGate != null) return readGate!.future;
@@ -39,10 +41,6 @@ class FakeWarehouseStockService extends WarehouseStockService {
     return rows;
   }
 
-  @override
-  Future<dynamic> getWarehouseStockById(int id) async => detailGate == null
-      ? rows.firstWhere((r) => r['id'] == id)
-      : detailGate!.future;
   @override
   Future<dynamic> createWarehouseStock(Map<String, dynamic> data) async {
     createCalls++;
@@ -53,20 +51,9 @@ class FakeWarehouseStockService extends WarehouseStockService {
   }
 
   @override
-  Future<dynamic> updateWarehouseStock(
-    int id,
-    Map<String, dynamic> data,
-  ) async {
-    updateCalls++;
-    lastUpdatedData = data;
-    if (writeGate != null) await writeGate!.future;
-    if (failWrite) throw Exception('write');
-    return {};
-  }
-
-  @override
   Future<dynamic> deleteWarehouseStock(int id) async {
     deleteCalls++;
+    if (deleteError != null) throw deleteError!;
     if (failWrite) throw Exception('write');
     rows = rows.where((r) => r['id'] != id).toList();
     return {};

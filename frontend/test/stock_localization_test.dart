@@ -7,10 +7,9 @@ void main() {
     'Stock form actions search and delete confirmations have Khmer copy',
     () {
       for (final key in [
-        'Add Warehouse Stock',
-        'Edit Warehouse Stock',
+        'Assign Products',
         'Search Warehouse Stock',
-        'Do you want to delete this warehouse stock?',
+        'Remove this warehouse assignment?',
         'Do you want to delete this stock transfer?',
       ]) {
         expect(enUS[key], isNotEmpty, reason: key);

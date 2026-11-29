@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:frontend/services/api_service.dart';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,9 @@ Map<String, dynamic> purchaseJson(
   'purchase_items': items ?? [purchaseItemJson(id * 10)],
 };
 
+const receiptShortage =
+    'Cannot reverse 10 units of product 4 in warehouse 2: 2 available, 8 short.';
+
 class FakePurchaseService implements PurchaseService {
   int defaultCurrencyId = 1;
   bool taxEnabled = true;
@@ -87,7 +91,7 @@ class FakePurchaseService implements PurchaseService {
     purchaseJson(1),
     purchaseJson(2, invoiceNo: 'BETA-2', supplierId: 2, supplierName: 'Beta'),
   ];
-  bool failGet = false, failWrite = false;
+  bool failGet = false, failWrite = false, stockConflict = false;
   int getCalls = 0,
       getByIdCalls = 0,
       createCalls = 0,
@@ -126,6 +130,7 @@ class FakePurchaseService implements PurchaseService {
   Future<dynamic> updatePurchase(int id, Map<String, dynamic> data) async {
     updateCalls++;
     lastUpdatedData = data;
+    if (stockConflict) throw ApiException(409, receiptShortage);
     if (failWrite) throw Exception('failed');
     final item = {
       ...purchaseJson(id),
@@ -142,6 +147,7 @@ class FakePurchaseService implements PurchaseService {
   @override
   Future<dynamic> deletePurchase(int id) async {
     deleteCalls++;
+    if (stockConflict) throw ApiException(409, receiptShortage);
     if (failWrite) throw Exception('failed');
     items = items.where((p) => p['id'] != id).toList();
     return true;

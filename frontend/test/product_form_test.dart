@@ -410,6 +410,7 @@ void main() {
     expect(service.createCalls, 1);
     expect(service.lastCreatedData?['cost_price'], '2.50');
     expect(service.lastCreatedData?['sale_price'], '0');
+    expect(service.lastCreatedData!.containsKey('warehouse_id'), isTrue);
     expect(tester.takeException(), isNull);
 
     // Edit form: sale below cost reaches the fake unchanged.
@@ -424,6 +425,7 @@ void main() {
     await openEditForm(tester, controller2);
     prefillForEdit(controller2, cost: '5.00', sale: '1.00');
     await tester.pumpAndSettle();
+    expect(find.text('Select Warehouse'), findsNothing);
 
     await tester.tap(updateButton);
     await tester.pumpAndSettle();
@@ -431,6 +433,7 @@ void main() {
     expect(service.updateCalls, 1);
     expect(service.lastUpdatedData?['cost_price'], '5.00');
     expect(service.lastUpdatedData?['sale_price'], '1.00');
+    expect(service.lastUpdatedData!.containsKey('warehouse_id'), isFalse);
     expect(tester.takeException(), isNull);
   });
 

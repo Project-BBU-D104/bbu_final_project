@@ -29,7 +29,8 @@ class WarehouseStockScreen extends StatelessWidget {
               constraints.maxWidth >= AppTokens.bpTable &&
               MediaQuery.textScalerOf(context).scale(16) <=
                   AppTokens.tableMaxScaledBodySize;
-          return RefreshIndicator(
+          final mutationError = ctr.formError.value;
+          final list = RefreshIndicator(
             onRefresh: ctr.onRefresh,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -41,7 +42,7 @@ class WarehouseStockScreen extends StatelessWidget {
                       AppPageHeader(
                         title: 'Warehouse Stock',
                         subtitle:
-                            'Manage products and quantities by warehouse.',
+                            'Record moves as transfers and corrections as adjustments.',
                         compactActionsAlignment: Alignment.centerLeft,
                         leading: DesktopAppShell.isVisible(context)
                             ? IconButton.outlined(
@@ -60,12 +61,11 @@ class WarehouseStockScreen extends StatelessWidget {
                               icon: const Icon(Icons.refresh),
                             ),
                             FilledButton.icon(
-                              onPressed:
-                                  ctr.isSaving.value || ctr.isOpeningEdit.value
+                              onPressed: ctr.isSaving.value
                                   ? null
                                   : () => ctr.addWarehouseStock(context),
                               icon: const Icon(Icons.add),
-                              label: Text('Add Warehouse Stock'.tr),
+                              label: Text('Assign Products'.tr),
                             ),
                           ],
                         ),
@@ -99,8 +99,6 @@ class WarehouseStockScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                      if (ctr.formError.value.isNotEmpty)
-                        Text(ctr.formError.value),
                       const SizedBox(height: AppSpacing.lg),
                     ],
                   ),
@@ -130,6 +128,20 @@ class WarehouseStockScreen extends StatelessWidget {
                   ),
               ],
             ),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (mutationError.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(mutationError),
+                  ),
+                ),
+              Expanded(child: list),
+            ],
           );
         }),
       ),

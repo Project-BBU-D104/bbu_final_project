@@ -8,8 +8,7 @@ import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
 
 class WarehouseStockFormWidget extends StatefulWidget {
-  const WarehouseStockFormWidget({super.key, this.warehouseStockId});
-  final int? warehouseStockId;
+  const WarehouseStockFormWidget({super.key});
   @override
   State<WarehouseStockFormWidget> createState() =>
       _WarehouseStockFormWidgetState();
@@ -19,8 +18,7 @@ class _WarehouseStockFormWidgetState extends State<WarehouseStockFormWidget> {
   final c = Get.find<WarehouseStockController>();
   final _form = GlobalKey<FormState>();
   final _warehouseKey = GlobalKey();
-  final _productKeys = <TextEditingController, GlobalKey>{};
-  final _qtyKeys = <TextEditingController, GlobalKey<FormFieldState<String>>>{};
+  final _productKeys = Map<RxnString, GlobalKey>.identity();
   final _pickerErrors = <GlobalKey, String?>{};
   final _focusNodes = <GlobalKey, FocusNode>{};
   FocusNode _focus(GlobalKey key, {String? label}) =>
@@ -112,13 +110,7 @@ class _WarehouseStockFormWidgetState extends State<WarehouseStockFormWidget> {
               !items.any((r) => '${r['id']}' == selection.value)) {
             error = missing.tr;
           } else if (product &&
-              c.productRows
-                      .where(
-                        (r) =>
-                            (r['product'] as RxnString).value ==
-                            selection.value,
-                      )
-                      .length >
+              c.productRows.where((r) => r.value == selection.value).length >
                   1) {
             error = 'Select each product only once'.tr;
           }
@@ -138,17 +130,10 @@ class _WarehouseStockFormWidgetState extends State<WarehouseStockFormWidget> {
     if (!valid || !draftValid) {
       final keys = <GlobalKey>[
         _warehouseKey,
-        for (final row in c.productRows) ...[
-          _productKeys[row['qty']]!,
-          _qtyKeys[row['qty']]!,
-        ],
+        for (final row in c.productRows) _productKeys[row]!,
       ];
       for (final key in keys) {
-        final state = key.currentState;
-        final invalid =
-            _pickerErrors[key] != null ||
-            (state is FormFieldState && state.hasError);
-        if (invalid && key.currentContext != null) {
+        if (_pickerErrors[key] != null && key.currentContext != null) {
           Scrollable.ensureVisible(key.currentContext!);
           _focus(key).requestFocus();
           break;
@@ -156,11 +141,7 @@ class _WarehouseStockFormWidgetState extends State<WarehouseStockFormWidget> {
       }
       return;
     }
-    if (widget.warehouseStockId == null) {
-      c.onSaveWarehouseStock(context);
-    } else {
-      c.onUpdateWarehouseStock(widget.warehouseStockId!, context);
-    }
+    c.onSaveWarehouseStock(context);
   }
 
   @override
@@ -182,14 +163,7 @@ class _WarehouseStockFormWidgetState extends State<WarehouseStockFormWidget> {
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        (widget.warehouseStockId == null
-                                ? 'Add Warehouse Stock'
-                                : 'Edit Warehouse Stock')
-                            .tr,
-                      ),
-                    ),
+                    Expanded(child: Text('Assign Products'.tr)),
                     IconButton(
                       tooltip: 'Close'.tr,
                       onPressed: saving
@@ -230,99 +204,51 @@ class _WarehouseStockFormWidgetState extends State<WarehouseStockFormWidget> {
                         ),
                         const SizedBox(height: AppSpacing.xxl),
                         AppFormSection(
-                          title: 'Products and quantities',
+                          title: 'Products',
                           children: [
-                            for (final row in rows)
+                            Text('New assignments start at zero.'.tr),
+                            const SizedBox(height: AppSpacing.lg),
+                            for (final (index, row) in rows.indexed)
                               Padding(
-                                key: ObjectKey(row['qty']),
+                                key: ObjectKey(row),
                                 padding: const EdgeInsets.only(
                                   bottom: AppSpacing.lg,
                                 ),
-                                child: LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final qty =
-                                        row['qty'] as TextEditingController;
-                                    final product = _picker(
-                                      label: 'Product',
-                                      selection: row['product'] as RxnString,
-                                      items: _products,
-                                      fieldKey: _productKeys.putIfAbsent(
-                                        qty,
-                                        () => GlobalKey(),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: _picker(
+                                        label: 'Product',
+                                        selection: row,
+                                        items: _products,
+                                        fieldKey: _productKeys.putIfAbsent(
+                                          row,
+                                          GlobalKey.new,
+                                        ),
+                                        missing: 'Select a product',
+                                        product: true,
                                       ),
-                                      missing: 'Select a product',
-                                      product: true,
-                                    );
-                                    final quantity = AppFormField(
-                                      label: 'Quantity',
-                                      fieldKey: _qtyKeys.putIfAbsent(
-                                        qty,
-                                        () =>
-                                            GlobalKey<FormFieldState<String>>(),
+                                    ),
+                                    if (rows.length > 1)
+                                      IconButton(
+                                        tooltip: 'Remove product'.tr,
+                                        onPressed: saving
+                                            ? null
+                                            : () => c.removeProductRow(index),
+                                        icon: const Icon(
+                                          Icons.remove_circle_outline,
+                                        ),
                                       ),
-                                      focusNode: _focus(_qtyKeys[qty]!),
-                                      controller: qty,
-                                      keyboardType: TextInputType.number,
-                                      enabled: !saving,
-                                      validator: c.quantityError,
-                                      wrapErrors: true,
-                                    );
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        if (constraints.maxWidth >=
-                                                AppTokens.bpFormPair &&
-                                            MediaQuery.textScalerOf(
-                                                  context,
-                                                ).scale(16) <=
-                                                AppTokens
-                                                    .tableMaxScaledBodySize)
-                                          Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Expanded(child: product),
-                                              const SizedBox(
-                                                width: AppSpacing.lg,
-                                              ),
-                                              Expanded(child: quantity),
-                                            ],
-                                          )
-                                        else ...[
-                                          product,
-                                          const SizedBox(height: AppSpacing.lg),
-                                          quantity,
-                                        ],
-                                        if (widget.warehouseStockId == null &&
-                                            rows.length > 1)
-                                          Align(
-                                            alignment:
-                                                AlignmentDirectional.centerEnd,
-                                            child: IconButton(
-                                              tooltip: 'Remove product'.tr,
-                                              onPressed: saving
-                                                  ? null
-                                                  : () => c.removeProductRow(
-                                                      rows.indexOf(row),
-                                                    ),
-                                              icon: const Icon(
-                                                Icons.remove_circle_outline,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    );
-                                  },
+                                  ],
                                 ),
                               ),
-                            if (widget.warehouseStockId == null)
-                              TextButton.icon(
-                                key: const Key('stock-add-row'),
-                                onPressed: saving ? null : c.addProductRow,
-                                icon: const Icon(Icons.add),
-                                label: Text('Add product'.tr),
-                              ),
+                            TextButton.icon(
+                              key: const Key('stock-add-row'),
+                              onPressed: saving ? null : c.addProductRow,
+                              icon: const Icon(Icons.add),
+                              label: Text('Add product'.tr),
+                            ),
                           ],
                         ),
                         if (c.formError.value.isNotEmpty)

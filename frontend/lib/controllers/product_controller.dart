@@ -374,10 +374,6 @@ class ProductController extends GetxController {
           ? product["currency"]["id"].toString()
           : product["currency"].toString();
 
-      selectedWarehouse.value = product["warehouse"] is Map
-          ? product["warehouse"]["id"].toString()
-          : null;
-
       _showForm(context, EditProductWidget(productId: productId));
     } catch (e) {
       ToastWidget.show(
@@ -406,9 +402,6 @@ class ProductController extends GetxController {
         "sale_price": productSalePriceController.text.trim(),
         "description": productDescriptionController.text.trim(),
         "photo": productPhotoController.text,
-        "warehouse_id": selectedWarehouse.value == null
-            ? null
-            : int.parse(selectedWarehouse.value!),
       };
 
       await service.updateProduct(productId, data);

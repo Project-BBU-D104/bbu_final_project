@@ -17,6 +17,7 @@ class EditProductWidget extends StatelessWidget {
       controller: ctr,
       title: 'Edit Product',
       submitLabel: 'Update',
+      showWarehouse: false,
       onSubmit: (context) => ctr.onUpdateProduct(productId, context),
     );
   }

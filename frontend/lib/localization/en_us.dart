@@ -109,11 +109,12 @@ const Map<String, String> enUS = {
   "Method": "Method",
   "Reference": "Reference",
 
-  "Add Warehouse Stock": "Add Warehouse Stock",
-  "Edit Warehouse Stock": "Edit Warehouse Stock",
+  "Assign Products": "Assign Products",
+  "New assignments start at zero.": "New assignments start at zero.",
+  "Remove this warehouse assignment?": "Remove this warehouse assignment?",
+  "Record moves as transfers and corrections as adjustments.":
+      "Record moves as transfers and corrections as adjustments.",
   "Search Warehouse Stock": "Search Warehouse Stock",
-  "Do you want to delete this warehouse stock?":
-      "Do you want to delete this warehouse stock?",
   "Do you want to delete this stock transfer?":
       "Do you want to delete this stock transfer?",
   "Choose different warehouses": "Choose different warehouses",
@@ -186,23 +187,16 @@ const Map<String, String> enUS = {
   "Stock Change": "Stock Change",
   "Created at": "Created at",
   "Updated at": "Updated at",
-  "Products and quantities": "Products and quantities",
-  "Enter a whole quantity of zero or more":
-      "Enter a whole quantity of zero or more",
   "Select each product only once": "Select each product only once",
   "Add at least one product": "Add at least one product",
   "Unable to load warehouse stock. Please try again.":
       "Unable to load warehouse stock. Please try again.",
   "Unable to save warehouse stock. Please try again.":
       "Unable to save warehouse stock. Please try again.",
-  "Unable to open warehouse stock. Please try again.":
-      "Unable to open warehouse stock. Please try again.",
   "Unable to delete warehouse stock. Please try again.":
       "Unable to delete warehouse stock. Please try again.",
   "Unable to load stock options. Please try again.":
       "Unable to load stock options. Please try again.",
-  "Manage products and quantities by warehouse.":
-      "Manage products and quantities by warehouse.",
   "No matching warehouse stock": "No matching warehouse stock",
   "Loading warehouse stock": "Loading warehouse stock",
   "Warehouse stock unavailable": "Warehouse stock unavailable",

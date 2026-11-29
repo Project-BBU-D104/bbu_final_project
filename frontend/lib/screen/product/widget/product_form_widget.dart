@@ -17,12 +17,14 @@ class ProductFormWidget extends StatefulWidget {
     required this.title,
     required this.submitLabel,
     required this.onSubmit,
+    this.showWarehouse = true,
   });
 
   final ProductController controller;
   final String title;
   final String submitLabel;
   final Future<void> Function(BuildContext) onSubmit;
+  final bool showWarehouse;
 
   @override
   State<ProductFormWidget> createState() => _ProductFormWidgetState();
@@ -289,21 +291,24 @@ class _ProductFormWidgetState extends State<ProductFormWidget> {
                                 onChanged: (value) =>
                                     c.selectedUnit.value = value,
                               ),
-                              const SizedBox(height: 20),
-                              _lookupDropdown(
-                                hint: 'Select Warehouse',
-                                requiredLabel: 'Warehouse',
-                                selectedGetter: () => c.selectedWarehouse.value,
-                                controller: c.warehouseCtr,
-                                listGetter: (ctr) => ctr.warehouseList,
-                                loadingGetter: (ctr) => ctr.isLoading.value,
-                                itemLabel: (item) => item['name'].toString(),
-                                errorText: null,
-                                focusNode: null,
-                                enabled: enabled,
-                                onChanged: (value) =>
-                                    c.selectedWarehouse.value = value,
-                              ),
+                              if (widget.showWarehouse) ...[
+                                const SizedBox(height: 20),
+                                _lookupDropdown(
+                                  hint: 'Select Warehouse',
+                                  requiredLabel: 'Warehouse',
+                                  selectedGetter: () =>
+                                      c.selectedWarehouse.value,
+                                  controller: c.warehouseCtr,
+                                  listGetter: (ctr) => ctr.warehouseList,
+                                  loadingGetter: (ctr) => ctr.isLoading.value,
+                                  itemLabel: (item) => item['name'].toString(),
+                                  errorText: null,
+                                  focusNode: null,
+                                  enabled: enabled,
+                                  onChanged: (value) =>
+                                      c.selectedWarehouse.value = value,
+                                ),
+                              ],
                               const SizedBox(height: 28),
                               heading('Pricing'),
                               _lookupDropdown(

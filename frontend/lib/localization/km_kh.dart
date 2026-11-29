@@ -108,11 +108,12 @@ const Map<String, String> kmKH = {
   "Method": "វិធីសាស្ត្រ",
   "Reference": "លេខយោង",
 
-  "Add Warehouse Stock": "បន្ថែមស្តុកក្នុងឃ្លាំង",
-  "Edit Warehouse Stock": "កែប្រែស្តុកក្នុងឃ្លាំង",
+  "Assign Products": "កំណត់ផលិតផលក្នុងឃ្លាំង",
+  "New assignments start at zero.": "ផលិតផលដែលទើបកំណត់ក្នុងឃ្លាំងមានចំនួនសូន្យ។",
+  "Remove this warehouse assignment?": "តើអ្នកចង់ដកផលិតផលនេះចេញពីឃ្លាំងមែនទេ?",
+  "Record moves as transfers and corrections as adjustments.":
+      "ផ្ទេរស្តុកដើម្បីផ្លាស់ទី។ កែសម្រួលស្តុកដើម្បីកែចំនួន។",
   "Search Warehouse Stock": "ស្វែងរកស្តុកក្នុងឃ្លាំង",
-  "Do you want to delete this warehouse stock?":
-      "តើអ្នកចង់លុបស្តុកក្នុងឃ្លាំងនេះមែនទេ?",
   "Do you want to delete this stock transfer?":
       "តើអ្នកចង់លុបការផ្ទេរស្តុកនេះមែនទេ?",
   "Choose different warehouses": "ជ្រើសរើសឃ្លាំងផ្សេងគ្នា",
@@ -182,23 +183,16 @@ const Map<String, String> kmKH = {
   "Stock Change": "ការផ្លាស់ប្តូរស្តុក",
   "Created at": "កាលបរិច្ឆេទបង្កើត",
   "Updated at": "កាលបរិច្ឆេទកែប្រែ",
-  "Products and quantities": "ផលិតផល និងបរិមាណ",
-  "Enter a whole quantity of zero or more":
-      "បញ្ចូលបរិមាណជាចំនួនគត់សូន្យ ឬច្រើនជាងនេះ",
   "Select each product only once": "ជ្រើសរើសផលិតផលនីមួយៗតែម្តង",
   "Add at least one product": "បន្ថែមផលិតផលយ៉ាងហោចណាស់មួយ",
   "Unable to load warehouse stock. Please try again.":
       "មិនអាចផ្ទុកស្តុកឃ្លាំងបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Unable to save warehouse stock. Please try again.":
       "មិនអាចរក្សាទុកស្តុកឃ្លាំងបានទេ។ សូមព្យាយាមម្តងទៀត។",
-  "Unable to open warehouse stock. Please try again.":
-      "មិនអាចបើកស្តុកឃ្លាំងបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Unable to delete warehouse stock. Please try again.":
       "មិនអាចលុបស្តុកឃ្លាំងបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Unable to load stock options. Please try again.":
       "មិនអាចផ្ទុកជម្រើសស្តុកបានទេ។ សូមព្យាយាមម្តងទៀត។",
-  "Manage products and quantities by warehouse.":
-      "គ្រប់គ្រងផលិតផល និងបរិមាណតាមឃ្លាំង។",
   "No matching warehouse stock": "គ្មានស្តុកឃ្លាំងដែលត្រូវនឹងការស្វែងរក",
   "Loading warehouse stock": "កំពុងផ្ទុកស្តុកឃ្លាំង",
   "Warehouse stock unavailable": "មិនមានស្តុកឃ្លាំង",
