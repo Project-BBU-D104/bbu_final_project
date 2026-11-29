@@ -18,8 +18,8 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
   final warehouses = Get.find<WarehouseController>();
   final products = Get.find<ProductController>();
   final _form = GlobalKey<FormState>();
-  final _fieldKeys = List.generate(4, (_) => GlobalKey<FormFieldState>());
-  final _focus = List.generate(4, (_) => FocusNode());
+  final _fieldKeys = List.generate(5, (_) => GlobalKey<FormFieldState>());
+  final _focus = List.generate(5, (_) => FocusNode());
   @override
   void dispose() {
     for (final node in _focus) {
@@ -108,6 +108,7 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final saving = c.isSaving.value;
+    final selectingPair = widget.stockAdjustmentId == null && !saving;
     final stockLoading = c.isStockLoading.value;
     final known = c.currentQtyKnown.value;
     final stockError = c.stockError.value;
@@ -156,7 +157,7 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                                 value: c.selectedWarehouse.value,
                                 options: warehouseOptions,
                                 error: 'Please select a warehouse',
-                                enabled: !saving && !loadingOptions,
+                                enabled: selectingPair && !loadingOptions,
                                 changed: (value) {
                                   c.selectedWarehouse.value = value;
                                   c.loadCurrentQty();
@@ -168,7 +169,7 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                                 value: c.selectedProduct.value,
                                 options: productOptions,
                                 error: 'Select a product',
-                                enabled: !saving && !loadingOptions,
+                                enabled: selectingPair && !loadingOptions,
                                 changed: (value) {
                                   c.selectedProduct.value = value;
                                   c.loadCurrentQty();
@@ -262,8 +263,14 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                             const SizedBox(height: AppSpacing.lg),
                             AppFormField(
                               label: 'Reason',
+                              fieldKey: _fieldKeys[4],
+                              focusNode: _focus[4],
                               controller: c.reasonController,
                               enabled: !saving,
+                              wrapErrors: true,
+                              validator: (value) => (value ?? '').trim().isEmpty
+                                  ? 'Enter a reason for this adjustment'.tr
+                                  : null,
                               minLines: 2,
                               maxLines: 4,
                             ),

@@ -162,6 +162,7 @@ const Map<String, String> kmKH = {
   "Adjustment type and quantity": "ប្រភេទកែតម្រូវ និងបរិមាណ",
   "Current and resulting stock": "ស្តុកបច្ចុប្បន្ន និងស្តុកលទ្ធផល",
   "Reference and reason": "លេខយោង និងមូលហេតុ",
+  "Enter a reason for this adjustment": "បញ្ចូលមូលហេតុសម្រាប់ការកែតម្រូវនេះ",
   "Preview reverses the original movement before applying your changes.":
       "ការមើលជាមុនដកចលនាដើមចេញ មុននឹងអនុវត្តការកែប្រែរបស់អ្នក។",
   "Current stock unknown": "មិនទាន់ដឹងស្តុកបច្ចុប្បន្ន",

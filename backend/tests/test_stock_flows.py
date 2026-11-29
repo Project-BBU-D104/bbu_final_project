@@ -465,10 +465,11 @@ def test_pending_purchase_payment_does_not_count(session, seed):
 
 
 from app.crud.product_transfer.product_transfer import create_product_transfer
-from app.crud.stock.stock_adjustment import create_stock_adjustment
+from app.crud.stock.stock_adjustment import create_stock_adjustment, update_stock_adjustment
+from app.models.stock_adjustment import StockAdjustment
 from app.schemas.product_transfer.product_transfer import ProductTransferCreate
 from app.schemas.product_transfer.product_transfer_item import ProductTransferItemInput
-from app.schemas.stock.stock_adjustment import StockAdjustmentCreate
+from app.schemas.stock.stock_adjustment import StockAdjustmentCreate, StockAdjustmentUpdate
 
 
 def test_transfer_moves_stock_between_warehouses(session, seed):
@@ -515,6 +516,68 @@ def test_decrease_below_stock_is_rejected(session, seed):
 
     assert error.value.status_code == 400
     assert stock_qty(session, product.id, seed["warehouse_a"].id) == 3
+
+
+def test_adjustment_requires_effective_reason(session, seed):
+    user = make_user(session)
+    product = make_stocked_product(session, seed, 5)
+    a = seed["warehouse_a"].id
+    payload = dict(user_id=user.id, product_id=product.id, warehouse_id=a,
+                   adjustment_type="decrease", qty=2, reference_no="")
+    for reason in ("", "  \t "):
+        with pytest.raises(ValidationError):
+            StockAdjustmentCreate(**payload, reason=reason)
+        with pytest.raises(ValidationError):
+            StockAdjustmentUpdate(reason=reason)
+    for qty in (0, -1, 1.5):
+        with pytest.raises(ValidationError):
+            StockAdjustmentCreate(**dict(payload, qty=qty), reason="Damaged")
+        with pytest.raises(ValidationError):
+            StockAdjustmentUpdate(qty=qty)
+
+    adjustment = create_stock_adjustment(session, StockAdjustmentCreate(**payload, reason="  Damaged  "))
+    adjustment_id = adjustment.id
+    assert (adjustment.reason, adjustment.previous_qty, adjustment.qty, adjustment.new_qty) == ("Damaged", 5, 2, 3)
+    saved = update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(reference_no="REF"))
+    assert (saved.reason, saved.reference_no, stock_qty(session, product.id, a)) == ("Damaged", "REF", 3)
+
+    saved.reason = ""
+    session.commit()
+    with pytest.raises(HTTPException) as error:
+        update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(qty=1))
+    assert error.value.status_code == 400
+    session.expire_all()
+    assert session.get(StockAdjustment, adjustment_id).reason == ""
+    assert stock_qty(session, product.id, a) == 3
+    repaired = update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(reason="  Damage  "))
+    assert repaired.reason == "Damage"
+    assert stock_qty(session, product.id, a) == 3
+
+
+@pytest.mark.parametrize("change", ["warehouse", "product"])
+def test_adjustment_edit_cannot_relocate_stock(session, seed, change):
+    user = make_user(session)
+    product = make_stocked_product(session, seed, 5)
+    second = make_stocked_product(session, seed, 6, name="Tea", barcode="456")
+    a, b = seed["warehouse_a"].id, seed["warehouse_b"].id
+    session.add(WarehouseStock(product_id=product.id, warehouse_id=b, qty=4))
+    session.commit()
+    adjustment = create_stock_adjustment(session, StockAdjustmentCreate(
+        user_id=user.id, product_id=product.id, warehouse_id=a,
+        adjustment_type="decrease", qty=2, reason="Damaged", reference_no="",
+    ))
+    adjustment_id = adjustment.id
+    with pytest.raises(HTTPException) as error:
+        update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(**{
+            f"{change}_id": b if change == "warehouse" else second.id,
+        }, reason="Changed"))
+    assert error.value.status_code == 409
+    session.expire_all()
+    saved = session.get(StockAdjustment, adjustment_id)
+    assert (saved.qty, saved.product_id, saved.warehouse_id, saved.reason) == (2, product.id, a, "Damaged")
+    assert stock_qty(session, product.id, a) == 3
+    assert stock_qty(session, product.id, b) == 4
+    assert stock_qty(session, second.id, a) == 6
 
 
 from pydantic import ValidationError
