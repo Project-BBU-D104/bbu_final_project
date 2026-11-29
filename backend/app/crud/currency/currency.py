@@ -1,6 +1,7 @@
 from fastapi import HTTPException
 from sqlmodel import Session, select
 from app.models.currency import Currency
+from app.models.purchase import Purchase
 from app.schemas.currency.currency import CurrencyCreate, CurrencyUpdate
 from datetime import datetime, timezone
 
@@ -28,14 +29,29 @@ def get_all_currency(session: Session):
 def get_currency(session: Session, currency_id: int):
     return session.get(Currency, currency_id)
 
-def update_currency(session: Session, currency_id: int, currency: CurrencyUpdate):
-    if not session.get(Currency, currency_id):
+def _locked_currency(session: Session, currency_id: int) -> Currency:
+    currency = session.get(Currency, currency_id, with_for_update=True, populate_existing=True)
+    if currency is None:
         raise HTTPException(
             status_code=404,
             detail="Currency not found."
         )
-    
-    db_currency = session.get(Currency, currency_id)
+    return currency
+
+
+def _protect_invoice_currency(session: Session, currency_id: int) -> None:
+    invoice_id = session.exec(
+        select(Purchase.id).where(Purchase.currency_id == currency_id).limit(1)
+    ).first()
+    if invoice_id is not None:
+        session.rollback()
+        raise HTTPException(409, "This currency is recorded on supplier invoices.")
+
+
+def update_currency(session: Session, currency_id: int, currency: CurrencyUpdate):
+    db_currency = _locked_currency(session, currency_id)
+    if currency.code is not None and currency.code != db_currency.code:
+        _protect_invoice_currency(session, currency_id)
     if db_currency:
         if currency.name is not None:
             db_currency.name = currency.name
@@ -57,17 +73,10 @@ def update_currency(session: Session, currency_id: int, currency: CurrencyUpdate
     return db_currency
 
 def delete_currency(session: Session, currency_id: int):
-    if not session.get(Currency, currency_id):
-        raise HTTPException(
-            status_code=404,
-            detail="Currency not found."
-        )
-    
-    currency = session.get(Currency, currency_id)
-
-    if currency:
-        session.delete(currency)
-        session.commit()
+    currency = _locked_currency(session, currency_id)
+    _protect_invoice_currency(session, currency_id)
+    session.delete(currency)
+    session.commit()
     return {
         "message": "Currency deleted successfully",
         "currency": currency

@@ -8,6 +8,7 @@ from decimal import Decimal
 from sqlalchemy import Numeric
 
 if TYPE_CHECKING:
+    from app.models.currency import Currency
     from app.models.purchase_item import PurchaseItem
     from app.models.warehouse import Warehouse
     from app.models.purchase_payment import PurchasePayment
@@ -19,6 +20,7 @@ class Purchase(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id")
     supplier_id: int = Field(foreign_key="supplier.id")
     warehouse_id: int = Field(foreign_key="warehouses.id")
+    currency_id: Optional[int] = Field(default=None, foreign_key="currency.id", ondelete="RESTRICT", index=True)
     invoice_no: str
     purchase_date: datetime
     subtotal: Decimal = Field(sa_column=Numeric(10, 2))
@@ -43,6 +45,7 @@ class Purchase(SQLModel, table=True):
         }
     )
     warehouse: Optional["Warehouse"] = Relationship(back_populates="purchases")
+    currency: Optional["Currency"] = Relationship()
 
     purchase_payments: Optional["PurchasePayment"] = Relationship(
         back_populates="purchase"

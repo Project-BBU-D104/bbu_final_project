@@ -1,9 +1,11 @@
 from sqlmodel import Session, select
 from app.models.purchase import Purchase
+from app.models.currency import Currency
 from app.schemas.purchase.purchase import PurchaseCreate, PurchaseUpdate
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException
 from app.models.purchase_item import PurchaseItem
+from app.models.product import Product
 from app.models.purchase_payment import PurchasePayment
 from app.models.warehouse_stock import WarehouseStock
 from app.models.purchase_requests import PurchaseRequest
@@ -104,6 +106,9 @@ def _locked_purchase_items(session: Session, purchase_id: int) -> Sequence[Purch
 
 def create_purchase(session: Session, purchase: PurchaseCreate) -> Purchase:
     try:
+        currency = session.get(Currency, purchase.currency_id, with_for_update=True, populate_existing=True)
+        if currency is None or not currency.status:
+            raise HTTPException(409, "Select an active currency for this purchase.")
         _apply_receipt_delta(session, {}, _receipt_contributions(purchase.warehouse_id, purchase.items))
         purchase_data = purchase.model_dump(exclude={"items"})
         if not purchase_data.get("invoice_no"):
@@ -131,8 +136,9 @@ def get_all_purchases(session: Session):
             selectinload(Purchase.user),
             selectinload(Purchase.supplier),
             selectinload(Purchase.warehouse),
+            selectinload(Purchase.currency),
             selectinload(Purchase.purchase_items)
-            .selectinload(PurchaseItem.product)
+            .selectinload(PurchaseItem.product).selectinload(Product.unit)
         )
     )
     return session.exec(statement).all()
@@ -145,8 +151,9 @@ def get_purchase(session: Session, purchase_id: int):
             selectinload(Purchase.user),
             selectinload(Purchase.supplier),
             selectinload(Purchase.warehouse),
+            selectinload(Purchase.currency),
             selectinload(Purchase.purchase_items)
-            .selectinload(PurchaseItem.product)
+            .selectinload(PurchaseItem.product).selectinload(Product.unit)
         )
     )
     return session.exec(statement).first()
@@ -158,8 +165,9 @@ def get_recent_purchases(session: Session):
             selectinload(Purchase.user),
             selectinload(Purchase.supplier),
             selectinload(Purchase.warehouse),
+            selectinload(Purchase.currency),
             selectinload(Purchase.purchase_items)
-            .selectinload(PurchaseItem.product)
+            .selectinload(PurchaseItem.product).selectinload(Product.unit)
         )
         .order_by(Purchase.created_at.desc())
         .limit(10)
@@ -172,6 +180,12 @@ def update_purchase(
 ) -> Purchase:
     try:
         db_purchase = _locked_purchase(session, purchase_id)
+        if "currency_id" in purchase.model_fields_set and (
+            purchase.currency_id is None or purchase.currency_id != db_purchase.currency_id
+        ):
+            raise HTTPException(409, "The recorded invoice currency cannot be changed.")
+        if db_purchase.currency_id is None:
+            raise HTTPException(409, "Invoice currency is unrecorded. Reconcile the purchase before editing.")
         old_warehouse_id = db_purchase.warehouse_id
         new_warehouse_id = (
             old_warehouse_id if purchase.warehouse_id is None else purchase.warehouse_id

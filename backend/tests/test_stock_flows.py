@@ -213,16 +213,89 @@ def make_supplier(session):
     return supplier
 
 
-def make_purchase(session, seed, user, supplier, product, qty, total="100.00", items=None):
-    return create_purchase(session, PurchaseCreate(
+def purchase_payload(seed, user, supplier, product, qty, total="100.00", items=None):
+    return dict(
         user_id=user.id, supplier_id=supplier.id,
-        warehouse_id=seed["warehouse_a"].id,
+        warehouse_id=seed["warehouse_a"].id, currency_id=seed["currency"].id,
         purchase_date=datetime.now(timezone.utc),
         subtotal=Decimal(total), tax_amount=Decimal("0.00"),
         discount_amount=Decimal("0.00"), total_amount=Decimal(total),
         paid_amount=Decimal("0.00"), due_amount=Decimal(total),
         items=[receipt_line(product, qty)] if items is None else items,
+    )
+
+
+def make_purchase(session, seed, user, supplier, product, qty, total="100.00", items=None):
+    return create_purchase(session, PurchaseCreate(
+        **purchase_payload(seed, user, supplier, product, qty, total, items)
     ))
+
+
+def test_purchase_records_currency(session, seed, receipt_setup):
+    from app.crud.purchase.purchase import get_purchase
+    from app.crud.purchase.purchase_payment import get_purchase_payment
+    from app.models.currency import Currency
+    from app.schemas.purchase.purchase import PurchaseRead
+    from app.schemas.purchase.purchase_payment import PurchasePaymentRead
+
+    user, supplier, product, _, _ = receipt_setup
+    khr = Currency(name="Riel", code="KHR", symbol="KHR", exchange_rate=4100, is_default=True)
+    session.add(khr)
+    session.commit()
+    khr_id, usd_id = khr.id, seed["currency"].id
+    payload = purchase_payload(seed, user, supplier, product, 5)
+    invoice = create_purchase(session, PurchaseCreate(**(payload | {"currency_id": khr_id})))
+    invoice_id = invoice.id
+    seed["currency"].is_default = True
+    khr.is_default = khr.status = False
+    session.commit()
+
+    for invalid in (usd_id, None):
+        with pytest.raises(HTTPException) as exc:
+            update_purchase(session, invoice_id, PurchaseUpdate(currency_id=invalid, invoice_no="changed"))
+        assert exc.value.status_code == 409
+        assert session.get(Purchase, invoice_id).invoice_no != "changed"
+
+    payment = pay_receipt(session, seed | {"currency": khr}, invoice, supplier)
+    session.expire_all()
+    loaded_invoice = get_purchase(session, invoice_id)
+    loaded_payment = get_purchase_payment(session, payment.id)
+    session.expunge_all()
+    assert PurchaseRead.model_validate(loaded_invoice).currency.code == "KHR"
+    assert PurchasePaymentRead.model_validate(loaded_payment).purchase.currency.code == "KHR"
+
+
+def test_purchase_requires_active_currency_before_receiving(session, seed, receipt_setup):
+    from pydantic import ValidationError
+
+    user, supplier, product, warehouse_id, _ = receipt_setup
+    payload = purchase_payload(seed, user, supplier, product, 5)
+    currency_id = payload.pop("currency_id")
+    with pytest.raises(ValidationError):
+        PurchaseCreate(**payload)
+    seed["currency"].status = False
+    session.commit()
+    for invalid in (currency_id, 999):
+        with pytest.raises(HTTPException):
+            create_purchase(session, PurchaseCreate(**payload, currency_id=invalid))
+    assert stock_qty(session, product.id, warehouse_id) == 0
+
+
+def test_referenced_purchase_currency_keeps_code(session, seed, receipt_setup):
+    from app.crud.currency.currency import delete_currency, update_currency
+    from app.schemas.currency.currency import CurrencyUpdate
+
+    user, supplier, product, _, _ = receipt_setup
+    make_purchase(session, seed, user, supplier, product, 5)
+    currency_id = seed["currency"].id
+    for mutate in (
+        lambda: update_currency(session, currency_id, CurrencyUpdate(code="EUR")),
+        lambda: delete_currency(session, currency_id),
+    ):
+        with pytest.raises(HTTPException) as exc:
+            mutate()
+        assert exc.value.status_code == 409
+    assert update_currency(session, currency_id, CurrencyUpdate(status=False, is_default=True)).code == "USD"
 
 
 def receipt_line(product, qty):

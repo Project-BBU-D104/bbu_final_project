@@ -244,6 +244,7 @@ def _seed_purchases(session, data, movements):
                 "user_id": users["admin"].id,
                 "supplier_id": data["suppliers"][supplier].id,
                 "warehouse_id": _warehouse(data, wh_ref).id,
+                "currency_id": data["currency"].id,
                 "purchase_date": _days_ago(days_ago),
                 "subtotal": _money(0),
                 "tax_amount": _money(0),
@@ -276,7 +277,6 @@ def _seed_purchases(session, data, movements):
         purchase.subtotal = subtotal
         purchase.total_amount = subtotal
         purchase.paid_amount = paid
-        purchase.initial_paid_amount = paid
         purchase.due_amount = subtotal - paid
         purchase.payment_status = _payment_status(subtotal, paid)
         session.add(purchase)

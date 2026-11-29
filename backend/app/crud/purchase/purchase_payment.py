@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from app.models.purchase import Purchase
 from app.models.purchase_item import PurchaseItem
+from app.models.product import Product
 from sqlalchemy.orm import selectinload
 
 
@@ -18,9 +19,10 @@ def _purchase_payment_options():
         selectinload(PurchasePayment.purchase).selectinload(Purchase.user),
         selectinload(PurchasePayment.purchase).selectinload(Purchase.supplier),
         selectinload(PurchasePayment.purchase).selectinload(Purchase.warehouse),
+        selectinload(PurchasePayment.purchase).selectinload(Purchase.currency),
         selectinload(PurchasePayment.purchase)
         .selectinload(Purchase.purchase_items)
-        .selectinload(PurchaseItem.product),
+        .selectinload(PurchaseItem.product).selectinload(Product.unit),
     )
 
 

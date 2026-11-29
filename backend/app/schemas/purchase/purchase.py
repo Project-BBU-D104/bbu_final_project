@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from sqlmodel import SQLModel
 from pydantic import field_validator
 from typing import List, Optional
+from app.schemas.currency.currency import CurrencySimple
 
 from app.schemas.user.user import UserSimple
 from app.schemas.supplier.supplier import SupplierSimple
@@ -15,6 +16,7 @@ class PurchaseCreate(SQLModel):
     user_id: int
     supplier_id: int
     warehouse_id: int
+    currency_id: int
     invoice_no: Optional[str] = None
     purchase_date: datetime
     subtotal: Decimal
@@ -39,6 +41,7 @@ class PurchaseUpdate(SQLModel):
     user_id: Optional[int] = None
     supplier_id: Optional[int] = None
     warehouse_id: Optional[int] = None
+    currency_id: Optional[int] = None
     invoice_no: Optional[str] = None
     purchase_date: Optional[datetime] = None
     subtotal: Optional[Decimal] = None
@@ -66,6 +69,8 @@ class PurchaseRead(SQLModel):
     user: UserSimple
     supplier: SupplierSimple
     warehouse: WarehouseSimple
+    currency_id: Optional[int] = None
+    currency: Optional[CurrencySimple] = None
     purchase_items: List[PurchaseItemRead] = []
     invoice_no: str
     purchase_date: datetime
