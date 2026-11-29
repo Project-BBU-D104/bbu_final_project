@@ -54,7 +54,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(s.createCalls, 0);
-    expect(find.text('Invoice number is required'), findsOneWidget);
+    expect(find.text('Invoice Number (optional)'), findsOneWidget);
     expect(find.text('Please select a warehouse'), findsOneWidget);
     expect(find.text('Please select a supplier'), findsOneWidget);
     expect(find.text('Select a product'), findsOneWidget);
@@ -174,12 +174,12 @@ void main() {
     expect(c.invoiceCtrl.text, 'INV-1');
     expect(c.items, hasLength(1));
     expect(find.text('Subtotal'), findsOneWidget);
-    c.invoiceCtrl.text = 'INV-UPDATED';
+    c.invoiceCtrl.clear();
     await tester.ensureVisible(find.text('Update'));
     await tester.tap(find.text('Update'));
     await tester.pumpAndSettle();
     expect(s.lastUpdatedData!.containsKey('user_id'), isFalse);
-    expect(s.lastUpdatedData!['invoice_no'], 'INV-UPDATED');
+    expect(s.lastUpdatedData!['invoice_no'], '');
   });
 
   testWidgets('form survives Khmer and large text on a narrow screen', (

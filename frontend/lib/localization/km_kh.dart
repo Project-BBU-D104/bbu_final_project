@@ -833,7 +833,7 @@ const Map<String, String> kmKH = {
   "Purchase Detail": "ព័ត៌មានលម្អិតការបញ្ជាទិញ",
   "Purchase details": "ព័ត៌មានការបញ្ជាទិញ",
   "Invoice Number": "លេខវិក្កយបត្រ",
-  "Invoice number is required": "តម្រូវឱ្យមានលេខវិក្កយបត្រ",
+  "Invoice Number (optional)": "លេខវិក្កយបត្រ (មិនចាំបាច់បំពេញ)",
   "Purchase Date": "កាលបរិច្ឆេទបញ្ជាទិញ",
   "Purchase Items": "ទំនិញបញ្ជាទិញ",
   "Payment details": "ព័ត៌មានលម្អិតការទូទាត់",

@@ -29,8 +29,9 @@ class RecentOrdersWidget extends StatelessWidget {
   final int? openingOrderId;
 
   String _amount(Map<String, dynamic> order) {
-    if (isPurchase) return (order['subtotal'] ?? '').toString();
-    final value = order['total_amount'] ?? order['subtotal'];
+    final value = isPurchase
+        ? order['subtotal']
+        : order['total_amount'] ?? order['subtotal'];
     final code = order['currency_code']?.toString();
     final symbol = order['currency_symbol']?.toString();
     final amount = double.tryParse(value?.toString() ?? '');
@@ -162,7 +163,7 @@ class RecentOrdersWidget extends StatelessWidget {
                                       ),
                                     ),
                                     if (openingOrderId != null &&
-                                        items[i]['sale_id']?.toString() ==
+                                        items[i][isPurchase ? 'purchase_id' : 'sale_id']?.toString() ==
                                             openingOrderId.toString())
                                       const SizedBox(
                                         width: AppSpacing.lg,

@@ -18,6 +18,8 @@ class RecentStockInWidget extends StatelessWidget {
       hasError: controller.purchasesError.value,
       onRetry: controller.getRecentPurchase,
       onViewAll: () => Get.toNamed(AppRoutes.purchase),
+      onOrderTap: controller.openRecentPurchase,
+      openingOrderId: controller.openingPurchaseId.value,
     ),
   );
 }

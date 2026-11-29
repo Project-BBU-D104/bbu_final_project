@@ -840,7 +840,7 @@ const Map<String, String> enUS = {
   "Purchase Detail": "Purchase Detail",
   "Purchase details": "Purchase details",
   "Invoice Number": "Invoice Number",
-  "Invoice number is required": "Invoice number is required",
+  "Invoice Number (optional)": "Invoice Number (optional)",
   "Purchase Date": "Purchase Date",
   "Purchase Items": "Purchase Items",
   "Payment details": "Payment details",

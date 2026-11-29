@@ -15,6 +15,8 @@ def get_recent_purchases():
             p.id AS purchase_id,
             p.invoice_no AS invoice_no,
             p.purchase_date AS purchase_date,
+            p.currency_code AS currency_code,
+            p.currency_symbol AS currency_symbol,
 
             pi.id AS purchase_item_id,
             pi.product_id AS product_id,

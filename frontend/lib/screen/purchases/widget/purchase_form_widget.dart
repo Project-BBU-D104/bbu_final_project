@@ -198,10 +198,7 @@ class PurchaseFormWidget extends StatelessWidget {
                       TextFormField(
                         controller: ctr.invoiceCtrl,
                         enabled: !busy,
-                        decoration: decoration('Invoice Number'),
-                        validator: (value) => (value ?? '').trim().isEmpty
-                            ? 'Invoice number is required'.tr
-                            : null,
+                        decoration: decoration('Invoice Number (optional)'),
                       ),
                       const SizedBox(height: 20),
                       OutlinedButton.icon(

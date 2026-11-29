@@ -11,7 +11,7 @@ const purchaseKeys = [
   'Purchase Detail',
   'Purchase details',
   'Invoice Number',
-  'Invoice number is required',
+  'Invoice Number (optional)',
   'Purchase Date',
   'Purchase Items',
   'Add Item',
