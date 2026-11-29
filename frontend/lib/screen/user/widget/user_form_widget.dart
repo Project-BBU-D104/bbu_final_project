@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/controllers/image_upload_controller.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
 import 'package:frontend/ui/app_form.dart';
@@ -6,22 +7,37 @@ import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:get/get.dart';
 
-class UserFormWidget extends StatelessWidget {
-  UserFormWidget({super.key, this.userId});
+class UserFormWidget extends StatefulWidget {
+  const UserFormWidget({super.key, this.userId});
 
   final int? userId;
+
+  @override
+  State<UserFormWidget> createState() => _UserFormWidgetState();
+}
+
+class _UserFormWidgetState extends State<UserFormWidget> {
   final UserController ctr = Get.find<UserController>();
   final RoleController roleCtr = Get.put(RoleController());
+  final upload = Get.put(ImageUploadController());
 
-  bool get isEdit => userId != null;
+  bool get isEdit => widget.userId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    upload.clearImage();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Obx(() {
       final saving = ctr.isLoading.value;
+      final uploading = upload.loading.value;
+      final busy = saving || uploading;
       return PopScope(
-        canPop: !saving,
+        canPop: !busy,
         child: Material(
           color: theme.cardColor,
           child: SafeArea(
@@ -37,7 +53,7 @@ class UserFormWidget extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _header(context),
+                      _header(context, busy: busy),
                       const Divider(height: AppSpacing.xxl),
                       AppFormSection(
                         title: 'Account details',
@@ -45,6 +61,7 @@ class UserFormWidget extends StatelessWidget {
                           ImageUploadWidget(
                             bucket: 'user',
                             folder: 'users',
+                            enabled: !saving,
                             imageUrl: ctr.userPhotoController.text,
                             onUploaded: (url) =>
                                 ctr.userPhotoController.text = url,
@@ -112,8 +129,10 @@ class UserFormWidget extends StatelessWidget {
                       AppFormActions(
                         saving: saving,
                         saveLabel: isEdit ? 'Update' : 'Save',
-                        onCancel: () => Navigator.of(context).pop(),
-                        onSave: () => _submit(context),
+                        onCancel: uploading
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        onSave: uploading ? null : () => _submit(context),
                       ),
                     ],
                   ),
@@ -126,7 +145,7 @@ class UserFormWidget extends StatelessWidget {
     });
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, {required bool busy}) {
     return Row(
       children: [
         Expanded(
@@ -139,7 +158,7 @@ class UserFormWidget extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Close'.tr,
-          onPressed: ctr.isLoading.value ? null : () => Navigator.pop(context),
+          onPressed: busy ? null : () => Navigator.pop(context),
           icon: const Icon(Icons.close),
         ),
       ],
@@ -230,9 +249,10 @@ class UserFormWidget extends StatelessWidget {
   }
 
   void _submit(BuildContext context) {
+    if (ctr.isLoading.value || upload.loading.value) return;
     if (!(ctr.key.currentState?.validate() ?? false)) return;
     if (isEdit) {
-      ctr.onUpdateUser(userId!, context);
+      ctr.onUpdateUser(widget.userId!, context);
     } else {
       ctr.onSaveUser(context);
     }

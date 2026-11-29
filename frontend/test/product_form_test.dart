@@ -518,6 +518,14 @@ void main() {
     expect(tester.widget<OutlinedButton>(cancelButton).onPressed, isNull);
     expect(
       tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Upload Image'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
           .widget<TextField>(fieldOf(controller.productNameController))
           .enabled,
       isFalse,
@@ -552,6 +560,14 @@ void main() {
     await tester.pump();
     expect(service.updateCalls, 1);
     expect(controller2.isSaving.value, isTrue);
+    expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Upload Image'),
+          )
+          .onPressed,
+      isNull,
+    );
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
@@ -929,7 +945,7 @@ void main() {
 
     final uploadButton = find.widgetWithText(ElevatedButton, 'Upload Image');
     expect(uploadButton, findsOneWidget);
-      await fillValidForm(tester, controller);
+    await fillValidForm(tester, controller);
     await tester.ensureVisible(uploadButton);
     await tester.pumpAndSettle();
     await tester.tap(uploadButton);
