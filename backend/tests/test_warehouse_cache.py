@@ -57,19 +57,22 @@ def test_cached_warehouse_payload_keeps_stock(session, seed):
 
 
 def test_clear_stock_caches_clears_product_and_warehouse_only():
+    # Another test may have initialized FastAPICache through the app lifespan;
+    # init() is a no-op then, so key on whichever prefix is active.
     FastAPICache.init(InMemoryBackend(), prefix="test-clear")
     backend = FastAPICache.get_backend()
+    prefix = FastAPICache.get_prefix()
 
     async def scenario():
         # FastAPICache stores keys as "<prefix>:<namespace>:<key>".
-        await backend.set("test-clear:product:key", b"v")
-        await backend.set("test-clear:warehouse:key", b"v")
-        await backend.set("test-clear:sale:key", b"v")
+        await backend.set(f"{prefix}:product:key", b"v")
+        await backend.set(f"{prefix}:warehouse:key", b"v")
+        await backend.set(f"{prefix}:sale:key", b"v")
         await clear_stock_caches()
         return (
-            await backend.get("test-clear:product:key"),
-            await backend.get("test-clear:warehouse:key"),
-            await backend.get("test-clear:sale:key"),
+            await backend.get(f"{prefix}:product:key"),
+            await backend.get(f"{prefix}:warehouse:key"),
+            await backend.get(f"{prefix}:sale:key"),
         )
 
     product, warehouse, sale = asyncio.run(scenario())

@@ -24,37 +24,17 @@ def _ensure_warehouse_exists(session: Session, warehouse_id: int):
 
 
 def _sync_product_warehouse(session: Session, product_id: int, warehouse_id: int):
-    """Keep the product's warehouse stock row in sync with the product form."""
     _ensure_warehouse_exists(session, warehouse_id)
-
-    stock = session.exec(
-        select(WarehouseStock).where(WarehouseStock.product_id == product_id)
-    ).first()
-
-    if stock is None:
-        session.add(
-            WarehouseStock(
-                product_id=product_id,
-                warehouse_id=warehouse_id,
-                qty=0,
-            )
-        )
+    assigned = session.exec(
+        select(WarehouseStock.warehouse_id)
+        .where(WarehouseStock.product_id == product_id)
+        .with_for_update()
+    ).all()
+    if warehouse_id in assigned:
         return
-
-    if stock.warehouse_id == warehouse_id:
-        return
-
-    already_in_warehouse = session.exec(
-        select(WarehouseStock).where(
-            WarehouseStock.product_id == product_id,
-            WarehouseStock.warehouse_id == warehouse_id,
-        )
-    ).first()
-    if already_in_warehouse:
-        return
-
-    stock.warehouse_id = warehouse_id
-    session.add(stock)
+    if assigned:
+        raise HTTPException(409, "Use a stock transfer to move units to another warehouse.")
+    session.add(WarehouseStock(product_id=product_id, warehouse_id=warehouse_id, qty=0))
 
 
 def create_product(session: Session, product: ProductCreate):
@@ -104,39 +84,44 @@ def get_product(session: Session, product_id: int):
     return session.exec(statement).first()
 
 def update_product(session: Session, product_id: int, product: ProductUpdate):
-    db_product = session.get(Product, product_id)
+    try:
+        db_product = session.get(
+            Product, product_id, with_for_update=True, populate_existing=True,
+        )
+        if db_product:
+            if product.warehouse_id is not None:
+                _sync_product_warehouse(session, product_id, product.warehouse_id)
+            if product.category_id is not None:
+                db_product.category_id = product.category_id
+            if product.name is not None:
+                db_product.name = product.name
+            if product.barcode is not None:
+                db_product.barcode = product.barcode
+            if product.photo is not None:
+                db_product.photo = product.photo
+            if product.cost_price is not None:
+                db_product.cost_price = product.cost_price
+            if product.sale_price is not None:
+                db_product.sale_price = product.sale_price
+            if product.unit_id is not None:
+                db_product.unit_id = product.unit_id
+            if product.currency_id is not None:
+                db_product.currency_id = product.currency_id
+            if product.description is not None:
+                db_product.description = product.description
+            updated_at = product.updated_at
+            if updated_at is not None and updated_at.tzinfo is None:
+                updated_at = updated_at.replace(tzinfo=timezone.utc)
+            elif updated_at is not None:
+                updated_at = updated_at.astimezone(timezone.utc)
+
+            db_product.updated_at = updated_at or datetime.now(timezone.utc)
+            session.add(db_product)
+            session.commit()
+    except Exception:
+        session.rollback()
+        raise
     if db_product:
-        if product.category_id is not None:
-            db_product.category_id = product.category_id
-        if product.name is not None:
-            db_product.name = product.name
-        if product.barcode is not None:
-            db_product.barcode = product.barcode
-        if product.photo is not None:
-            db_product.photo = product.photo
-        if product.cost_price is not None:
-            db_product.cost_price = product.cost_price
-        if product.sale_price is not None:
-            db_product.sale_price = product.sale_price
-        if product.unit_id is not None:
-            db_product.unit_id = product.unit_id
-        if product.currency_id is not None:
-            db_product.currency_id = product.currency_id
-        if product.description is not None:
-            db_product.description = product.description
-
-        if product.warehouse_id is not None:
-            _sync_product_warehouse(session, product_id, product.warehouse_id)
-
-        updated_at = product.updated_at
-        if updated_at is not None and updated_at.tzinfo is None:
-            updated_at = updated_at.replace(tzinfo=timezone.utc)
-        elif updated_at is not None:
-            updated_at = updated_at.astimezone(timezone.utc)
-
-        db_product.updated_at = updated_at or datetime.now(timezone.utc)
-        session.add(db_product)
-        session.commit()
         session.refresh(db_product)
     return db_product
 
