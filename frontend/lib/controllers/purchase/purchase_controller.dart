@@ -7,6 +7,7 @@ import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/purchases/widget/add_purchase_widget.dart';
 import 'package:frontend/screen/purchases/widget/edit_purchase_widget.dart';
 import 'package:frontend/screen/purchases/widget/purchase_item_form.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/purchase/purchase_service.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
@@ -311,7 +312,8 @@ class PurchaseController extends GetxController {
       return;
     }
     final invalidRow = items.any(
-      (i) => i.product.value == null || i.qty.value <= 0 || i.cost.value <= 0,
+      (i) =>
+          i.product.value == null || !i.hasValidQuantity || i.cost.value <= 0,
     );
     if (invalidRow) {
       formError.value = 'Choose a product, quantity and cost for each item'.tr;
@@ -354,9 +356,11 @@ class PurchaseController extends GetxController {
       response = purchaseId == null
           ? await service.createPurchase(payload)
           : await service.updatePurchase(purchaseId, payload);
-    } catch (_) {
+    } catch (error) {
       if (!isClosed) {
-        formError.value = 'Unable to save purchase. Please try again.'.tr;
+        formError.value = error is ApiException && error.statusCode == 409
+            ? error.message
+            : 'Unable to save purchase. Please try again.'.tr;
       }
       return;
     } finally {
@@ -419,10 +423,11 @@ class PurchaseController extends GetxController {
           isSaving.value = true;
           try {
             await service.deletePurchase(purchaseId);
-          } catch (_) {
+          } catch (error) {
             if (!isClosed) {
-              formError.value =
-                  'Unable to delete purchase. Please try again.'.tr;
+              formError.value = error is ApiException && error.statusCode == 409
+                  ? error.message
+                  : 'Unable to delete purchase. Please try again.'.tr;
             }
             return;
           } finally {

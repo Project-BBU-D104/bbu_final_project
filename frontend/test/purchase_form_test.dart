@@ -58,7 +58,10 @@ void main() {
     expect(find.text('Please select a warehouse'), findsOneWidget);
     expect(find.text('Please select a supplier'), findsOneWidget);
     expect(find.text('Select a product'), findsOneWidget);
-    expect(find.text('Enter a quantity greater than zero'), findsOneWidget);
+    expect(
+      find.text('Enter a whole quantity greater than zero'),
+      findsOneWidget,
+    );
     expect(find.text('Enter a cost greater than zero'), findsOneWidget);
   });
 
@@ -109,6 +112,58 @@ void main() {
     );
     expect(c.invoiceCtrl.text, 'INV-9');
   });
+
+  testWidgets('receipt quantity requires finite positive whole units', (
+    tester,
+  ) async {
+    final s = FakePurchaseService();
+    final c = await seed(tester, s);
+    c.addPurchase(tester.element(find.byType(PurchasesScreen)));
+    await tester.pumpAndSettle();
+    fillPurchase(c);
+    final save = find.text('Save');
+    for (final qty in ['1.5', 'Infinity', 'NaN']) {
+      c.items.first.qtyCtrl.text = qty;
+      await tester.pump();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(s.createCalls, 0);
+      expect(
+        find.text('Enter a whole quantity greater than zero'),
+        findsOneWidget,
+      );
+    }
+    c.items.first.qtyCtrl.text = '10.00';
+    await tester.pump();
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(s.createCalls, 1);
+    expect((s.lastCreatedData!['items'] as List).single['qty'], 10);
+  });
+
+  testWidgets(
+    'stock conflict keeps the receipt draft open with its explanation',
+    (tester) async {
+      final s = FakePurchaseService()..stockConflict = true;
+      final c = await seed(tester, s);
+      final original = c.purchaseList.first;
+      await c.editPurchase(
+        tester.element(find.byType(PurchasesScreen)),
+        original['id'],
+      );
+      await tester.pumpAndSettle();
+      c.invoiceCtrl.text = 'DRAFT';
+      await tester.ensureVisible(find.text('Update'));
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(find.text(receiptShortage), findsOneWidget);
+      expect(find.byType(EditPurchaseWidget), findsOneWidget);
+      expect(c.invoiceCtrl.text, 'DRAFT');
+      expect(c.purchaseList.first, original);
+    },
+  );
 
   testWidgets('repeated save taps send one request and block dismissal', (
     tester,

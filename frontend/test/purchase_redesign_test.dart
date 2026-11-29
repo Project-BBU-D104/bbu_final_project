@@ -247,6 +247,27 @@ void main() {
     );
   });
 
+  testWidgets('receipt reversal conflict keeps detail and list row', (
+    tester,
+  ) async {
+    final s = FakePurchaseService()..stockConflict = true;
+    final c = await seedPurchase(s);
+    final original = c.purchaseList.first;
+    await pumpPurchaseHost(tester, home: PurchasesScreen());
+    c.gotoPurchaseDetail(original);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(s.deleteCalls, 0);
+    await tester.tap(find.text('Ok'));
+    await tester.pumpAndSettle();
+    expect(s.deleteCalls, 1);
+    expect(find.byType(PurchaseDetailWidget), findsOneWidget);
+    expect(find.text(original['invoice_no']), findsWidgets);
+    expect(find.text(receiptShortage), findsOneWidget);
+    expect(c.purchaseList.first, original);
+  });
+
   testWidgets('edit from detail refreshes the displayed values', (
     tester,
   ) async {

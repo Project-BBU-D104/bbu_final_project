@@ -17,6 +17,11 @@ class PurchaseItemForm {
 
   double get subtotal => qty.value * cost.value;
 
+  bool get hasValidQuantity {
+    final value = qty.value;
+    return value.isFinite && value > 0 && value == value.truncateToDouble();
+  }
+
   PurchaseItemForm() {
     qtyCtrl.addListener(() {
       qty.value = double.tryParse(qtyCtrl.text) ?? 0;
