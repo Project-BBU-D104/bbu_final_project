@@ -47,7 +47,7 @@ void main() {
       },
     });
     addTearDown(() => local.writeStorage(StorageKey.pendingCheckouts, {}));
-    ctr.restorePendingCheckout();
+    await ctr.restorePendingCheckout();
     await pumpSalesPage(
       tester,
       SaleScreen(),

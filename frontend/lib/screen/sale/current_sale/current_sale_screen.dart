@@ -170,26 +170,21 @@ class CurrentSaleWidget extends StatelessWidget {
                                 ),
                                 if (ctr.currencyLoadError.value.isNotEmpty)
                                   Text(ctr.currencyLoadError.value),
-                                if (ctr.currencyLoadError.value.isNotEmpty)
-                                  TextButton(
-                                    onPressed: ctr.checkoutBusy
-                                        ? null
-                                        : ctr.refreshSalePrices,
-                                    child: Text('Retry'.tr),
-                                  ),
                                 if (ctr.currencyLoadError.value.isEmpty &&
-                                    ctr.subtotal == null) ...[
+                                    ctr.subtotal == null)
                                   Text(
                                     'Unable to calculate the sale total. Check product currencies and exchange rates.'
                                         .tr,
                                   ),
+                                if (ctr.currencyLoadError.value.isNotEmpty ||
+                                    ctr.subtotal == null ||
+                                    ctr.needsPriceRefresh.value)
                                   TextButton(
                                     onPressed: ctr.checkoutBusy
                                         ? null
                                         : ctr.refreshSalePrices,
                                     child: Text('Retry'.tr),
                                   ),
-                                ],
                                 const SizedBox(height: AppSpacing.lg),
                               ],
                             );
@@ -207,18 +202,8 @@ class CurrentSaleWidget extends StatelessWidget {
                             );
                           }),
                         ),
-                      if (ctr.checkoutError.value.isNotEmpty) ...[
+                      if (ctr.checkoutError.value.isNotEmpty)
                         Text(ctr.checkoutError.value),
-                        if (ctr.checkoutError.value ==
-                            'Prices or exchange rates changed. Reload and review the total before paying.'
-                                .tr)
-                          TextButton(
-                            onPressed: ctr.checkoutBusy
-                                ? null
-                                : ctr.refreshSalePrices,
-                            child: Text('Retry'.tr),
-                          ),
-                      ],
                     ],
                   ),
                 ),

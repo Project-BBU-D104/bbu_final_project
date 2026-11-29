@@ -60,7 +60,7 @@ class _PaymentSuccessWidgetState extends State<PaymentSuccessWidget> {
               else
                 AppSuccessReceipt(
                   details: [
-                    for (final row in rows.take(rows.length - 1))
+                    for (final row in rows)
                       (label: row[0].toString(), value: row[1].toString()),
                   ],
                 ),

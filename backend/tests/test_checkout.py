@@ -12,6 +12,7 @@ from app.crud.sale.checkout import checkout_sale
 from app.crud.sale.sale import delete_sale
 from app.models import Checkout, Product, Sale, SaleItems, SalePayment, User, WarehouseStock, PaymentType
 from app.schemas.sale.checkout import CheckoutCreate
+from app.schemas.sale.sale import SaleRead
 from app.security import get_current_user
 from database import get_session
 from main import app
@@ -157,8 +158,18 @@ def test_registered_checkout(session, purchase, monkeypatch):
     monkeypatch.setattr(FastAPICache, "clear", clear)
     for invalid in ({"expected_total": "0"}, {"user_id": user}, {"sale_items": body["sale_items"] * 2}):
         assert client.post(url, json=body | invalid).status_code == 422
+    legacy_body = {
+        "user_id": user, "customer_id": request.customer_id,
+        "sale_date": "2026-11-23T00:00:00Z", "status": "completed",
+        "payment_method": "Cash", "reference_no": "legacy",
+        "sale_items": body["sale_items"],
+    }
+    assert client.post(url, json=legacy_body | {"checkout_id": request.checkout_id}).status_code == 422
+    assert counts(session) == [0] * 4
     for _ in range(2):
         response = client.post(url, json=body)
         assert response.status_code == 200
         assert response.json()["total"] == "6.00"
     assert [c.kwargs["namespace"] for c in clear.await_args_list] == ["sale", "warehouse", "product"] * 2
+    sale = session.get(Sale, response.json()["sale_id"])
+    assert SaleRead.model_validate(sale, from_attributes=True).customer.phone is None

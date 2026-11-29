@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart' hide SearchController;
@@ -90,24 +91,29 @@ class SaleController extends GetxController {
 
   bool get hasPendingCheckout => _pending.value != null && _owner == _scope;
   bool get cartLocked => checkoutBusy || hasPendingCheckout;
-  Map<String, dynamic> get _entries => Map<String, dynamic>.from(
-    _localStorage.readStorage<Map>(StorageKey.pendingCheckouts) ?? {},
-  );
+  PendingCheckoutStorage? get _pendingStorage => switch (_localStorage) {
+    final PendingCheckoutStorage pending => pending,
+    _ => null,
+  };
 
-  void restorePendingCheckout() {
-    _owner = _scope;
-    _pending.value = _entries[_owner];
-    checkoutConflict.value = _pending.value?['conflict'] == true;
+  Future<void> restorePendingCheckout() async {
+    final owner = _scope;
+    final entry = owner == null
+        ? null
+        : await _pendingStorage?.readPendingCheckout(owner);
+    if (_scope == owner) {
+      _owner = owner;
+      _pending.value = entry;
+      checkoutConflict.value = entry?['conflict'] == true;
+    }
   }
 
   Future<void> _save(String owner, Map<String, dynamic>? entry) async {
-    final entries = _entries;
-    if (entry == null) {
-      entries.remove(owner);
-    } else {
-      entries[owner] = entry;
+    final pendingStorage = _pendingStorage;
+    if (pendingStorage == null) {
+      throw StateError('Checkout storage unavailable');
     }
-    await _localStorage.writeStorage(StorageKey.pendingCheckouts, entries);
+    await pendingStorage.writePendingCheckout(owner, entry);
     if (_scope == owner) {
       _owner = owner;
       _pending.value = entry;
@@ -193,7 +199,11 @@ class SaleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    restorePendingCheckout();
+    unawaited(
+      restorePendingCheckout().catchError((Object _) {
+        checkoutError.value = 'Unable to save checkout. Please try again.'.tr;
+      }),
+    );
     loadProductLayout();
     loadProductCategories();
     loadCustomers();
@@ -601,7 +611,16 @@ class SaleController extends GetxController {
       );
       return;
     }
-    restorePendingCheckout();
+    isProcessingPayment.value = true;
+    try {
+      await restorePendingCheckout();
+    } catch (_) {
+      checkoutError.value = 'Unable to save checkout. Please try again.'.tr;
+      return;
+    } finally {
+      isProcessingPayment.value = false;
+    }
+    if (_scope != owner) return;
     if (hasPendingCheckout) {
       if (!checkoutConflict.value) await _submit(owner, _pending.value!);
       return;
@@ -699,12 +718,9 @@ class SaleController extends GetxController {
         if (_scope != owner) return;
         if (error.statusCode >= 500) SaleListController.invalidateCache();
         checkoutError.value = error.message;
-        if ((error.statusCode == 404 &&
-                error.message.toLowerCase() == 'not found') ||
-            (error.statusCode == 405 &&
-                error.message.toLowerCase() == 'method not allowed')) {
+        if ([404, 405].contains(error.statusCode)) {
           checkoutError.value = 'Checkout requires a backend upgrade.'.tr;
-        } else if ([400, 404, 422].contains(error.statusCode)) {
+        } else if ([400, 422].contains(error.statusCode)) {
           if (error.message ==
                   'Cart prices have changed. Review the updated total.' ||
               error.message == 'Sale currency changed. Refresh the cart.') {

@@ -191,6 +191,7 @@ void main() {
     'shortage',
     'conflict',
     'endpoint',
+    'gateway',
   ]) {
     testWidgets('confirmed checkout recovers from $failure', (tester) async {
       setUpCustomerTests();
@@ -228,6 +229,7 @@ void main() {
         'shortage' => ApiException(400, 'Only 0 left'),
         'conflict' => ApiException(409, 'Checkout ID conflict'),
         'endpoint' => ApiException(404, 'Not found'),
+        'gateway' => ApiException(404, 'Cannot POST /sale/checkout/'),
         _ => null,
       };
       local.failSave = failure == 'save';
@@ -268,14 +270,14 @@ void main() {
       final user = local.stored['user']['id'];
       local.stored['user']['id'] = 88;
       final other = SaleController(service: sales);
-      other.restorePendingCheckout();
+      await other.restorePendingCheckout();
       expect(other.hasPendingCheckout, isFalse);
       local.stored['user']['id'] = user;
       final resumed = SaleController(
         service: sales,
         productService: SaleTestProductService(),
       );
-      resumed.restorePendingCheckout();
+      await resumed.restorePendingCheckout();
       expect(resumed.totalItems, 0);
       sales.categories = [];
       sales.malformed = null;

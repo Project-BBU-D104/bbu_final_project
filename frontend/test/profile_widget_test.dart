@@ -13,7 +13,7 @@ import 'package:frontend/services/main_service/profile_service.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:get/get.dart';
 
-class FakeStorageService implements IStorageService {
+class FakeStorageService implements IStorageService, PendingCheckoutStorage {
   final stored = <String, dynamic>{
     'token': 'tok',
     'user': {
@@ -39,6 +39,24 @@ class FakeStorageService implements IStorageService {
   T? readStorage<T>(StorageKey key) => values[key] as T?;
   final values = <StorageKey, dynamic>{};
   bool failSave = false, failCleanup = false;
+
+  @override
+  Future<Map<String, dynamic>?> readPendingCheckout(String owner) async =>
+      (values[StorageKey.pendingCheckouts] as Map?)?[owner]
+          as Map<String, dynamic>?;
+
+  @override
+  Future<void> writePendingCheckout(String owner, Map<String, dynamic>? entry) {
+    final entries = Map<String, dynamic>.from(
+      values[StorageKey.pendingCheckouts] as Map? ?? {},
+    );
+    if (entry == null) {
+      entries.remove(owner);
+    } else {
+      entries[owner] = entry;
+    }
+    return writeStorage(StorageKey.pendingCheckouts, entries);
+  }
 
   @override
   Future<void> writeStorage(StorageKey key, dynamic value) async {

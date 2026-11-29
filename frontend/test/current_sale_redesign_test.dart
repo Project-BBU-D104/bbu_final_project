@@ -24,6 +24,31 @@ class CartController extends SaleController {
 }
 
 void main() {
+  testWidgets('price rejection offers a way to refresh the cart', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final ctr = Get.put<SaleController>(CartController());
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    expect(ctr.subtotal, 5);
+    ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
+    await pumpSalesPage(
+      tester,
+      CurrentSaleWidget(),
+      size: const Size(390, 844),
+    );
+
+    final retry = find.widgetWithText(TextButton, 'Retry');
+    expect(retry, findsNothing);
+    ctr.checkoutError.value =
+        'Cart prices have changed. Review the updated total.';
+    ctr.needsPriceRefresh.value = true;
+    await tester.pump();
+    expect(retry, findsOneWidget);
+    expect(tester.widget<TextButton>(retry).onPressed, isNotNull);
+  });
+
   testWidgets('order summary updates for all selected products', (
     tester,
   ) async {

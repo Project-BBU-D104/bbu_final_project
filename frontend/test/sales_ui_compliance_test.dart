@@ -379,7 +379,7 @@ void main() {
       ['Subtotal', r'$8.00'],
       ['Total', r'$10.00'],
     ];
-    for (final row in rows.take(rows.length - 1)) {
+    for (final row in rows) {
       for (final text in row) {
         expect(find.text(text), findsOneWidget);
       }
@@ -393,7 +393,7 @@ void main() {
     fake.held!.completeError(Exception('disk full'));
     await tester.pumpAndSettle();
     expect(find.text('POS-42'), findsOneWidget);
-    expect(find.text(r'$10.00'), findsNothing);
+    expect(find.text(r'$10.00'), findsOneWidget);
     Get.closeAllSnackbars();
     await tester.pumpAndSettle();
   });

@@ -25,20 +25,46 @@ abstract class IStorageService {
   bool hasRole(String role);
 }
 
-class StorageService implements IStorageService {
+abstract interface class PendingCheckoutStorage {
+  Future<Map<String, dynamic>?> readPendingCheckout(String owner);
+  Future<void> writePendingCheckout(String owner, Map<String, dynamic>? entry);
+}
+
+class StorageService implements IStorageService, PendingCheckoutStorage {
   static late SharedPreferences _preferences;
-  static Map<String, dynamic> _pending = {};
 
   static Future<void> loadPendingCheckouts() async {
     _preferences = await SharedPreferences.getInstance();
-    final raw = _preferences.getString(StorageKey.pendingCheckouts.name);
-    _pending = raw == null ? {} : jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> readPendingCheckout(String owner) async {
+    await _preferences.reload();
+    final raw = _preferences.getString(
+      '${StorageKey.pendingCheckouts.name}.$owner',
+    );
+    if (raw != null) return jsonDecode(raw) as Map<String, dynamic>?;
+    final legacy = _preferences.getString(StorageKey.pendingCheckouts.name);
+    return legacy == null
+        ? null
+        : jsonDecode(legacy)[owner] as Map<String, dynamic>?;
+  }
+
+  @override
+  Future<void> writePendingCheckout(
+    String owner,
+    Map<String, dynamic>? entry,
+  ) async {
+    final key = '${StorageKey.pendingCheckouts.name}.$owner';
+    // A stored null prevents a cleared checkout from reappearing from the legacy map.
+    if (!await _preferences.setString(key, jsonEncode(entry))) {
+      throw StateError('Unable to persist checkout');
+    }
   }
 
   ///method get storage value
   @override
   T? readStorage<T>(StorageKey key) {
-    if (key == StorageKey.pendingCheckouts) return _pending as T;
     final vkey = key.toString().split('.').last; // Output: active
     if (_box.hasData(vkey)) {
       return _box.read<T>(vkey);
@@ -50,14 +76,6 @@ class StorageService implements IStorageService {
   @override
   Future<void> writeStorage(StorageKey key, dynamic value) async {
     final vkey = key.toString().split('.').last; // Output: active
-    if (key == StorageKey.pendingCheckouts) {
-      // GetStorage.write completes before its queued flush reaches the platform.
-      if (!await _preferences.setString(key.name, jsonEncode(value))) {
-        throw StateError('Unable to persist checkout');
-      }
-      _pending = Map<String, dynamic>.from(value);
-      return;
-    }
     await _box.write(vkey, value);
   }
 

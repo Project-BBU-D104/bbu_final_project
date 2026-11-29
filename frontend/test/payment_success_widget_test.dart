@@ -187,8 +187,8 @@ void main() {
     expect(find.byType(AppPage), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
     expect(find.text('Payment successful'), findsOneWidget);
-    expect(find.text('Total'), findsNothing);
-    expect(find.text(r'$10.00'), findsNothing);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text(r'$10.00'), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
   tearDown(() {

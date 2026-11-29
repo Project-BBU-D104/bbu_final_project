@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from sqlmodel import Field, SQLModel
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from typing import Optional
 from app.schemas.user.user import UserRead
 from app.schemas.customer.customer import CustomerSimple
@@ -54,6 +54,13 @@ class SaleUpdate(SQLModel):
 
 class SaleCheckoutCreate(SaleCreate):
     reference_no: str = Field(min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_checkout_id(cls, value):
+        if isinstance(value, dict) and "checkout_id" in value:
+            raise ValueError("Request with checkout_id must use the atomic checkout schema")
+        return value
 
 
 class SaleCheckoutRead(SQLModel):

@@ -33,4 +33,4 @@ class CustomerRead(SQLModel):
 class CustomerSimple(SQLModel):
     id: Optional[int] = None
     name: str
-    phone: str
+    phone: Optional[str] = None
