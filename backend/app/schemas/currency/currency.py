@@ -1,13 +1,15 @@
 from datetime import datetime
 from sqlmodel import SQLModel
-from typing import Optional
-from pydantic import field_validator
+from typing import Annotated, Optional
+from pydantic import Field, field_validator
+
+ExchangeRate = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 class CurrencyCreate(SQLModel):
     name: str
     code: str
     symbol: str
-    exchange_rate: float
+    exchange_rate: ExchangeRate
     is_default: bool
     status: bool
 
@@ -22,10 +24,17 @@ class CurrencyUpdate(SQLModel):
     name: Optional[str] = None
     code: Optional[str] = None
     symbol: Optional[str] = None
-    exchange_rate: Optional[float] = None
+    exchange_rate: Optional[ExchangeRate] = None
     is_default: Optional[bool] = None
     status: Optional[bool] = None
     updated_at: Optional[datetime] = None
+
+    @field_validator("exchange_rate")
+    @classmethod
+    def require_exchange_rate_if_supplied(cls, value: float | None) -> float:
+        if value is None:
+            raise ValueError("Exchange rate must be greater than zero.")
+        return value
 
 class CurrencyRead(SQLModel):
     id: Optional[int] = None

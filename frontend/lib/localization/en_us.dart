@@ -698,6 +698,8 @@ const Map<String, String> enUS = {
   'Update': 'Update',
   'Select Currency': 'Select Currency',
   'Currency unrecorded': 'Currency unrecorded',
+  'Set as default currency': 'Set as default currency',
+  'Enter a finite exchange rate greater than zero.': 'Enter a finite exchange rate greater than zero.',
   'No purchases with a recorded currency': 'No purchases with a recorded currency',
   'Reconcile the invoice currency before editing.': 'Reconcile the invoice currency before editing.',
   'Recorded payment currencies conflict. Reconcile the purchase before editing.':

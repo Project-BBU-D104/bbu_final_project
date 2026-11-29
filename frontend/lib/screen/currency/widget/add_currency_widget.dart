@@ -1,176 +1,114 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/constants/constant.dart';
 import 'package:frontend/controllers/currency_controller.dart';
+import 'package:frontend/ui/app_form.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:get/get.dart';
 
 class AddCurrencyWidget extends StatelessWidget {
-  AddCurrencyWidget({super.key});
+  const AddCurrencyWidget({super.key});
 
-  final ctr = Get.put(CurrencyController());
+  @override
+  Widget build(BuildContext context) => const CurrencyForm();
+}
+
+class CurrencyForm extends StatelessWidget {
+  const CurrencyForm({super.key, this.currencyId});
+
+  final int? currencyId;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 50,
-      ),
-      child: Form(
-        key: ctr.key,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  "Add Currency".tr,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+    final ctr = Get.find<CurrencyController>();
+    final id = currencyId;
+    final title = id == null ? 'Add Currency' : 'Edit Currency';
+    return Obx(() {
+      final busy = ctr.isLoading.value;
+      void close() => Navigator.of(context).pop();
+      return PopScope(
+        canPop: !busy,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xxl,
+              AppSpacing.xxl,
+              AppSpacing.xxl,
+              MediaQuery.viewInsetsOf(context).bottom + AppSpacing.xxl,
+            ),
+            child: Form(
+              key: ctr.key,
+              child: AppFormSection(
+                title: title,
+                children: [
+                  AppFormField(
+                    controller: ctr.currencyCodeController,
+                    label: 'Currency Code',
+                    enabled: !busy,
+                    validator: (value) =>
+                        value!.isEmpty ? 'Please enter currency code'.tr : null,
                   ),
-                ),
-        
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-        
-            Text("Currency Code".tr, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),),
-            SizedBox(height: 5,),
-            TextFormField(
-              controller: ctr.currencyCodeController,
-              decoration: InputDecoration(
-                hintText: "Enter Currency Code".tr,
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return "Please enter currency code".tr;
-                }
-                return null;
-              },
-            ),
-        
-            const SizedBox(height: 10),
-            
-        
-            Text("Currency Name".tr, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),),
-            SizedBox(height: 5,),
-            TextFormField(
-              controller: ctr.currencyNameController,
-              decoration: InputDecoration(
-                hintText: "Enter Currency Name".tr,
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return "Please enter currency name".tr;
-                }
-                return null;
-              },
-            ),
-        
-            const SizedBox(height: 10),
-            Text("Currency symbol".tr, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),),
-            SizedBox(height: 5,),
-            TextFormField(
-              controller: ctr.currencySymbolController,
-              decoration: InputDecoration(
-                hintText: "Enter Currency symbol".tr,
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return "Please enter currency symbol".tr;
-                }
-                return null;
-              },
-            ),
-        
-            const SizedBox(height: 10),
-            Text("Exchange Rate".tr, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),),
-            SizedBox(height: 5,),
-            TextField(
-              controller: ctr.currencyRateController,
-              decoration: InputDecoration(
-                hintText: "Enter Exchange Rate".tr,
-                border: OutlineInputBorder(),
-              ),
-            ),
-        
-            const SizedBox(height: 10),
-             Obx(
-                () => Row(
-                  children: [
-                    Checkbox(
-                      value: ctr.isActive.value,
-                      onChanged: (value) {
-                        ctr.isActive.value = value ?? false;
-                      },
+                  const SizedBox(height: AppSpacing.md),
+                  AppFormField(
+                    controller: ctr.currencyNameController,
+                    label: 'Currency Name',
+                    enabled: !busy,
+                    validator: (value) =>
+                        value!.isEmpty ? 'Please enter currency name'.tr : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppFormField(
+                    controller: ctr.currencySymbolController,
+                    label: 'Currency symbol',
+                    enabled: !busy,
+                    validator: (value) => value!.isEmpty
+                        ? 'Please enter currency symbol'.tr
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppFormField(
+                    controller: ctr.currencyRateController,
+                    label: 'Exchange Rate',
+                    enabled: !busy,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    const Text(
-                      "Set as default currency",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-         
-             Obx(
-                () => Row(
-                  children: [
-                    Checkbox(
-                      value: ctr.isDefault.value,
-                      onChanged: (value) {
-                        ctr.isDefault.value = value ?? false;
-                      },
-                    ),
-                    const Text(
-                      "Status",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 15),
-            SizedBox(
-              width: double.infinity,
-              height: 45,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: successColor,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () {
-                  if (ctr.key.currentState!.validate()) {
-                    ctr.onSaveCurrency();
-                  }
-                },
-                child: Text(
-                  "Save".tr,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)
-                )
+                    validator: validateExchangeRate,
+                    wrapErrors: true,
+                  ),
+                  CheckboxListTile(
+                    title: Text('Set as default currency'.tr),
+                    value: ctr.isDefault.value,
+                    onChanged: busy
+                        ? null
+                        : (value) => ctr.isDefault.value = value ?? false,
+                  ),
+                  CheckboxListTile(
+                    title: Text('Status'.tr),
+                    value: ctr.isActive.value,
+                    onChanged: busy
+                        ? null
+                        : (value) => ctr.isActive.value = value ?? false,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppFormActions(
+                    onCancel: close,
+                    saving: busy,
+                    saveLabel: id == null ? 'Save' : 'Update',
+                    onSave: () {
+                      if (ctr.key.currentState?.validate() != true) return;
+                      FocusScope.of(context).unfocus();
+                      if (id == null) {
+                        ctr.onSaveCurrency(context);
+                      } else {
+                        ctr.onUpdateCurrency(id, context);
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }

@@ -3,14 +3,23 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/currency/widget/add_currency_widget.dart';
 import 'package:frontend/screen/currency/widget/edit_currency_widget.dart';
 import 'package:frontend/services/main_service/currency_service.dart';
-import 'package:frontend/widget/bottom_sheets.dart';
+import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
 import 'package:frontend/controllers/search_controller.dart';
 
-class CurrencyController extends GetxController{
-  
-  final CurrencyService service = CurrencyService();
+String? validateExchangeRate(String? raw) {
+  final rate = double.tryParse(raw?.trim() ?? '');
+  return rate != null && rate.isFinite && rate > 0
+      ? null
+      : 'Enter a finite exchange rate greater than zero.'.tr;
+}
+
+class CurrencyController extends GetxController {
+  CurrencyController({CurrencyService? service})
+    : service = service ?? CurrencyService();
+
+  final CurrencyService service;
 
   var isLoading = false.obs;
 
@@ -31,31 +40,27 @@ class CurrencyController extends GetxController{
   static const Duration _cacheTtl = Duration(seconds: 60);
 
   static bool get _hasFreshCache =>
-      _cachedAt != null &&
-      DateTime.now().difference(_cachedAt!) < _cacheTtl;
+      _cachedAt != null && DateTime.now().difference(_cachedAt!) < _cacheTtl;
 
   @override
-  void onInit()  {
+  void onInit() {
     super.onInit();
 
-    if(_hasFreshCache){
+    if (_hasFreshCache) {
       currencyList.value = List<Map<String, dynamic>>.from(_cache);
       searchCurrencyList.value = currencyList;
-    }else{
+    } else {
       getCurrencyList();
     }
 
     final search = Get.put(SearchController());
 
-    ever(
-      search.keyword,
-      (search) {
-        searchCurrency(search);
-      },
-    );
+    ever(search.keyword, (search) {
+      searchCurrency(search);
+    });
   }
 
-  void onClear(){
+  void onClear() {
     currencyNameController.clear();
     currencyCodeController.clear();
     currencySymbolController.clear();
@@ -66,37 +71,31 @@ class CurrencyController extends GetxController{
   }
 
   Future<void> getCurrencyList() async {
-    try{
+    try {
       isLoading.value = true;
 
       final resp = await service.getCurrencies();
 
-      if(resp is List){
-
+      if (resp is List) {
         currencyList.value = List<Map<String, dynamic>>.from(resp);
 
         searchCurrencyList.value = currencyList;
 
-       _cache
+        _cache
           ..clear()
           ..addAll(currencyList);
         _cachedAt = DateTime.now();
       }
-
-    }catch(e){
-      ToastWidget.show(
-        message: e.toString(),
-        type: ToastType.error,
-      );
-    }
-    finally{
+    } catch (e) {
+      ToastWidget.show(message: e.toString(), type: ToastType.error);
+    } finally {
       isLoading.value = false;
     }
   }
 
-  void searchCurrency(String keyword){
+  void searchCurrency(String keyword) {
     final search = keyword.trim().toLowerCase();
-    if(search.isEmpty){
+    if (search.isEmpty) {
       searchCurrencyList.value = currencyList;
     }
 
@@ -104,32 +103,37 @@ class CurrencyController extends GetxController{
       final name = currency["name"]?.toLowerCase() ?? "";
       final code = currency["code"]?.toLowerCase() ?? "";
       final symbol = currency["symbol"]?.toLowerCase() ?? "";
-      return name.contains(search) || code.contains(search) || symbol.contains(search);
+      return name.contains(search) ||
+          code.contains(search) ||
+          symbol.contains(search);
     }).toList();
   }
 
   void addCurrency(BuildContext context) {
     onClear();
-    AppBottomSheets.show(
+    AppFormShell.show(
       context,
-      child: AddCurrencyWidget()
+      const AddCurrencyWidget(),
+      preferBottomSheet: true,
     );
   }
 
-  Future<void> onSaveCurrency() async{
-    try{
-      isLoading.value = true;
+  Map<String, dynamic> get _formData => {
+    "name": currencyNameController.text,
+    "code": currencyCodeController.text,
+    "symbol": currencySymbolController.text,
+    "exchange_rate": double.parse(currencyRateController.text.trim()),
+    "is_default": isDefault.value,
+    "status": isActive.value,
+  };
 
-      final data = {
-        "name": currencyNameController.text,
-        "code": currencyCodeController.text,
-        "symbol": currencySymbolController.text,
-        "exchange_rate": currencyRateController.text,
-        "is_default": isDefault.value,
-        "status": isActive.value,
-      };
-      
-      await service.createCurrency(data);
+  Future<void> onSaveCurrency(BuildContext context) async {
+    if (isLoading.value ||
+        validateExchangeRate(currencyRateController.text) != null)
+      return;
+    try {
+      isLoading.value = true;
+      await service.createCurrency(_formData);
 
       ToastWidget.show(
         message: "Currency created successfully",
@@ -138,70 +142,49 @@ class CurrencyController extends GetxController{
 
       await getCurrencyList();
 
-      Navigator.pop(Get.context!);
+      if (context.mounted) Navigator.pop(context);
 
       onClear();
-
-    }catch(e){
-      ToastWidget.show(
-        message: e.toString(),
-        type: ToastType.error,
-      );
-    }finally{
+    } catch (e) {
+      ToastWidget.show(message: e.toString(), type: ToastType.error);
+    } finally {
       isLoading.value = false;
     }
   }
 
-  void editCurrency(BuildContext context, int currencyId) async{
-    try{
+  void editCurrency(BuildContext context, int currencyId) async {
+    try {
       final currency = await service.getCurrencyById(currencyId);
+      if (!context.mounted) return;
 
       currencyNameController.text = currency["name"] ?? "";
       currencyCodeController.text = currency["code"] ?? "";
       currencySymbolController.text = currency["symbol"] ?? "";
-      currencyRateController.text =
-        currency["exchange_rate"]?.toString() ?? "";
+      currencyRateController.text = currency["exchange_rate"]?.toString() ?? "";
       isDefault.value = currency["is_default"] ?? false;
       isActive.value = currency["status"] ?? false;
 
-      AppBottomSheets.show(
+      AppFormShell.show(
         context,
-        child: EditCurrencyWidget(
-          currencyId: currencyId
-        )
+        EditCurrencyWidget(currencyId: currencyId),
+        preferBottomSheet: true,
       );
-    }catch(e){
-      ToastWidget.show(
-        message: e.toString(),
-        type: ToastType.error,
-      );
+    } catch (e) {
+      ToastWidget.show(message: e.toString(), type: ToastType.error);
     }
   }
 
-  Future<void> onUpdateCurrency(
-    int currencyId,
-    BuildContext context
-  ) async{
-    try{
+  Future<void> onUpdateCurrency(int currencyId, BuildContext context) async {
+    if (isLoading.value ||
+        validateExchangeRate(currencyRateController.text) != null)
+      return;
+    try {
       isLoading.value = true;
-
-      final data = {
-        "name": currencyNameController.text,
-        "code": currencyCodeController.text,
-        "symbol": currencySymbolController.text,
-        "exchange_rate": currencyRateController.text,
-        "is_default": isDefault.value,
-        "status": isActive.value,
-      };
-
-      await service.updateCurrency(
-        currencyId,
-        data
-      );
+      await service.updateCurrency(currencyId, _formData);
 
       await getCurrencyList();
 
-      Navigator.pop(context);
+      if (context.mounted) Navigator.pop(context);
 
       ToastWidget.show(
         message: "Currency updated successfully",
@@ -209,23 +192,19 @@ class CurrencyController extends GetxController{
       );
 
       onClear();
-
-    }catch(e){
-      ToastWidget.show(
-        message: e.toString(),
-        type: ToastType.error,
-      );
-    }finally{
+    } catch (e) {
+      ToastWidget.show(message: e.toString(), type: ToastType.error);
+    } finally {
       isLoading.value = false;
     }
   }
 
-  void onDeleteCurrency(BuildContext context, int currencyId) async{
+  void onDeleteCurrency(BuildContext context, int currencyId) async {
     showConfirmDialog(
       context: context,
       message: "Do you want to delete this currency?".tr,
       onConfirm: () async {
-        try{
+        try {
           await service.deleteCurrency(currencyId);
 
           // Refresh currency list
@@ -237,12 +216,8 @@ class CurrencyController extends GetxController{
           );
 
           Get.back();
-
-        }catch(e){
-          ToastWidget.show(
-            message: e.toString(),
-            type: ToastType.error,
-          );
+        } catch (e) {
+          ToastWidget.show(message: e.toString(), type: ToastType.error);
         }
       },
       onCancel: () {
