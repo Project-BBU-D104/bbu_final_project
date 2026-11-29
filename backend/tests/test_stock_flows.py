@@ -205,6 +205,7 @@ def test_selling_product_with_no_stock_row_is_rejected(session, seed):
 
 from app.crud.purchase.purchase import create_purchase, delete_purchase, update_purchase
 from app.crud.purchase.purchase_payment import create_purchase_payment
+from app.crud.warehouse.warehouse_stock import get_stock_by_product_and_warehouse
 from app.models.payment_type import PaymentType
 from app.models.purchase import Purchase
 from app.models.purchase_item import PurchaseItem
@@ -481,6 +482,22 @@ def test_receipt_cannot_clear_consumed_lines(session, seed, receipt_setup):
     assert stock_qty(session, product.id, a) == 2
 
 
+def test_receipt_with_linked_payment_returns_conflict(session, seed, receipt_setup):
+    user, supplier, product, a, _ = receipt_setup
+    purchase = make_purchase(session, seed, user, supplier, product, 10)
+    payment_id = pay_receipt(session, seed, purchase, supplier).id
+    purchase_id, lines = purchase.id, receipt_lines(purchase)
+
+    with pytest.raises(HTTPException) as error:
+        delete_purchase(session, purchase_id)
+    assert error.value.status_code == 409
+    assert "payment" in error.value.detail.lower()
+    session.expire_all()
+    assert receipt_lines(session.get(Purchase, purchase_id)) == lines
+    assert session.get(PurchasePayment, payment_id).purchase_id == purchase_id
+    assert stock_qty(session, product.id, a) == 10
+
+
 def make_payment_type(session):
     payment_type = PaymentType(name="Bank")
     session.add(payment_type)
@@ -586,7 +603,9 @@ def test_pending_purchase_payment_does_not_count(session, seed):
 
 
 from app.crud.product_transfer.product_transfer import create_product_transfer
-from app.crud.stock.stock_adjustment import create_stock_adjustment, update_stock_adjustment
+from app.crud.stock.stock_adjustment import (
+    create_stock_adjustment, delete_stock_adjustment, update_stock_adjustment,
+)
 from app.models.stock_adjustment import StockAdjustment
 from app.schemas.product_transfer.product_transfer import ProductTransferCreate
 from app.schemas.product_transfer.product_transfer_item import ProductTransferItemInput
@@ -673,6 +692,50 @@ def test_adjustment_requires_effective_reason(session, seed):
     repaired = update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(reason="  Damage  "))
     assert repaired.reason == "Damage"
     assert stock_qty(session, product.id, a) == 3
+
+
+@pytest.mark.parametrize("sold", [1, 8])
+def test_adjustment_reason_edit_preserves_recorded_balances(session, seed, sold):
+    user = make_user(session)
+    product = make_stocked_product(session, seed, 5)
+    warehouse_id = seed["warehouse_a"].id
+    adjustment = create_stock_adjustment(session, StockAdjustmentCreate(
+        user_id=user.id, product_id=product.id, warehouse_id=warehouse_id,
+        adjustment_type="increase", qty=5, reason="Found stock", reference_no="",
+    ))
+    adjustment.reason = ""
+    session.commit()
+    adjustment_id = adjustment.id
+    create_sale(session, sale_payload(user.id, make_customer(session).id, product.id, sold, warehouse_id))
+
+    updated = update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(reason="Stocktake"))
+    assert (updated.reason, updated.previous_qty, updated.qty, updated.new_qty) == ("Stocktake", 5, 5, 10)
+    assert stock_qty(session, product.id, warehouse_id) == 10 - sold
+
+
+def test_adjustment_rejects_ambiguous_balance_rows(session, seed):
+    user = make_user(session)
+    product = make_stocked_product(session, seed, 2)
+    a = seed["warehouse_a"].id
+    payload = StockAdjustmentCreate(
+        user_id=user.id, product_id=product.id, warehouse_id=a,
+        adjustment_type="increase", qty=1, reason="Stocktake", reference_no="",
+    )
+    adjustment_id = create_stock_adjustment(session, payload).id
+    session.add(WarehouseStock(product_id=product.id, warehouse_id=a, qty=6))
+    session.commit()
+
+    for request in (
+        lambda: get_stock_by_product_and_warehouse(session, a, product.id),
+        lambda: create_stock_adjustment(session, payload),
+        lambda: update_stock_adjustment(session, adjustment_id, StockAdjustmentUpdate(qty=2)),
+        lambda: delete_stock_adjustment(session, adjustment_id),
+    ):
+        with pytest.raises(HTTPException, match="Multiple stock rows") as error:
+            request()
+        assert error.value.status_code == 409
+        assert [row.qty for row in session.exec(select(WarehouseStock).order_by(WarehouseStock.id))] == [3, 6]
+        assert [row.id for row in session.exec(select(StockAdjustment))] == [adjustment_id]
 
 
 @pytest.mark.parametrize("change", ["warehouse", "product"])

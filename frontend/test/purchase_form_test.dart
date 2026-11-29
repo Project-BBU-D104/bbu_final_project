@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
     fillPurchase(c);
     final save = find.text('Save');
-    for (final qty in ['1.5', 'Infinity', 'NaN']) {
+    for (final qty in ['1.0000000000000001', '1.5', 'Infinity', 'NaN']) {
       c.items.first.qtyCtrl.text = qty;
       await tester.pump();
       await tester.ensureVisible(save);

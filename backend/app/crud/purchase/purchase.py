@@ -4,6 +4,7 @@ from app.schemas.purchase.purchase import PurchaseCreate, PurchaseUpdate
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException
 from app.models.purchase_item import PurchaseItem
+from app.models.purchase_payment import PurchasePayment
 from app.models.warehouse_stock import WarehouseStock
 from app.models.purchase_requests import PurchaseRequest
 from app.models.system_configuration import SystemConfiguration
@@ -278,6 +279,12 @@ def delete_purchase(session: Session, purchase_id: int) -> dict:
 
         items = _locked_purchase_items(session, purchase_id)
         _apply_receipt_delta(session, _receipt_contributions(purchase.warehouse_id, items), {})
+        payment_id = session.exec(
+            select(PurchasePayment.id).where(PurchasePayment.purchase_id == purchase_id)
+            .limit(1).with_for_update(read=True)
+        ).first()
+        if payment_id is not None:
+            raise HTTPException(409, "This purchase has recorded payments. Review them before deleting the receipt.")
         session.delete(purchase)
         session.commit()
     except Exception:

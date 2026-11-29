@@ -18,21 +18,27 @@ def get_stock_by_product_and_warehouse(
     session: Session,
     warehouse_id: int,
     product_id: int,
-):
-    stock = session.exec(
-        select(WarehouseStock).where(
+    *,
+    lock: bool = False,
+) -> WarehouseStock:
+    query = (
+        select(WarehouseStock)
+        .where(
             WarehouseStock.warehouse_id == warehouse_id,
             WarehouseStock.product_id == product_id,
         )
-    ).first()
-
-    if stock is None:
+        .order_by(WarehouseStock.id).limit(2)
+    )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    rows = session.exec(query).all()
+    if not rows:
+        raise HTTPException(404, "Product not found in warehouse.")
+    if len(rows) > 1:
         raise HTTPException(
-            status_code=404,
-            detail="Product not found in warehouse."
+            409, f"Multiple stock rows for product {product_id} in warehouse {warehouse_id}. Review the balances."
         )
-
-    return stock
+    return rows[0]
 
 
 def check_product_in_warehouse(
