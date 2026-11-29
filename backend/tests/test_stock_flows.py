@@ -189,11 +189,14 @@ def test_selling_product_with_no_stock_row_is_rejected(session, seed):
     assert session.exec(select(Sale)).all() == []
 
 
-from app.crud.purchase.purchase import create_purchase
+from app.crud.purchase.purchase import create_purchase, delete_purchase, update_purchase
 from app.crud.purchase.purchase_payment import create_purchase_payment
 from app.models.payment_type import PaymentType
+from app.models.purchase import Purchase
+from app.models.purchase_item import PurchaseItem
+from app.models.purchase_payment import PurchasePayment
 from app.models.supplier import Supplier
-from app.schemas.purchase.purchase import PurchaseCreate
+from app.schemas.purchase.purchase import PurchaseCreate, PurchaseUpdate
 from app.schemas.purchase.purchase_item import PurchaseItemCreate
 from app.schemas.purchase.purchase_payment import PurchasePaymentCreate
 
@@ -209,7 +212,7 @@ def make_supplier(session):
     return supplier
 
 
-def make_purchase(session, seed, user, supplier, product, qty, total="100.00"):
+def make_purchase(session, seed, user, supplier, product, qty, total="100.00", items=None):
     return create_purchase(session, PurchaseCreate(
         user_id=user.id, supplier_id=supplier.id,
         warehouse_id=seed["warehouse_a"].id,
@@ -217,11 +220,195 @@ def make_purchase(session, seed, user, supplier, product, qty, total="100.00"):
         subtotal=Decimal(total), tax_amount=Decimal("0.00"),
         discount_amount=Decimal("0.00"), total_amount=Decimal(total),
         paid_amount=Decimal("0.00"), due_amount=Decimal(total),
-        items=[PurchaseItemCreate(
-            product_id=product.id, cost_price=Decimal("1.00"),
-            qty=Decimal(qty), subtotal=Decimal(qty),
-        )],
+        items=[receipt_line(product, qty)] if items is None else items,
     ))
+
+
+def receipt_line(product, qty):
+    return PurchaseItemCreate(product_id=product.id, cost_price=1, qty=qty, subtotal=qty)
+
+
+@pytest.fixture
+def receipt_setup(session, seed):
+    user, supplier = make_user(session), make_supplier(session)
+    product = make_stocked_product(session, seed, qty=0)
+    return user, supplier, product, seed["warehouse_a"].id, seed["warehouse_b"].id
+
+
+def receipt_lines(purchase):
+    return [(line.id, line.qty) for line in sorted(purchase.purchase_items, key=lambda line: line.id)]
+
+
+def pay_receipt(session, seed, purchase, supplier):
+    return create_purchase_payment(session, PurchasePaymentCreate(
+        payment_no="PP-1", purchase_id=purchase.id, supplier_id=supplier.id,
+        payment_type_id=make_payment_type(session).id, currency_id=seed["currency"].id,
+        amount=40, payment_date=datetime.now(timezone.utc),
+    ))
+
+
+def test_consumed_receipt_cannot_be_deleted(session, seed, receipt_setup):
+    user, supplier, product, a, _ = receipt_setup
+    purchase = make_purchase(session, seed, user, supplier, product, 10)
+    payment_id = pay_receipt(session, seed, purchase, supplier).id
+    purchase_id, invoice_no, lines = purchase.id, purchase.invoice_no, receipt_lines(purchase)
+    sale_id = create_sale(
+        session, sale_payload(user.id, make_customer(session).id, product.id, 8, a)
+    ).id
+
+    for _ in range(2):
+        with pytest.raises(HTTPException) as error:
+            delete_purchase(session, purchase_id)
+        assert error.value.status_code == 409
+        assert error.value.detail == (
+            f"Cannot reverse 10 units of product {product.id} in warehouse {a}: "
+            "2 available, 8 short."
+        )
+        session.expire_all()
+        saved = session.get(Purchase, purchase_id)
+        assert (saved.invoice_no, receipt_lines(saved), saved.paid_amount) == (invoice_no, lines, 40)
+        assert session.get(PurchasePayment, payment_id).purchase_id == purchase_id
+        assert session.get(Sale, sale_id).sale_items[0].qty == 8
+        assert stock_qty(session, product.id, a) == 2
+
+
+def test_receipt_edit_uses_combined_net_delta(session, seed, receipt_setup):
+    user, supplier, product, a, _ = receipt_setup
+    purchase_id = make_purchase(session, seed, user, supplier, product, 10,
+                                items=[receipt_line(product, 6), receipt_line(product, 4)]).id
+    create_sale(session, sale_payload(user.id, make_customer(session).id, product.id, 8, a))
+
+    for quantities, remaining in [([5, 5], 2), ([4, 5], 1)]:
+        saved = update_purchase(session, purchase_id, PurchaseUpdate(
+            items=[receipt_line(product, qty) for qty in quantities],
+        ))
+        assert stock_qty(session, product.id, a) == remaining
+        assert [qty for _, qty in receipt_lines(saved)] == quantities
+    lines = receipt_lines(saved)
+    with pytest.raises(HTTPException) as error:
+        update_purchase(session, purchase_id, PurchaseUpdate(items=[receipt_line(product, 7)]))
+    assert error.value.status_code == 409
+    session.expire_all()
+    assert receipt_lines(session.get(Purchase, purchase_id)) == lines
+    assert stock_qty(session, product.id, a) == 1
+
+
+def test_receipt_failure_preserves_other_lines_and_header(session, seed, receipt_setup):
+    user, supplier, product, a, _ = receipt_setup
+    second = make_stocked_product(session, seed, 0, name="Tea", barcode="456")
+    purchase = make_purchase(session, seed, user, supplier, product, 10,
+                             items=[receipt_line(product, 10), receipt_line(second, 10)])
+    payment_id = pay_receipt(session, seed, purchase, supplier).id
+    purchase_id, invoice_no, lines = purchase.id, purchase.invoice_no, receipt_lines(purchase)
+    create_sale(session, sale_payload(user.id, make_customer(session).id, second.id, 8, a))
+
+    with pytest.raises(HTTPException) as error:
+        update_purchase(session, purchase_id, PurchaseUpdate(
+            invoice_no="rejected", paid_amount=80,
+            items=[receipt_line(product, 12), receipt_line(second, 7)],
+        ))
+    assert error.value.status_code == 409
+    for _ in range(2):
+        session.expire_all()
+        saved = session.get(Purchase, purchase_id)
+        assert (saved.invoice_no, saved.paid_amount, saved.due_amount) == (invoice_no, 40, 60)
+        assert receipt_lines(saved) == lines
+        assert session.get(PurchasePayment, payment_id).amount == 40
+        assert (stock_qty(session, product.id, a), stock_qty(session, second.id, a)) == (10, 2)
+        session.add(Customer(name="Unrelated"))
+        session.commit()
+
+
+@pytest.mark.parametrize("replace_items", [False, True])
+@pytest.mark.parametrize("consumed", [False, True])
+def test_receipt_warehouse_change_uses_original_lines(session, seed, receipt_setup,
+                                                     replace_items, consumed):
+    user, supplier, product, a, b = receipt_setup
+    purchase = make_purchase(session, seed, user, supplier, product, 10)
+    purchase_id, lines = purchase.id, receipt_lines(purchase)
+    saved = update_purchase(session, purchase_id, PurchaseUpdate(invoice_no="renamed", warehouse_id=a))
+    assert receipt_lines(saved) == lines
+    session.add(WarehouseStock(product_id=product.id, warehouse_id=b, qty=20 if consumed else 0))
+    session.commit()
+    update = PurchaseUpdate(warehouse_id=b, items=[receipt_line(product, 10)] if replace_items else None)
+    if consumed:
+        create_sale(session, sale_payload(user.id, make_customer(session).id, product.id, 8, a))
+        with pytest.raises(HTTPException) as error:
+            update_purchase(session, purchase_id, update)
+        assert error.value.status_code == 409
+    else:
+        update_purchase(session, purchase_id, update)
+    session.expire_all()
+    saved = session.get(Purchase, purchase_id)
+    assert saved.warehouse_id == (a if consumed else b)
+    assert (stock_qty(session, product.id, a), stock_qty(session, product.id, b)) == (
+        (2, 20) if consumed else (0, 10)
+    )
+    if consumed or not replace_items:
+        assert receipt_lines(saved) == lines
+
+
+@pytest.mark.parametrize("problem", ["unassigned", "missing", "duplicate", "fractional"])
+def test_receipt_reversal_requires_valid_recorded_units_and_balance(session, seed, receipt_setup, problem):
+    user, supplier, product, a, b = receipt_setup
+    purchase = make_purchase(session, seed, user, supplier, product, Decimal("10.00"))
+    product_id, purchase_id = product.id, purchase.id
+    stock = session.exec(select(WarehouseStock)).one()
+    if problem == "missing":
+        session.delete(stock)
+    elif problem == "duplicate":
+        session.add(WarehouseStock(product_id=product_id, warehouse_id=a, qty=1))
+    elif problem == "fractional":
+        session.add(PurchaseItem(purchase_id=purchase_id, product_id=product_id,
+                                 qty=Decimal("1.50"), cost_price=1, subtotal=Decimal("1.50")))
+    session.commit()
+    lines = receipt_lines(purchase)
+    stock_before = [(row.id, row.qty) for row in session.exec(select(WarehouseStock).order_by(WarehouseStock.id))]
+
+    with pytest.raises(HTTPException) as error:
+        if problem == "unassigned":
+            update_purchase(session, purchase_id, PurchaseUpdate(warehouse_id=b))
+        else:
+            delete_purchase(session, purchase_id)
+    assert error.value.status_code == 409
+    assert f"product {product_id}" in error.value.detail
+    assert f"warehouse {b if problem == 'unassigned' else a}" in error.value.detail
+    session.expire_all()
+    assert receipt_lines(session.get(Purchase, purchase_id)) == lines
+    assert [(row.id, row.qty) for row in session.exec(select(WarehouseStock).order_by(WarehouseStock.id))] == stock_before
+
+
+@pytest.mark.parametrize("qty", [0, -1, Decimal("1.50")])
+def test_purchase_quantity_must_be_positive_whole_units(session, seed, receipt_setup, qty):
+    user, supplier, product, _, _ = receipt_setup
+    with pytest.raises(ValidationError):
+        make_purchase(session, seed, user, supplier, product, qty)
+    with pytest.raises(ValidationError):
+        PurchaseUpdate(items=[dict(product_id=product.id, cost_price=1, qty=qty, subtotal=qty)])
+
+
+@pytest.mark.parametrize("delete", [False, True])
+def test_receipt_can_reverse_ten_available_units(session, seed, receipt_setup, delete):
+    user, supplier, product, a, _ = receipt_setup
+    purchase_id = make_purchase(session, seed, user, supplier, product, Decimal("10.00")).id
+    if delete:
+        delete_purchase(session, purchase_id)
+        with pytest.raises(HTTPException) as error:
+            delete_purchase(session, purchase_id)
+        assert error.value.status_code == 404
+    else:
+        assert update_purchase(session, purchase_id, PurchaseUpdate(items=[])).purchase_items == []
+    assert stock_qty(session, product.id, a) == 0
+
+
+def test_receipt_cannot_clear_consumed_lines(session, seed, receipt_setup):
+    user, supplier, product, a, _ = receipt_setup
+    purchase_id = make_purchase(session, seed, user, supplier, product, 10).id
+    create_sale(session, sale_payload(user.id, make_customer(session).id, product.id, 8, a))
+    with pytest.raises(HTTPException) as error:
+        update_purchase(session, purchase_id, PurchaseUpdate(items=[]))
+    assert error.value.status_code == 409
+    assert stock_qty(session, product.id, a) == 2
 
 
 def make_payment_type(session):
