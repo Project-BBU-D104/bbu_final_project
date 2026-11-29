@@ -13,6 +13,7 @@ from app.models.system_configuration import SystemConfiguration
 from app.crud.purchase.purchase_payment import (
     calculate_purchase_payment,
     get_completed_purchase_payment_total,
+    lock_purchase,
 )
 from decimal import Decimal
 
@@ -88,13 +89,6 @@ def _apply_receipt_delta(
 
     for stock, delta in changes:
         stock.qty += delta
-
-
-def _locked_purchase(session: Session, purchase_id: int) -> Purchase:
-    purchase = session.get(Purchase, purchase_id, with_for_update=True, populate_existing=True)
-    if purchase is None:
-        raise HTTPException(404, "Purchase not found")
-    return purchase
 
 
 def _locked_purchase_items(session: Session, purchase_id: int) -> Sequence[PurchaseItem]:
@@ -179,13 +173,12 @@ def update_purchase(
     session: Session, purchase_id: int, purchase: PurchaseUpdate,
 ) -> Purchase:
     try:
-        db_purchase = _locked_purchase(session, purchase_id)
+        db_purchase = lock_purchase(session, purchase_id)
         if "currency_id" in purchase.model_fields_set and (
             purchase.currency_id is None or purchase.currency_id != db_purchase.currency_id
         ):
             raise HTTPException(409, "The recorded invoice currency cannot be changed.")
-        if db_purchase.currency_id is None:
-            raise HTTPException(409, "Invoice currency is unrecorded. Reconcile the purchase before editing.")
+        completed_payment_total = get_completed_purchase_payment_total(session, purchase_id)
         old_warehouse_id = db_purchase.warehouse_id
         new_warehouse_id = (
             old_warehouse_id if purchase.warehouse_id is None else purchase.warehouse_id
@@ -216,7 +209,6 @@ def update_purchase(
             exclude_none=True,
         ))
         if purchase.paid_amount is not None:
-            completed_payment_total = get_completed_purchase_payment_total(session, purchase_id)
             db_purchase.initial_paid_amount = max(
                 purchase.paid_amount - completed_payment_total, Decimal("0"),
             )
@@ -249,7 +241,7 @@ def is_purchase_use(session: Session, purchase_id: int):
 
 def delete_purchase(session: Session, purchase_id: int) -> dict:
     try:
-        purchase = _locked_purchase(session, purchase_id)
+        purchase = lock_purchase(session, purchase_id)
         used_by = is_purchase_use(session, purchase_id)
         if used_by:
             raise HTTPException(400, f"Cannot delete purchase because it is used by {used_by}.")

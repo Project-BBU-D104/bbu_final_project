@@ -321,6 +321,122 @@ def pay_receipt(session, seed, purchase, supplier):
     ))
 
 
+@pytest.fixture
+def supplier_ledger(session, seed, receipt_setup):
+    from app.models.currency import Currency
+
+    user, supplier, product, _, _ = receipt_setup
+    khr = Currency(name="Riel", code="KHR", symbol="KHR", exchange_rate=4100)
+    session.add(khr)
+    session.commit()
+    khr_id, usd_id = khr.id, seed["currency"].id
+    method_id = make_payment_type(session).id
+
+    def invoice(currency_id=khr_id):
+        data = purchase_payload(seed, user, supplier, product, 5, total="40000")
+        return create_purchase(session, PurchaseCreate(**(data | {
+            "currency_id": currency_id, "paid_amount": 4000, "due_amount": 36000,
+            "payment_status": "partial",
+        }))).id
+
+    def tender(invoice_id, amount, currency_id=khr_id, status="completed"):
+        return PurchasePaymentCreate(
+            payment_no="PP", purchase_id=invoice_id, supplier_id=supplier.id,
+            payment_type_id=method_id, currency_id=currency_id, amount=amount,
+            payment_date=datetime.now(timezone.utc), status=status,
+        )
+
+    return invoice, tender, usd_id
+
+
+def _supplier_balance(session, invoice_id):
+    session.expire_all()
+    invoice = session.get(Purchase, invoice_id)
+    return invoice.paid_amount, invoice.due_amount, invoice.payment_status
+
+
+@pytest.mark.parametrize("status", ["completed", "pending"])
+def test_reject_usd_for_khr(session, supplier_ledger, status):
+    invoice, tender, usd_id = supplier_ledger
+    invoice_id = invoice()
+    with pytest.raises(HTTPException) as exc:
+        create_purchase_payment(session, tender(invoice_id, 1, usd_id, status))
+    assert exc.value.status_code == 409
+    assert session.exec(select(PurchasePayment)).all() == []
+    assert _supplier_balance(session, invoice_id) == (4000, 36000, "partial")
+
+
+def test_recalculate_khr_history(session, supplier_ledger):
+    from app.crud.purchase.purchase_payment import delete_purchase_payment, update_purchase_payment
+    from app.schemas.purchase.purchase_payment import PurchasePaymentUpdate
+
+    invoice, tender, _ = supplier_ledger
+    invoice_id = invoice()
+    payment_id = create_purchase_payment(session, tender(invoice_id, 12000, status="pending")).id
+    assert _supplier_balance(session, invoice_id) == (4000, 36000, "partial")
+    update_purchase_payment(session, payment_id, PurchasePaymentUpdate(status=" COMPLETED "))
+    assert _supplier_balance(session, invoice_id) == (16000, 24000, "partial")
+    delete_purchase_payment(session, payment_id)
+    assert _supplier_balance(session, invoice_id) == (4000, 36000, "partial")
+    create_purchase_payment(session, tender(invoice_id, 36000))
+    assert _supplier_balance(session, invoice_id) == (40000, 0, "paid")
+
+
+def test_payment_update_validates_effective_pair(session, supplier_ledger):
+    from app.crud.purchase.purchase_payment import update_purchase_payment
+    from app.schemas.purchase.purchase_payment import PurchasePaymentUpdate
+
+    invoice, tender, usd_id = supplier_ledger
+    source, other_khr, usd = invoice(), invoice(), invoice(usd_id)
+    request = tender(source, 1000)
+    payment_id = create_purchase_payment(session, request).id
+    for patch in (
+        PurchasePaymentUpdate(currency_id=usd_id), PurchasePaymentUpdate(purchase_id=usd)
+    ):
+        with pytest.raises(HTTPException) as exc:
+            update_purchase_payment(session, payment_id, patch)
+        assert exc.value.status_code == 409
+        assert _supplier_balance(session, source) == (5000, 35000, "partial")
+        assert _supplier_balance(session, usd) == (4000, 36000, "partial")
+        row = session.get(PurchasePayment, payment_id)
+        assert (row.purchase_id, row.currency_id) == (source, request.currency_id)
+
+    update_purchase_payment(session, payment_id, PurchasePaymentUpdate(purchase_id=other_khr))
+    assert _supplier_balance(session, source) == (4000, 36000, "partial")
+    assert _supplier_balance(session, other_khr) == (5000, 35000, "partial")
+
+
+@pytest.mark.parametrize("unresolved", [True, False])
+def test_unresolved_or_inconsistent_history_is_preserved(session, supplier_ledger, unresolved):
+    from app.crud.purchase.purchase_payment import (
+        calculate_purchase_payment, delete_purchase_payment, update_purchase_payment,
+    )
+    from app.schemas.purchase.purchase_payment import PurchasePaymentUpdate
+
+    invoice, tender, usd_id = supplier_ledger
+    invoice_id = invoice()
+    if unresolved:
+        session.get(Purchase, invoice_id).currency_id = None
+    row = PurchasePayment(**tender(invoice_id, 1, usd_id).model_dump(exclude_none=True))
+    session.add(row)
+    session.commit()
+    payment_id = row.id
+    for mutate in (
+        lambda: create_purchase_payment(session, tender(invoice_id, 1000)),
+        lambda: update_purchase_payment(session, payment_id, PurchasePaymentUpdate(amount=10)),
+        lambda: delete_purchase_payment(session, payment_id),
+        lambda: update_purchase(session, invoice_id, PurchaseUpdate(total_amount=50000)),
+        lambda: calculate_purchase_payment(session, invoice_id),
+    ):
+        with pytest.raises(HTTPException) as exc:
+            mutate()
+        assert exc.value.status_code == 409
+        session.rollback()
+        assert _supplier_balance(session, invoice_id) == (4000, 36000, "partial")
+        saved = session.exec(select(PurchasePayment)).one()
+        assert (saved.id, saved.amount, saved.currency_id) == (payment_id, 1, usd_id)
+
+
 def test_consumed_receipt_cannot_be_deleted(session, seed, receipt_setup):
     user, supplier, product, a, _ = receipt_setup
     purchase = make_purchase(session, seed, user, supplier, product, 10)
