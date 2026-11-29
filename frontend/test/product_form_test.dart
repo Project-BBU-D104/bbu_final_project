@@ -247,11 +247,18 @@ void main() {
   setUpAll(() async {
     dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
     locator.registerSingleton<IStorageService>(_TestStorage());
-    for (final font in ['NotoSans', 'NotoSansKhmer', 'MaterialIcons-Regular']) {
-      final icons = font == 'MaterialIcons-Regular';
-      await (FontLoader(icons ? 'MaterialIcons' : font)
-            ..addFont(rootBundle.load('fonts/$font.${icons ? 'otf' : 'ttf'}')))
-          .load();
+    if (!kIsWeb) {
+      for (final font in [
+        'NotoSans',
+        'NotoSansKhmer',
+        'MaterialIcons-Regular',
+      ]) {
+        final icons = font == 'MaterialIcons-Regular';
+        await (FontLoader(
+              icons ? 'MaterialIcons' : font,
+            )..addFont(rootBundle.load('fonts/$font.${icons ? 'otf' : 'ttf'}')))
+            .load();
+      }
     }
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -820,7 +827,6 @@ void main() {
 
   testWidgets(
     'upload sets the photo, clears stale previews, and blocks submit while pending',
-    skip: kIsWeb,
     (tester) async {
       final upload = _FakeUploadController();
       upload.imageUrl.value = 'https://cdn.example/products/old.jpg';
@@ -868,16 +874,17 @@ void main() {
     },
   );
 
-  testWidgets('edit form preserves the current photo preview', skip: kIsWeb, (
+  testWidgets('edit upload shows the saved photo and submits its replacement', (
     tester,
   ) async {
     Get.put<ImageUploadController>(_FakeUploadController());
+    final service = FakeProductService([
+      productFixture(1, 'Water')
+        ..['photo'] = 'https://cdn.example/products/old.jpg',
+    ]);
     final controller = await pumpAddForm(
       tester,
-      service: FakeProductService([
-        productFixture(1, 'Water')
-          ..['photo'] = 'https://cdn.example/products/old.jpg',
-      ]),
+      service: service,
       openForm: false,
     );
     controller.onEditProduct(1, tester.element(find.text('home-stub')));
@@ -896,25 +903,46 @@ void main() {
           .first,
     );
     expect(image.url, 'https://cdn.example/products/old.jpg');
+
+    final uploadButton = find.widgetWithText(ElevatedButton, 'Upload Image');
+    await tester.ensureVisible(uploadButton);
+    await tester.pump();
+    await tester.tap(uploadButton);
+    await tester.pump();
+    await tester.tap(updateButton);
+    await tester.pumpAndSettle();
+
+    expect(service.updateCalls, 1);
+    expect(
+      service.lastUpdatedData?['photo'],
+      'https://cdn.example/products/new.jpg',
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'web shows an unavailable-upload message instead of an upload action',
-    skip: !kIsWeb,
-    (tester) async {
-      final controller = await pumpAddForm(tester);
-      controller.productPhotoController.text =
-          'https://cdn.example/products/old.jpg';
-      await tester.pumpAndSettle();
+  testWidgets('web add product saves the uploaded photo URL', skip: !kIsWeb, (
+    tester,
+  ) async {
+    Get.put<ImageUploadController>(_FakeUploadController());
+    final service = FakeProductService([]);
+    final controller = await pumpAddForm(tester, service: service);
 
-      expect(
-        find.text('Image upload is unavailable in the browser.'),
-        findsOneWidget,
-      );
-      expect(find.byType(ImageUploadWidget), findsNothing);
-      expect(find.byType(AppCachedImage), findsWidgets);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    final uploadButton = find.widgetWithText(ElevatedButton, 'Upload Image');
+    expect(uploadButton, findsOneWidget);
+      await fillValidForm(tester, controller);
+    await tester.ensureVisible(uploadButton);
+    await tester.pumpAndSettle();
+    await tester.tap(uploadButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(service.createCalls, 1);
+    expect(
+      service.lastCreatedData?['photo'],
+      'https://cdn.example/products/new.jpg',
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
