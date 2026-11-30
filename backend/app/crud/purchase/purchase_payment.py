@@ -3,7 +3,8 @@ from sqlmodel import Session, select
 from app.models.purchase_payment import PurchasePayment
 from app.schemas.purchase.purchase_payment import PurchasePaymentCreate, PurchasePaymentUpdate
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
+from app.models.currency import Currency
 from app.models.purchase import Purchase
 from app.models.purchase_item import PurchaseItem
 from sqlalchemy.orm import selectinload
@@ -24,6 +25,25 @@ def _purchase_payment_options():
     )
 
 
+def _purchase_credit(session, purchase, currency_id, amount):
+    credit = Decimal(str(amount))
+    if not credit.is_finite() or credit <= 0:
+        raise HTTPException(422, "Invalid payment amount")
+    if purchase.currency_id is not None and purchase.currency_id != currency_id:
+        source = session.get(Currency, currency_id)
+        target = session.get(Currency, purchase.currency_id)
+        if not source or not target or not all(
+            Decimal(str(c.exchange_rate)).is_finite() and c.exchange_rate > 0
+            for c in (source, target)
+        ):
+            raise HTTPException(422, "Invalid currency exchange rate")
+        credit = credit * Decimal(str(target.exchange_rate)) / Decimal(str(source.exchange_rate))
+    credit = credit.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if credit <= 0:
+        raise HTTPException(422, "Payment rounds to zero in the purchase currency")
+    return credit
+
+
 def get_completed_purchase_payment_total(session: Session, purchase_id: int) -> Decimal:
     payments = session.exec(
         select(PurchasePayment).where(
@@ -33,7 +53,8 @@ def get_completed_purchase_payment_total(session: Session, purchase_id: int) -> 
 
     return sum(
         (
-            Decimal(str(payment.amount))
+            (payment.purchase_currency_amount if payment.purchase_currency_amount is not None
+             else Decimal(str(payment.amount)))
             for payment in payments
             if (payment.status or "").strip().lower() == "completed"
         ),
@@ -109,6 +130,7 @@ def create_purchase_payment(
     purchase = session.get(
         Purchase,
         purchase_payment.purchase_id,
+        with_for_update=True,
     )
 
     if not purchase:
@@ -126,6 +148,11 @@ def create_purchase_payment(
     payment_data["payment_no"] = generate_payment_no(session)
 
     db_payment = PurchasePayment(**payment_data)
+    db_payment.purchase_currency_amount = _purchase_credit(
+        session, purchase, db_payment.currency_id, db_payment.amount
+    )
+    if db_payment.purchase_currency_amount > purchase.due_amount:
+        raise HTTPException(422, "Payment exceeds purchase balance")
 
     session.add(db_payment)
     session.flush()
@@ -162,6 +189,22 @@ def update_purchase_payment(session: Session, purchase_payment_id: int, purchase
         )
     
     old_purchase_id = db_purchase_payment.purchase_id
+    target_id = purchase_payment.purchase_id or old_purchase_id
+    currency_id = purchase_payment.currency_id or db_purchase_payment.currency_id
+    amount = purchase_payment.amount if purchase_payment.amount is not None else db_purchase_payment.amount
+    target = session.get(Purchase, target_id)
+    if not target:
+        raise HTTPException(404, "Purchase not found.")
+    original_credit = db_purchase_payment.purchase_currency_amount or Decimal(str(db_purchase_payment.amount))
+    credit = original_credit
+    if (target_id, currency_id, amount) != (old_purchase_id, db_purchase_payment.currency_id, db_purchase_payment.amount):
+        credit = _purchase_credit(session, target, currency_id, amount)
+    available = target.due_amount
+    if target_id == old_purchase_id and db_purchase_payment.status.strip().lower() == "completed":
+        available += original_credit
+    if credit > available and (purchase_payment.status or db_purchase_payment.status).strip().lower() == "completed":
+        raise HTTPException(422, "Payment exceeds purchase balance")
+    db_purchase_payment.purchase_currency_amount = credit
 
     if purchase_payment.payment_no is not None:
         db_purchase_payment.payment_no = purchase_payment.payment_no

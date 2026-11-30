@@ -327,6 +327,29 @@ def test_purchase_payment_updates_paid_due_status(session, seed):
     assert purchase.payment_status == "partial"
 
 
+@pytest.mark.parametrize("rate,credit,due,status", [
+    (4000, "10.00", "0.00", "paid"),
+    (4100, "9.76", "0.24", "partial"),
+])
+def test_riel_payment_credits_dollar_purchase(session, seed, rate, credit, due, status):
+    user, supplier = make_user(session), make_supplier(session)
+    product = make_stocked_product(session, seed, qty=0)
+    purchase = make_purchase(session, seed, user, supplier, product, qty=1, total="10.00")
+    riel = Currency(name="Riel", code="KHR", symbol="៛", exchange_rate=rate)
+    session.add(riel)
+    session.flush()
+    payment = create_purchase_payment(session, PurchasePaymentCreate(
+        payment_no="", purchase_id=purchase.id, supplier_id=supplier.id,
+        payment_type_id=make_payment_type(session).id, currency_id=riel.id,
+        amount=40000, payment_date=datetime.now(timezone.utc),
+    ))
+    assert payment.amount == 40000
+    assert payment.purchase_currency_amount == Decimal(credit)
+    session.refresh(purchase)
+    assert purchase.due_amount == Decimal(due)
+    assert purchase.payment_status == status
+
+
 def test_pending_purchase_payment_does_not_count(session, seed):
     user, supplier = make_user(session), make_supplier(session)
     product = make_stocked_product(session, seed, qty=0)

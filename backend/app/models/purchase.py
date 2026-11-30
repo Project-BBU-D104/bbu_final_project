@@ -25,9 +25,9 @@ class Purchase(SQLModel, table=True):
     tax_amount: Decimal = Field(sa_column=Numeric(10, 2))
     discount_amount: Decimal = Field(sa_column=Numeric(10, 2))
     total_amount: Decimal = Field(sa_column=Numeric(10, 2))
-    paid_amount: Decimal = Field(sa_column=Numeric(10, 2))
+    paid_amount: Decimal = Field(sa_column=Numeric(12, 2))
     initial_paid_amount: Decimal = Field(default=Decimal("0.00"), sa_column=Numeric(10, 2))
-    due_amount: Decimal = Field(sa_column=Numeric(10, 2))
+    due_amount: Decimal = Field(sa_column=Numeric(12, 2))
     payment_status: str
     status: str
     currency_id: Optional[int] = Field(default=None, foreign_key="currency.id")

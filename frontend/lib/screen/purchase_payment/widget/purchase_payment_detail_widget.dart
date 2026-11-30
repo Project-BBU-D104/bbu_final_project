@@ -3,6 +3,7 @@ import 'package:frontend/controllers/purchase/purchase_payment_controller.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/screen/purchase_payment/payment_format.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -101,9 +102,7 @@ class PurchasePaymentDetailWidget extends StatelessWidget {
                 title: 'Purchase Payment Detail',
               ),
         body: HomeTabLayout(
-          title: payment['payment_no']?.toString() ?? '-',
-          translateTitle: false,
-          subtitle: 'Purchase Payment Detail',
+          title: desktop ? 'Purchase Payment Detail' : null,
           leading: desktop
               ? IconButton.outlined(
                   tooltip: 'Back'.tr,
@@ -118,6 +117,7 @@ class PurchasePaymentDetailWidget extends StatelessWidget {
             final supplier = current['supplier'];
             final paymentType = current['payment_type'];
             final currency = current['currency'];
+            final note = current['note']?.toString().trim() ?? '';
             final error = ctr.formError.value;
 
             return Column(
@@ -143,10 +143,11 @@ class PurchasePaymentDetailWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
+                      OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
+                        overflowAlignment: OverflowBarAlignment.end,
                         spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                        overflowSpacing: 8,
                         children: [
                           Text(
                             current['payment_no']?.toString() ?? '-',
@@ -188,27 +189,29 @@ class PurchasePaymentDetailWidget extends StatelessWidget {
                 const SizedBox(height: 12),
                 HomeSectionCard(
                   title: 'Payment details',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Table(
+                    columnWidths: const {
+                      0: FlexColumnWidth(),
+                      1: FixedColumnWidth(AppSpacing.lg),
+                      2: FlexColumnWidth(),
+                    },
                     children: [
-                      _info(
-                        context,
-                        'Invoice'.tr,
-                        _value(purchase, 'invoice_no'),
-                      ),
-                      _info(context, 'Supplier'.tr, _value(supplier, 'name')),
-                      _info(
-                        context,
-                        'Payment Type'.tr,
-                        _value(paymentType, 'name'),
-                      ),
-                      _info(context, 'Currency'.tr, _value(currency, 'name')),
-                      _info(
-                        context,
-                        'Payment No'.tr,
-                        current['payment_no']?.toString() ?? '-',
-                      ),
-                      _info(context, 'Note'.tr, _value(current, 'note')),
+                      TableRow(children: [
+                        _info(context, 'Invoice'.tr, _value(purchase, 'invoice_no')),
+                        const SizedBox.shrink(),
+                        _info(context, 'Supplier'.tr, _value(supplier, 'name')),
+                      ]),
+                      TableRow(children: [
+                        _info(context, 'Payment Type'.tr, _value(paymentType, 'name')),
+                        const SizedBox.shrink(),
+                        _info(context, 'Currency'.tr, _value(currency, 'name')),
+                      ]),
+                      TableRow(children: [
+                        _info(context, 'Payment No'.tr, _value(current, 'payment_no')),
+                        const SizedBox.shrink(),
+                        if (note.isNotEmpty) _info(context, 'Note'.tr, note)
+                        else const SizedBox.shrink(),
+                      ]),
                     ],
                   ),
                 ),

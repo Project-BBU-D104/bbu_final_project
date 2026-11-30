@@ -10,6 +10,7 @@ class SaleCurrencyCalculator {
     required int quantity,
     required Map<String, dynamic>? source,
     required Map<String, dynamic>? target,
+    int? targetDecimalPlaces,
   }) {
     if (source == null || target == null || quantity <= 0) return null;
     final amount = _Fraction.parse(price);
@@ -28,7 +29,7 @@ class SaleCurrencyCalculator {
         BigInt.from(quantity) *
         targetRate.numerator *
         sourceRate.denominator *
-        BigInt.from(10).pow(decimalPlaces(target));
+        BigInt.from(10).pow(targetDecimalPlaces ?? decimalPlaces(target));
     final denominator =
         amount.denominator * targetRate.denominator * sourceRate.numerator;
     final rounded =

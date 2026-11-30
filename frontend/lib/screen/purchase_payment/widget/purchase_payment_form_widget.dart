@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_payment_controller.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/utils/sales_report_utils.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -146,7 +147,7 @@ class PurchasePaymentFormWidget extends StatelessWidget {
                           hintText: 'Enter Amount'.tr,
                         ),
                         validator: (value) {
-                          final amount = double.tryParse(value?.trim() ?? '');
+                          final amount = ctr.purchaseCurrencyAmount(value?.trim() ?? '');
                           if (amount == null || amount <= 0) {
                             return 'Enter a valid amount'.tr;
                           }
@@ -290,6 +291,27 @@ class PurchasePaymentFormWidget extends StatelessWidget {
     ];
   }
 
+  String _purchaseOption(Map<String, dynamic> purchase) {
+    final due = purchase['due_amount'];
+    final symbol = purchase['currency_symbol']?.toString() ?? '';
+    final amount = symbol.isEmpty
+        ? due.toString()
+        : CurrencyFormatter.format(parseAmount(due), {
+            'code': purchase['currency_code'],
+            'symbol': symbol,
+          });
+    return "${purchase['invoice_no']} - ${'Due'.tr}: $amount";
+  }
+
+  Map<int, Map<String, dynamic>> _optionsById(Iterable<Map<String, dynamic>> rows) {
+    final options = <int, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final id = int.tryParse(row['id'].toString());
+      if (id != null) options.putIfAbsent(id, () => row);
+    }
+    return options;
+  }
+
   Widget _purchaseDropdown(BuildContext context, bool busy) {
     return Obx(() {
       if (ctr.purchaseCtr.isLoading.value) {
@@ -301,30 +323,30 @@ class PurchasePaymentFormWidget extends StatelessWidget {
         );
       }
 
-      final purchases = ctr.purchaseCtr.purchaseList
-          .where((purchase) => parseAmount(purchase['due_amount']) > 0)
-          .toList();
+      final purchases = _optionsById(ctr.purchaseCtr.purchaseList.where(
+        (purchase) => parseAmount(purchase['due_amount']) > 0,
+      ));
 
       if (purchases.isEmpty) {
         return Text('No Purchase Found'.tr);
       }
 
+      final selected = ctr.selectedPurchaseId.value;
+      final value = purchases.containsKey(selected) ? selected : null;
       return DropdownButtonFormField<int>(
-        key: ValueKey('purchase-${ctr.selectedPurchaseId.value}'),
-        initialValue: ctr.selectedPurchaseId.value,
+        key: ValueKey('purchase-$value'),
+        initialValue: value,
         decoration: InputDecoration(labelText: 'Select Purchase'.tr),
-        items: purchases.map((purchase) {
+        items: purchases.entries.map((entry) {
           return DropdownMenuItem<int>(
-            value: int.tryParse(purchase['id'].toString()),
-            child: Text(
-              "${purchase['invoice_no']} - Due: ${purchase['due_amount']}",
-            ),
+            value: entry.key,
+            child: Text(_purchaseOption(entry.value)),
           );
         }).toList(),
         onChanged: busy
             ? null
             : (value) => ctr.selectedPurchaseId.value = value,
-        validator: (_) => ctr.selectedPurchaseId.value == null
+        validator: (_) => !purchases.containsKey(ctr.selectedPurchaseId.value)
             ? 'Please select a purchase'.tr
             : null,
       );
@@ -342,20 +364,23 @@ class PurchasePaymentFormWidget extends StatelessWidget {
         );
       }
 
+      final types = _optionsById(ctr.paymentTypeCtr.paymentTypeList);
+      final selected = ctr.selectedPaymentTypeId.value;
+      final value = types.containsKey(selected) ? selected : null;
       return DropdownButtonFormField<int>(
-        key: ValueKey('payment-type-${ctr.selectedPaymentTypeId.value}'),
-        initialValue: ctr.selectedPaymentTypeId.value,
+        key: ValueKey('payment-type-$value'),
+        initialValue: value,
         decoration: InputDecoration(labelText: 'Select Payment Type'.tr),
-        items: ctr.paymentTypeCtr.paymentTypeList.map((paymentType) {
+        items: types.entries.map((entry) {
           return DropdownMenuItem<int>(
-            value: int.tryParse(paymentType["id"].toString()),
-            child: Text(paymentType["name"]?.toString() ?? ""),
+            value: entry.key,
+            child: Text(entry.value["name"]?.toString() ?? ""),
           );
         }).toList(),
         onChanged: busy
             ? null
             : (value) => ctr.selectedPaymentTypeId.value = value,
-        validator: (_) => ctr.selectedPaymentTypeId.value == null
+        validator: (_) => !types.containsKey(ctr.selectedPaymentTypeId.value)
             ? 'Please select a payment type'.tr
             : null,
       );
@@ -373,20 +398,29 @@ class PurchasePaymentFormWidget extends StatelessWidget {
         );
       }
 
+      final currencies = _optionsById(ctr.currencyCtr.currencyList);
+      final selected = ctr.selectedCurrencyId.value;
+      final selectedId = currencies.containsKey(selected) ? selected : null;
+      final rate = currencies[selectedId]?['exchange_rate'];
       return DropdownButtonFormField<int>(
-        key: ValueKey('currency-${ctr.selectedCurrencyId.value}'),
-        initialValue: ctr.selectedCurrencyId.value,
-        decoration: InputDecoration(labelText: 'Select Currency'.tr),
-        items: ctr.currencyCtr.currencyList.map((currency) {
+        key: ValueKey('currency-$selectedId'),
+        initialValue: selectedId,
+        decoration: InputDecoration(
+          labelText: 'Select Currency'.tr,
+          helperText: !ctr.isEditing && rate != null
+              ? 'Exchange rate: @rate'.trParams({'rate': rate.toString()})
+              : null,
+        ),
+        items: currencies.entries.map((entry) {
           return DropdownMenuItem<int>(
-            value: int.tryParse(currency["id"].toString()),
-            child: Text(currency["name"]?.toString() ?? ""),
+            value: entry.key,
+            child: Text(entry.value["name"]?.toString() ?? ""),
           );
         }).toList(),
         onChanged: busy
             ? null
             : (value) => ctr.selectedCurrencyId.value = value,
-        validator: (_) => ctr.selectedCurrencyId.value == null
+        validator: (_) => !currencies.containsKey(ctr.selectedCurrencyId.value)
             ? 'Please select a currency'.tr
             : null,
       );

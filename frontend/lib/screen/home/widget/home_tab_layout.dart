@@ -119,14 +119,19 @@ class HomeTabLayout extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppPageHeader(
-                      title: title,
-                      subtitle: subtitle,
-                      leading: leading,
-                      actions: action,
-                      translateTitle: translateTitle,
-                    ),
-                    const SizedBox(height: 28),
+                    if (title != null ||
+                        subtitle != null ||
+                        leading != null ||
+                        action != null) ...[
+                      AppPageHeader(
+                        title: title,
+                        subtitle: subtitle,
+                        leading: leading,
+                        actions: action,
+                        translateTitle: translateTitle,
+                      ),
+                      const SizedBox(height: 28),
+                    ],
                     child,
                   ],
                 ),

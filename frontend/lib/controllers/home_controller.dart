@@ -36,9 +36,12 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    getRecentPurchase();
-    getRecentSale();
+    refreshHome();
+  }
+
+  Future<void> refreshHome() async {
     onWelcome();
+    await Future.wait([getRecentPurchase(), getRecentSale()]);
   }
 
   bool get canViewReport => storage.hasRole('Admin');

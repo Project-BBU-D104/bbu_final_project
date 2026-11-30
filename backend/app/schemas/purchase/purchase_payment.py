@@ -53,6 +53,7 @@ class PurchasePaymentRead(SQLModel):
     payment_type: PaymentTypeSimple
     currency: CurrencySimple
     amount: float
+    purchase_currency_amount: Optional[float] = None
     payment_date: datetime
     status: str
     note: Optional[str] = None

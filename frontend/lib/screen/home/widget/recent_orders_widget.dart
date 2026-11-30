@@ -29,9 +29,7 @@ class RecentOrdersWidget extends StatelessWidget {
   final int? openingOrderId;
 
   String _amount(Map<String, dynamic> order) {
-    final value = isPurchase
-        ? order['subtotal']
-        : order['total_amount'] ?? order['subtotal'];
+    final value = order['total_amount'] ?? order['subtotal'];
     final code = order['currency_code']?.toString();
     final symbol = order['currency_symbol']?.toString();
     final amount = double.tryParse(value?.toString() ?? '');
@@ -49,26 +47,24 @@ class RecentOrdersWidget extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            children: [
-              Text(
+        Row(
+          children: [
+            Expanded(
+              child: Text(
                 title.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              TextButton(
-                onPressed: onViewAll,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text('View All'.tr),
-              ),
-            ],
-          ),
+            ),
+            TextButton(
+              onPressed: onViewAll,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: Text('View All'.tr),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         Container(
@@ -146,7 +142,7 @@ class RecentOrdersWidget extends StatelessWidget {
                               ? null
                               : () => onOrderTap!(items[i]),
                           child: Padding(
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.all(AppSpacing.xl),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -163,13 +159,30 @@ class RecentOrdersWidget extends StatelessWidget {
                                       ),
                                     ),
                                     if (openingOrderId != null &&
-                                        items[i][isPurchase ? 'purchase_id' : 'sale_id']?.toString() ==
+                                        items[i][isPurchase
+                                                    ? 'purchase_id'
+                                                    : 'sale_id']
+                                                ?.toString() ==
                                             openingOrderId.toString())
                                       const SizedBox(
                                         width: AppSpacing.lg,
                                         height: AppSpacing.lg,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
+                                        ),
+                                      ),
+                                    if (isPurchase)
+                                      Flexible(
+                                        child: Align(
+                                          alignment: Alignment.centerRight,
+                                          child: Text(
+                                            _amount(items[i]),
+                                            textAlign: TextAlign.right,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                          ),
                                         ),
                                       ),
                                   ],
@@ -181,17 +194,20 @@ class RecentOrdersWidget extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 8),
                                 ],
-                                Wrap(
-                                  spacing: 20,
-                                  runSpacing: 8,
+                                OverflowBar(
+                                  alignment: MainAxisAlignment.spaceBetween,
+                                  overflowAlignment: OverflowBarAlignment.end,
+                                  spacing: AppSpacing.xl,
+                                  overflowSpacing: AppSpacing.sm,
                                   children: [
-                                    Text(
-                                      '${(isPurchase ? 'Total' : 'Amount').tr}: ${_amount(items[i])}',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
+                                    if (!isPurchase)
+                                      Text(
+                                        '${'Amount'.tr}: ${_amount(items[i])}',
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
                                     if (isPurchase)
                                       Text(
                                         '${'Qty'.tr}: ${items[i]['qty'] ?? ''}',

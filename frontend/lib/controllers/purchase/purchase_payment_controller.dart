@@ -3,11 +3,14 @@ import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/payment_type_controller.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/controllers/search_controller.dart';
+import 'package:frontend/global.dart' show storage;
 import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/purchase_payment/widget/add_purchase_payment_widget.dart';
 import 'package:frontend/screen/purchase_payment/widget/edit_purchase_payment_widget.dart';
 import 'package:frontend/services/main_service/purchase/purchase_payment_service.dart';
+import 'package:frontend/services/main_service/system_configuration_service.dart';
 import 'package:frontend/utils/sales_report_utils.dart';
+import 'package:frontend/utils/sale_currency_calculator.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -15,15 +18,19 @@ import 'package:get/get.dart';
 class PurchasePaymentController extends GetxController {
   PurchasePaymentController({
     PurchasePaymentService? service,
+    SystemConfigurationService? configurationService,
     PurchaseController? purchaseCtr,
     PaymentTypeController? paymentTypeCtr,
     CurrencyController? currencyCtr,
   }) : service = service ?? PurchasePaymentService(),
+       configurationService =
+           configurationService ?? SystemConfigurationService(),
        purchaseCtr = purchaseCtr ?? Get.put(PurchaseController()),
        paymentTypeCtr = paymentTypeCtr ?? Get.put(PaymentTypeController()),
        currencyCtr = currencyCtr ?? Get.put(CurrencyController());
 
   final PurchasePaymentService service;
+  final SystemConfigurationService configurationService;
   final PurchaseController purchaseCtr;
   final PaymentTypeController paymentTypeCtr;
   final CurrencyController currencyCtr;
@@ -145,16 +152,55 @@ class PurchasePaymentController extends GetxController {
     purchaseDate.value = DateTime.now();
 
     try {
-      await purchaseCtr.onGetPurchaseList();
+      int? currencyId;
+      await Future.wait([
+        purchaseCtr.onGetPurchaseList(),
+        if (paymentTypeCtr.paymentTypeList.isEmpty)
+          paymentTypeCtr.getPaymentTypes(),
+        currencyCtr.getCurrencyList(requireFresh: true),
+        _configuredCurrencyId().then<void>((id) => currencyId = id),
+      ]);
       if (isClosed ||
           !context.mounted ||
           route?.isCurrent != true ||
           _formOpen) {
         return;
       }
+      final firstType = paymentTypeCtr.paymentTypeList.firstOrNull;
+      selectedPaymentTypeId.value = int.tryParse(
+        firstType?['id']?.toString() ?? '',
+      );
+      if (currencyId != null &&
+          currencyCtr.currencyList.any(
+            (row) => row['id'].toString() == currencyId.toString(),
+          )) {
+        selectedCurrencyId.value = currencyId;
+      }
       _showForm(context, AddPurchasePaymentWidget());
     } finally {
       _openingForm = false;
+    }
+  }
+
+  Future<int?> _configuredCurrencyId() async {
+    final user = storage.lastUserLoginRead['user'];
+    final configId = user is Map
+        ? int.tryParse(user['system_configuration_id']?.toString() ?? '')
+        : null;
+    if (configId == null) return null;
+    try {
+      final config = await configurationService.getSystemConfigurationById(
+        configId,
+      );
+      if (config is! Map) return null;
+      final currency = config['default_currency'];
+      final id = currency is Map
+          ? currency['id']
+          : config['default_currency_id'];
+      return int.tryParse(id?.toString() ?? '');
+    } catch (_) {
+      // Keep manual selection available when configuration cannot be loaded.
+      return null;
     }
   }
 
@@ -180,13 +226,39 @@ class PurchasePaymentController extends GetxController {
     final currentDue = refreshedPurchase != null
         ? parseAmount(refreshedPurchase['due_amount'])
         : parseAmount(_originalPayment?['purchase']?['due_amount']);
-    final originalAmount = parseAmount(_originalPayment?['amount']);
+    final originalAmount = parseAmount(
+      _originalPayment?['purchase_currency_amount'] ?? _originalPayment?['amount'],
+    );
     final originalStatus = _originalPayment?['status']
         ?.toString()
         .trim()
         .toLowerCase();
 
     return currentDue + (originalStatus == 'completed' ? originalAmount : 0);
+  }
+
+  double? purchaseCurrencyAmount(String input) {
+    final amount = double.tryParse(input);
+    if (amount == null || !amount.isFinite || amount <= 0) return null;
+    final paymentId = selectedCurrencyId.value;
+    final original = _originalPayment;
+    if (isEditing && original != null &&
+        original['currency']?['id']?.toString() == paymentId.toString() &&
+        parseAmount(original['amount']) == amount) {
+      return parseAmount(original['purchase_currency_amount'] ?? original['amount']);
+    }
+    final purchase = selectedPurchase ?? original?['purchase'];
+    final purchaseId = purchase?['currency_id']?.toString();
+    if (purchaseId == null || purchaseId == paymentId.toString()) return amount;
+    final currencies = currencyCtr.currencyList;
+    final minor = SaleCurrencyCalculator.convertedLineMinor(
+      price: input,
+      quantity: 1,
+      source: currencies.firstWhereOrNull((c) => c['id'].toString() == paymentId.toString()),
+      target: currencies.firstWhereOrNull((c) => c['id'].toString() == purchaseId),
+      targetDecimalPlaces: 2,
+    );
+    return minor == null ? null : minor.toDouble() / 100;
   }
 
   Future<void> editPurchasePayment(

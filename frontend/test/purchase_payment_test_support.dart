@@ -154,6 +154,13 @@ class FakeCurrencyController extends CurrencyController {
   FakeCurrencyController({required List<Map<String, dynamic>> currencies}) {
     currencyList.value = currencies;
   }
+
+  List<Map<String, dynamic>>? latestCurrencies;
+
+  @override
+  Future<void> getCurrencyList({bool requireFresh = false}) async {
+    if (latestCurrencies != null) currencyList.assignAll(latestCurrencies!);
+  }
 }
 
 void setUpPurchasePaymentTests() {

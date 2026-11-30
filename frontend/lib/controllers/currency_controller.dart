@@ -65,7 +65,7 @@ class CurrencyController extends GetxController{
     isActive.value = false;
   }
 
-  Future<void> getCurrencyList() async {
+  Future<void> getCurrencyList({bool requireFresh = false}) async {
     try{
       isLoading.value = true;
 
@@ -81,9 +81,12 @@ class CurrencyController extends GetxController{
           ..clear()
           ..addAll(currencyList);
         _cachedAt = DateTime.now();
+      } else if (requireFresh) {
+        throw const FormatException('Invalid currency list');
       }
 
     }catch(e){
+      if (requireFresh) currencyList.clear();
       ToastWidget.show(
         message: e.toString(),
         type: ToastType.error,

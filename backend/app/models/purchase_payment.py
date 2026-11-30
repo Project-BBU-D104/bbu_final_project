@@ -5,6 +5,7 @@ from app.models.supplier import Supplier
 from app.models.purchase import Purchase
 from app.models.payment_type import PaymentType
 from app.models.currency import Currency
+from decimal import Decimal
 
 class PurchasePayment(SQLModel, table=True):
     __tablename__ = "purchase_payments"
@@ -16,6 +17,7 @@ class PurchasePayment(SQLModel, table=True):
     currency_id: int = Field(foreign_key="currency.id")
     payment_no: str
     amount: float
+    purchase_currency_amount: Optional[Decimal] = Field(default=None, max_digits=18, decimal_places=2)
     payment_date: datetime
     note: str = ""
     status: str
