@@ -325,22 +325,26 @@ class PurchaseFormWidget extends StatelessWidget {
                       SummaryRowWidget(
                         label: 'Subtotal'.tr,
                         value: ctr.itemsSubtotal,
+                        currencyCode: currencyCode,
                       ),
-                      SummaryRowWidget(label: 'Tax'.tr, value: ctr.tax.value),
+                      SummaryRowWidget(label: 'Tax'.tr, value: ctr.tax.value, currencyCode: currencyCode),
                       SummaryRowWidget(
                         label: 'Discount'.tr,
                         value: ctr.discount.value,
+                        currencyCode: currencyCode,
                       ),
                       const Divider(height: 20),
                       SummaryRowWidget(
                         label: 'Total'.tr,
                         value: ctr.total,
+                        currencyCode: currencyCode,
                         bold: true,
                       ),
-                      SummaryRowWidget(label: 'Paid'.tr, value: ctr.paid.value),
+                      SummaryRowWidget(label: 'Paid'.tr, value: ctr.paid.value, currencyCode: currencyCode),
                       SummaryRowWidget(
                         label: 'Due'.tr,
                         value: ctr.due,
+                        currencyCode: currencyCode,
                         color: ctr.due > 0 ? colors.error : null,
                       ),
                       const Padding(

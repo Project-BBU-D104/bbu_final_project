@@ -76,13 +76,15 @@ class PurchaseController extends GetxController {
     final defaults = activeCurrencies.where(
       (currency) => currency['is_default'] == true,
     );
-    if (defaults.length == 1)
+    if (defaults.length == 1) {
       selectedCurrencyId.value = defaults.single['id'] as int;
+    }
   }
 
   void selectCurrency(int? id) {
-    if (!currencyLocked.value && editingPurchase.value == null)
+    if (!currencyLocked.value && editingPurchase.value == null) {
       selectedCurrencyId.value = id;
+    }
   }
 
   double get itemsSubtotal =>
@@ -132,7 +134,7 @@ class PurchaseController extends GetxController {
     for (final i in items) {
       i.dispose();
     }
-    items..clear();
+    items.clear();
     addItemRow();
   }
 

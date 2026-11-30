@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 class SummaryRowWidget extends StatelessWidget {
   final String label;
   final double value;
+  final String? currencyCode;
   final bool bold;
   final Color? color;
   const SummaryRowWidget({
     super.key,
     required this.label,
     required this.value,
+    required this.currencyCode,
     this.bold = false,
     this.color,
   });
@@ -30,7 +32,7 @@ class SummaryRowWidget extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Text(
-            value.toStringAsFixed(2),
+            [value.toStringAsFixed(2), ?currencyCode].join(' '),
             textAlign: TextAlign.end,
             style: TextStyle(
               fontWeight: bold ? FontWeight.bold : FontWeight.normal,

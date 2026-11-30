@@ -67,6 +67,7 @@ void main() {
 
     fillPurchase(c);
     await tester.pumpAndSettle();
+    expect(find.text('10.00 KHR'), findsWidgets);
     final locked = tester.widget<DropdownButtonFormField<int>>(
       find.byKey(const ValueKey('invoice-currency-2')),
     );

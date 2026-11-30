@@ -127,7 +127,7 @@ class PurchaseItemRowWidget extends StatelessWidget {
                 Expanded(
                   child: Obx(
                     () => Text(
-                      item.subtotal.toStringAsFixed(2),
+                      [item.subtotal.toStringAsFixed(2), ?currencyCode].join(' '),
                       textAlign: TextAlign.end,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,

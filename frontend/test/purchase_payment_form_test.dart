@@ -128,6 +128,26 @@ void main() {
     expect(s.createCalls, 1);
   });
 
+  testWidgets('payment picker survives a refresh after the selected invoice settles', (tester) async {
+    final service = FakePurchasePaymentService();
+    final c = await seed(tester, service);
+    c.purchaseCtr.purchaseList.add(purchaseFixture(id: 4, invoiceNo: 'PUR-4'));
+    c.addPurchasePayment(tester.element(find.byType(PurchasePaymentScreen)));
+    await tester.pumpAndSettle();
+    await fillValid(c);
+    await tester.pumpAndSettle();
+
+    c.purchaseCtr.purchaseList[0] = purchaseFixture(due: 0);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final dropdown = tester.widget<DropdownButtonFormField<int>>(
+      find.byKey(const ValueKey('purchase-3')),
+    );
+    expect(dropdown.initialValue, isNull);
+    expect(c.maxAmount, 0);
+  });
+
   testWidgets('repeated save taps send one request and block dismissal', (
     tester,
   ) async {

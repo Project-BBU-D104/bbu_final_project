@@ -129,8 +129,9 @@ class CurrencyController extends GetxController {
 
   Future<void> onSaveCurrency(BuildContext context) async {
     if (isLoading.value ||
-        validateExchangeRate(currencyRateController.text) != null)
+        validateExchangeRate(currencyRateController.text) != null) {
       return;
+    }
     try {
       isLoading.value = true;
       await service.createCurrency(_formData);
@@ -176,8 +177,9 @@ class CurrencyController extends GetxController {
 
   Future<void> onUpdateCurrency(int currencyId, BuildContext context) async {
     if (isLoading.value ||
-        validateExchangeRate(currencyRateController.text) != null)
+        validateExchangeRate(currencyRateController.text) != null) {
       return;
+    }
     try {
       isLoading.value = true;
       await service.updateCurrency(currencyId, _formData);

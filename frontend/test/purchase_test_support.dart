@@ -13,6 +13,7 @@ import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/purchases/widget/purchase_detail_widget.dart';
 import 'package:frontend/services/main_service/purchase/purchase_service.dart';
+import 'package:frontend/services/main_service/currency_service.dart';
 import 'package:frontend/services/main_service/supplier_service.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/themes/app_theme.dart';
@@ -171,14 +172,12 @@ class FakeProductController extends ProductController {
   Future<void> getProducts({bool showLoading = true}) async {}
 }
 
-class FakePurchaseCurrencyController extends CurrencyController {
+class FakePurchaseCurrencyService extends CurrencyService {
   @override
-  void onInit() {
-    currencyList.assignAll([
-      {'id': 1, 'code': 'USD', 'status': true, 'is_default': true},
-      {'id': 2, 'code': 'KHR', 'status': true, 'is_default': false},
-    ]);
-  }
+  Future<dynamic> getCurrencies() async => [
+    {'id': 1, 'code': 'USD', 'status': true, 'is_default': true},
+    {'id': 2, 'code': 'KHR', 'status': true, 'is_default': false},
+  ];
 }
 
 class FakeWarehouseController extends WarehouseController {
@@ -227,7 +226,7 @@ void setUpPurchaseTests() {
   }
   Get.testMode = true;
   Get.put<ProductController>(FakeProductController());
-  Get.put<CurrencyController>(FakePurchaseCurrencyController());
+  Get.put<CurrencyController>(CurrencyController(service: FakePurchaseCurrencyService()));
   Get.put<WarehouseController>(FakeWarehouseController());
   Get.put<SupplierController>(
     SupplierController(service: FakePurchaseSupplierService()),

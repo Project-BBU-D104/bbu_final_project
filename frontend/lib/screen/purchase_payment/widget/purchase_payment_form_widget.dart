@@ -312,9 +312,13 @@ class PurchasePaymentFormWidget extends StatelessWidget {
         return Text('No Purchase Found'.tr);
       }
 
+      final selectedId = ctr.selectedPurchaseId.value;
+      final hasSelection = purchases.any(
+        (purchase) => int.tryParse(purchase['id'].toString()) == selectedId,
+      );
       return DropdownButtonFormField<int>(
-        key: ValueKey('purchase-${ctr.selectedPurchaseId.value}'),
-        initialValue: ctr.selectedPurchaseId.value,
+        key: ValueKey('purchase-$selectedId'),
+        initialValue: hasSelection ? selectedId : null,
         isExpanded: true,
         decoration: InputDecoration(labelText: 'Select Purchase'.tr),
         items: purchases.map((purchase) {
@@ -327,9 +331,7 @@ class PurchasePaymentFormWidget extends StatelessWidget {
           );
         }).toList(),
         onChanged: busy ? null : ctr.selectPurchase,
-        validator: (_) => ctr.selectedPurchaseId.value == null
-            ? 'Please select a purchase'.tr
-            : null,
+        validator: (value) => value == null ? 'Please select a purchase'.tr : null,
       );
     });
   }
