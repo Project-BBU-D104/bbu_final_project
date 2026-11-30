@@ -1,3 +1,4 @@
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'dart:io';
@@ -77,13 +78,24 @@ class ExportService {
 
     // Add data
     for (final row in rows) {
+      final rowIndex = sheet.maxRows;
       sheet.appendRow(row.map(_cellValue).toList());
+      for (final (column, value) in row.indexed) {
+        if (value is! ExportMoney) continue;
+        final symbol = value.symbol.replaceAll('"', r'\"');
+        final pattern = value.code == 'KHR' ? '#,##0' : '#,##0.00';
+        final index = CellIndex.indexByColumnRow(columnIndex: column, rowIndex: rowIndex);
+        sheet.cell(index).cellStyle = CellStyle(
+          numberFormat: CustomNumericNumFormat(formatCode: '"$symbol"$pattern'),
+        );
+      }
     }
 
     return excel;
   }
 
   static CellValue _cellValue(dynamic value) {
+    if (value is ExportMoney) return DoubleCellValue(value.amount);
     if (value is int) return IntCellValue(value);
     if (value is double) return DoubleCellValue(value);
     return TextCellValue(value?.toString() ?? '');

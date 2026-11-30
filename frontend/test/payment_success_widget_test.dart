@@ -39,6 +39,7 @@ class FakeReportExportController extends ReportExportController {
     required String title,
     required List<String> headers,
     required List<List<dynamic>> rows,
+    List<String> notes = const [],
     PdfPageFormat? pageFormat,
     double? summaryTotal,
   }) async {

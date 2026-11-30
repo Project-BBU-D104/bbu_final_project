@@ -10,6 +10,7 @@ class ReportExportController extends GetxController {
     required String title,
     required List<String> headers,
     required List<List<dynamic>> rows,
+    List<String> notes = const [],
   }) async {
     String? savedPath;
     await _run(() async {
@@ -17,6 +18,7 @@ class ReportExportController extends GetxController {
         title: title,
         headers: headers,
         rows: rows,
+        notes: notes,
       );
     });
     return savedPath;
@@ -26,6 +28,7 @@ class ReportExportController extends GetxController {
     required String title,
     required List<String> headers,
     required List<List<dynamic>> rows,
+    List<String> notes = const [],
     PdfPageFormat? pageFormat,
     double? summaryTotal,
   }) async {
@@ -35,6 +38,7 @@ class ReportExportController extends GetxController {
         title: title,
         headers: headers,
         rows: rows,
+        notes: notes,
         pageFormat: pageFormat,
         summaryTotal: summaryTotal,
       );

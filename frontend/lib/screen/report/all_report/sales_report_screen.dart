@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/screen/report/report_money_chart.dart';
 import 'package:frontend/constants/constant.dart';
 import 'package:frontend/controllers/report_export_controller.dart';
 import 'package:frontend/screen/report/pdf_preview_screen.dart';
 import 'package:frontend/screen/report/report_date_range_fields.dart';
 import 'package:frontend/screen/report/report_visibility_checkbox.dart';
 import 'package:frontend/services/main_service/sale_service.dart';
+import 'package:frontend/services/main_service/currency_service.dart';
 import 'package:frontend/ui/app_section_card.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/utils/sales_report_utils.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/toast_widget.dart';
@@ -32,10 +34,12 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   bool loading = true;
 
   String searchText = '';
+  String currencyFilter = '';
+  List<String> currencies = [];
+  Map<String, String> configuredCurrencies = {};
   final TextEditingController searchController = TextEditingController();
 
   final dateFormat = DateFormat('dd MMM yyyy');
-  final currencyFormat = NumberFormat('#,##0.00');
 
   final SaleService service = SaleService();
   final ReportExportController exportCtr = ReportExportController();
@@ -56,6 +60,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   @override
   void initState() {
     super.initState();
+    loadCurrencies();
     loadSales();
   }
 
@@ -63,6 +68,32 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   void dispose() {
     searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> loadCurrencies() async {
+    try {
+      final response = await CurrencyService().getCurrencies();
+      if (!mounted || response is! List) return;
+      setState(() {
+        configuredCurrencies = {
+          for (final currency in response.whereType<Map>())
+            (currency['code'] ?? '').toString().trim().toUpperCase():
+                (currency['symbol'] ?? '').toString().trim(),
+        };
+        updateCurrencyOptions();
+      });
+    } catch (e) {
+      if (mounted)
+        ToastWidget.show(message: e.toString(), type: ToastType.error);
+    }
+  }
+
+  void updateCurrencyOptions() {
+    currencies = {
+      ...configuredCurrencies.keys,
+      ...sales.map(saleReportCurrency),
+    }.where((code) => code.isNotEmpty).toList()..sort();
+    if (!currencies.contains(currencyFilter)) currencyFilter = '';
   }
 
   Future<void> loadSales() async {
@@ -95,7 +126,10 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       }
 
       if (!mounted) return;
-      setState(() => sales = rows);
+      setState(() {
+        sales = rows;
+        updateCurrencyOptions();
+      });
       if (invalidSaleCount > 0) {
         ToastWidget.show(
           message: '$invalidSaleCount invalid sale record(s) were excluded.',
@@ -116,26 +150,11 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     return sales.where((sale) {
       final DateTime date = sale['date'];
 
-      final bool inDateRange =
-          !date.isBefore(DateUtils.dateOnly(startDate)) &&
-          !date.isAfter(DateUtils.dateOnly(endDate));
-
-      return inDateRange && saleMatchesSearch(sale, query);
+      return saleDateInRange(date, startDate, endDate) &&
+          (currencyFilter.isEmpty ||
+              saleReportCurrency(sale) == currencyFilter) &&
+          saleMatchesSearch(sale, query);
     }).toList();
-  }
-
-  double get totalSales {
-    return filteredSales.fold<double>(
-      0,
-      (sum, sale) => sum + (sale['total'] as num).toDouble(),
-    );
-  }
-
-  int get totalOrders => filteredSales.length;
-
-  double get averageOrderValue {
-    if (totalOrders == 0) return 0;
-    return totalSales / totalOrders;
   }
 
   Future<void> chooseDate(bool isStart) async {
@@ -192,6 +211,17 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           onChooseEnd: () => chooseDate(false),
         ),
         const SizedBox(height: AppSpacing.lg),
+        DropdownButtonFormField<String>(
+          initialValue: currencyFilter,
+          decoration: InputDecoration(labelText: 'Currency'.tr),
+          items: [
+            DropdownMenuItem(value: '', child: Text('All currencies'.tr)),
+            for (final currency in currencies)
+              DropdownMenuItem(value: currency, child: Text(currency)),
+          ],
+          onChanged: (value) => setState(() => currencyFilter = value ?? ''),
+        ),
+        const SizedBox(height: AppSpacing.lg),
         buildCustomizeReport(),
       ],
     ),
@@ -232,6 +262,34 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   }
 
   Widget buildKpiSection() {
+    final rows = filteredSales;
+    final totals = <String, double>{};
+    final counts = <String, int>{};
+    final symbols = Map.of(configuredCurrencies);
+    for (final sale in rows) {
+      final code = saleReportCurrency(sale);
+      totals.update(
+        code,
+        (sum) => sum + (sale['total'] as double),
+        ifAbsent: () => sale['total'] as double,
+      );
+      counts.update(code, (count) => count + 1, ifAbsent: () => 1);
+      final symbol = sale['currencySymbol']?.toString().trim() ?? '';
+      if (symbol.isNotEmpty) symbols[code] = symbol;
+    }
+    if (rows.isEmpty) totals[currencyFilter] = 0;
+    final codes = totals.keys.toList()..sort();
+    String amounts({bool average = false}) => codes
+        .map((code) {
+          final amount = totals[code]! / (average ? counts[code] ?? 1 : 1);
+          final symbol = symbols[code] ?? '';
+          return CurrencyFormatter.format(amount, {
+            'code': code,
+            'symbol': symbol.isEmpty ? code : symbol,
+          });
+        })
+        .join('\n');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -257,7 +315,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                   width: itemWidth,
                   child: buildKpiCard(
                     title: 'Total Sales',
-                    value: '\$${currencyFormat.format(totalSales)}',
+                    value: amounts(),
 
                     color: Colors.green,
                   ),
@@ -266,7 +324,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                   width: itemWidth,
                   child: buildKpiCard(
                     title: 'Total Orders',
-                    value: '$totalOrders',
+                    value: '${rows.length}',
 
                     color: Colors.blue,
                   ),
@@ -275,7 +333,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                   width: itemWidth,
                   child: buildKpiCard(
                     title: 'Average Order',
-                    value: '\$${currencyFormat.format(averageOrderValue)}',
+                    value: amounts(average: true),
                     color: Colors.orange,
                   ),
                 ),
@@ -287,107 +345,23 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     );
   }
 
-  Widget buildChartSection() {
-    final int days = endDate.difference(startDate).inDays + 1;
-    final totalsByDay = <int, double>{};
-    for (final sale in filteredSales) {
-      final dayIndex = DateUtils.dateOnly(
-        sale['date'],
-      ).difference(DateUtils.dateOnly(startDate)).inDays;
-      totalsByDay.update(
-        dayIndex,
-        (total) => total + (sale['total'] as num).toDouble(),
-        ifAbsent: () => (sale['total'] as num).toDouble(),
-      );
-    }
-    final spots = List<FlSpot>.generate(
-      days,
-      (index) => FlSpot(index.toDouble(), totalsByDay[index] ?? 0),
-    );
-
-    final double maxY = spots.fold<double>(
-      0,
-      (maximum, spot) => spot.y > maximum ? spot.y : maximum,
-    );
-
-    return Card(
-      elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            sectionTitle('Sales Chart', Icons.show_chart),
-            const SizedBox(height: 24),
-
-            SizedBox(
-              height: 250,
-              child: LineChart(
-                LineChartData(
-                  minY: 0,
-                  maxY: maxY == 0 ? 100 : maxY * 1.2,
-                  gridData: const FlGridData(show: true),
-                  borderData: FlBorderData(show: true),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: (days / 7).ceilToDouble(),
-                        getTitlesWidget: (value, meta) {
-                          final int index = value.toInt();
-
-                          if (index < 0 || index >= days) {
-                            return const SizedBox.shrink();
-                          }
-
-                          final DateTime day = startDate.add(
-                            Duration(days: index),
-                          );
-
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              DateFormat('dd/MM').format(day),
-                              style: const TextStyle(fontSize: 10),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 45,
-                      ),
-                    ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      barWidth: 3,
-                      color: Colors.blue,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: Colors.blue.withValues(alpha: 0.15),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+  Widget buildChartSection() => ReportMoneyChart(
+    title: 'Sales Chart',
+    emptyMessage: 'No sales found',
+    start: startDate,
+    end: endDate,
+    entries: [
+      for (final row in filteredSales)
+        (
+          date: row['date'] as DateTime,
+          amount: (row['total'] as num).toDouble(),
+          currency: {
+            'code': saleReportCurrency(row),
+            'symbol': saleExportSymbol(row, configuredCurrencies),
+          },
         ),
-      ),
-    );
-  }
+    ],
+  );
 
   void _toggleInvoice(String key) {
     setState(() {
@@ -445,10 +419,24 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
 
     final title = _exportTitle;
     final headers = salesExportHeaders;
-    final rows = saleExportRows(filteredSales);
+    final sales = filteredSales;
+    final rows = saleExportRows(sales, symbols: configuredCurrencies);
+    final totals = <String, double>{};
+    final symbols = <String, String>{};
+    for (final sale in sales) {
+      final code = saleReportCurrency(sale);
+      final amount = parseAmount(sale['total']);
+      totals.update(code, (total) => total + amount, ifAbsent: () => amount);
+      symbols[code] = saleExportSymbol(sale, configuredCurrencies);
+    }
+    final notes = [
+      for (final entry in totals.entries)
+        'Total Amount: ${CurrencyFormatter.format(entry.value, {'code': entry.key, 'symbol': symbols[entry.key]})}',
+    ];
 
     if (action == 'excel') {
       final path = await exportCtr.exportExcel(
+        notes: notes,
         title: title,
         headers: headers,
         rows: rows,
@@ -468,7 +456,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
         headers: headers,
         rows: rows,
         pageFormat: pageFormat,
-        summaryTotal: totalSales,
+        notes: notes,
       );
       if (mounted && path != null) {
         ToastWidget.show(
@@ -482,7 +470,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           title: title,
           headers: headers,
           rows: rows,
-          summaryTotal: totalSales,
+          notes: notes,
         ),
       );
     }
@@ -494,6 +482,12 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
 
     for (var index = 0; index < sales.length; index++) {
       final sale = sales[index];
+      final currency = {
+        'code': saleReportCurrency(sale),
+        'symbol': saleExportSymbol(sale, configuredCurrencies),
+      };
+      String formatMoney(dynamic value) =>
+          CurrencyFormatter.format(parseAmount(value), currency);
 
       final items = mergeSaleItems((sale['items'] as List?) ?? const []);
       final invoice = sale['invoice'].toString();
@@ -539,7 +533,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
             const DataCell(Text('')),
             DataCell(
               Text(
-                '\$${currencyFormat.format(sale['total'])}',
+                formatMoney(sale['total']),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -600,8 +594,8 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                 ),
               ),
               DataCell(Text(unit.isEmpty ? qty : '$qty $unit')),
-              DataCell(Text('\$${currencyFormat.format(data['price'])}')),
-              DataCell(Text('\$${currencyFormat.format(data['amount'])}')),
+              DataCell(Text(formatMoney(data['price']))),
+              DataCell(Text(formatMoney(data['amount']))),
               const DataCell(Text('')),
             ],
           ),

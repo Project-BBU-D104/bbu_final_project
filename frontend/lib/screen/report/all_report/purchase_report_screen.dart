@@ -1,4 +1,5 @@
-import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/screen/report/report_currency_filter.dart';
+import 'package:frontend/screen/report/report_money_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/report/report_date_range_fields.dart';
 import 'package:frontend/screen/report/report_visibility_checkbox.dart';
@@ -22,7 +23,8 @@ class PurchaseReportScreen extends StatefulWidget {
   State<PurchaseReportScreen> createState() => _PurchaseReportScreenState();
 }
 
-class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
+class _PurchaseReportScreenState extends State<PurchaseReportScreen>
+    with ReportCurrencyFilter<PurchaseReportScreen> {
   final PurchaseService _service = PurchaseService();
   final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   DateTime _startDate = _monthStart();
@@ -109,7 +111,10 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
     final end = DateUtils.dateOnly(_endDate);
     return _purchases.where((purchase) {
       final date = DateUtils.dateOnly(_purchaseDate(purchase)!);
-      return !date.isBefore(start) && !date.isAfter(end);
+      return !date.isBefore(start) &&
+          !date.isAfter(end) &&
+          (selectedCurrency.isEmpty ||
+              reportCurrency(purchase) == selectedCurrency);
     }).toList();
   }
 
@@ -157,102 +162,19 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
     ],
   );
 
-  Widget _buildChart() {
-    final totalsByDate = <DateTime, double>{};
-    for (final purchase in _filteredPurchases) {
-      final date = DateUtils.dateOnly(_purchaseDate(purchase)!);
-      totalsByDate.update(
-        date,
-        (total) => total + _purchaseTotal(purchase)!,
-        ifAbsent: () => _purchaseTotal(purchase)!,
-      );
-    }
-    final dates = totalsByDate.keys.toList()..sort();
-    final spots = [
-      for (var index = 0; index < dates.length; index++)
-        FlSpot(index.toDouble(), totalsByDate[dates[index]]!),
-    ];
-    final maxY = spots.fold<double>(
-      0,
-      (maxValue, spot) => spot.y > maxValue ? spot.y : maxValue,
-    );
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+  Widget _buildChart() => ReportMoneyChart(
+    title: 'Purchase Chart',
+    emptyMessage: 'No purchases found',
 
-    return AppSectionCard(
-      title: 'Purchase Chart',
-      child: spots.isEmpty
-          ? const AppEmptyState(message: 'No purchases found')
-          : SizedBox(
-              height: 240,
-              child: LineChart(
-                LineChartData(
-                  minY: 0,
-                  maxY: maxY == 0 ? 1 : maxY * 1.2,
-                  minX: 0,
-                  maxX: spots.length == 1 ? 1 : (spots.length - 1).toDouble(),
-                  gridData: FlGridData(
-                    getDrawingHorizontalLine: (value) =>
-                        FlLine(color: theme.colorScheme.outlineVariant),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: dates.length <= 6
-                            ? 1
-                            : (dates.length / 5).ceilToDouble(),
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index < 0 || index >= dates.length) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.sm),
-                            child: Text(
-                              DateFormat('dd/MM').format(dates[index]),
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 52,
-                        getTitlesWidget: (value, meta) => Text(
-                          NumberFormat.compact().format(value),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
-                    ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      barWidth: 3,
-                      color: color,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: color.withValues(alpha: 0.15),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-    );
-  }
+    entries: [
+      for (final row in _filteredPurchases)
+        (
+          date: _purchaseDate(row)!,
+          amount: _purchaseTotal(row)!,
+          currency: reportMoneyCurrency(row),
+        ),
+    ],
+  );
 
   String _supplierName(Map<String, dynamic> purchase) {
     final supplier = purchase['supplier'];
@@ -295,18 +217,30 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
         ),
         AppTableColumn(
           title: 'Total',
-          builder: (context, purchase) =>
-              Text(formatSaleAmount(purchase['total_amount'])),
+          builder: (context, purchase) => Text(
+            formatSaleAmount(
+              purchase['total_amount'],
+              currency: reportMoneyCurrency(purchase),
+            ),
+          ),
         ),
         AppTableColumn(
           title: 'Paid',
-          builder: (context, purchase) =>
-              Text(formatSaleAmount(purchase['paid_amount'])),
+          builder: (context, purchase) => Text(
+            formatSaleAmount(
+              purchase['paid_amount'],
+              currency: reportMoneyCurrency(purchase),
+            ),
+          ),
         ),
         AppTableColumn(
           title: 'Due',
-          builder: (context, purchase) =>
-              Text(formatSaleAmount(purchase['due_amount'])),
+          builder: (context, purchase) => Text(
+            formatSaleAmount(
+              purchase['due_amount'],
+              currency: reportMoneyCurrency(purchase),
+            ),
+          ),
         ),
       ],
     );
@@ -359,6 +293,10 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildDateFilter(),
+                      const SizedBox(height: AppSpacing.lg),
+                      currencyDropdown(
+                        _purchases.map((purchase) => reportCurrency(purchase)),
+                      ),
                       const SizedBox(height: AppSpacing.lg),
                       _buildVisibilityOptions(),
                     ],

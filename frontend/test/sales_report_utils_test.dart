@@ -47,6 +47,27 @@ const List<Map<String, dynamic>> _defaultItems = [
 ];
 
 void main() {
+  test('includes the whole end date, including for a single-day report', () {
+    final start = DateTime(2026, 11);
+    final end = DateTime(2026, 11, 30);
+    final lateSale = DateTime(2026, 11, 30, 23, 59, 59, 999, 999);
+    expect(saleDateInRange(lateSale, start, end), isTrue);
+    expect(saleDateInRange(lateSale, end, end), isTrue);
+    expect(saleDateInRange(DateTime(2026, 12), start, end), isFalse);
+    expect(saleDateInRange(DateTime(2026, 10, 31), start, end), isFalse);
+  });
+
+  test('uses normalized invoice codes and falls back to the currency symbol', () {
+    final sale = saleReportRow({
+      ...rawSale(),
+      'currency_code': ' khr ',
+      'currency_symbol': '៛',
+    })!;
+    expect(saleReportCurrency(sale), 'KHR');
+    expect(saleReportCurrency({...sale, 'currencyCode': null}), '៛');
+    expect(saleReportCurrency(saleReportRow(rawSale())!), '');
+  });
+
   group('parseAmount', () {
     test('parses decimal strings from the API', () {
       expect(parseAmount('150.00'), 150.0);
@@ -318,17 +339,18 @@ void main() {
         ),
       )!;
 
+      row['currencySymbol'] = '៛';
       final rows = saleExportRows([row]);
 
       expect(rows, hasLength(1));
-      expect(rows.single, [
+      expect(rows.single.map((cell) => cell.toString()), [
         'SALE-1',
         '05 Nov 2026',
         'Helmet',
-        5,
+        '5',
         'pcs',
-        20.0,
-        100.0,
+        '៛20.00',
+        '៛100.00',
         'Paid',
       ]);
     });
@@ -338,14 +360,14 @@ void main() {
       final rows = saleExportRows([row]);
 
       expect(rows, hasLength(1));
-      expect(rows.single, [
+      expect(rows.single.map((cell) => cell.toString()), [
         'SALE-1',
         '05 Nov 2026',
         '-',
-        0,
+        '0',
         '-',
         '-',
-        90.0,
+        '90.00',
         'Paid',
       ]);
     });

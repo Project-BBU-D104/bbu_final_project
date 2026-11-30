@@ -1,4 +1,5 @@
-import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/screen/report/report_currency_filter.dart';
+import 'package:frontend/screen/report/report_money_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/report/report_date_range_fields.dart';
 import 'package:frontend/screen/report/report_visibility_checkbox.dart';
@@ -24,7 +25,8 @@ class PurchasePaymentReportScreen extends StatefulWidget {
 }
 
 class _PurchasePaymentReportScreenState
-    extends State<PurchasePaymentReportScreen> {
+    extends State<PurchasePaymentReportScreen>
+    with ReportCurrencyFilter<PurchasePaymentReportScreen> {
   final PurchasePaymentService _service = PurchasePaymentService();
   final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   DateTime _startDate = _monthStart();
@@ -108,7 +110,10 @@ class _PurchasePaymentReportScreenState
     final end = DateUtils.dateOnly(_endDate);
     return _payments.where((payment) {
       final date = DateUtils.dateOnly(_date(payment)!);
-      return !date.isBefore(start) && !date.isAfter(end);
+      return !date.isBefore(start) &&
+          !date.isAfter(end) &&
+          (selectedCurrency.isEmpty ||
+              reportCurrency(payment['currency']) == selectedCurrency);
     }).toList();
   }
 
@@ -163,153 +168,20 @@ class _PurchasePaymentReportScreenState
     return symbol.isNotEmpty ? '$symbol $name'.trim() : name;
   }
 
-  Widget _buildChart() {
-    final totals = <String, Map<DateTime, double>>{};
-    for (final payment in _filteredPayments) {
-      if ((payment['status'] ?? '').toString().toLowerCase() != 'completed') {
-        continue;
-      }
-      final currency = _currencyLabel(payment);
-      final date = DateUtils.dateOnly(_date(payment)!);
-      totals
-          .putIfAbsent(currency, () => <DateTime, double>{})
-          .update(
-            date,
-            (value) => value + _amount(payment)!,
-            ifAbsent: () => _amount(payment)!,
-          );
-    }
+  Widget _buildChart() => ReportMoneyChart(
+    title: 'Purchase Payment Chart',
+    emptyMessage: 'No completed payments found',
 
-    final dates = totals.values.expand((values) => values.keys).toSet().toList()
-      ..sort();
-    final theme = Theme.of(context);
-    final colors = [
-      theme.colorScheme.primary,
-      theme.colorScheme.secondary,
-      theme.colorScheme.tertiary,
-      theme.colorScheme.error,
-      theme.colorScheme.onSurfaceVariant,
-    ];
-    final currencies = totals.keys.toList()..sort();
-    final lines = [
-      for (
-        var currencyIndex = 0;
-        currencyIndex < currencies.length;
-        currencyIndex++
-      )
-        LineChartBarData(
-          spots: [
-            for (var dateIndex = 0; dateIndex < dates.length; dateIndex++)
-              FlSpot(
-                dateIndex.toDouble(),
-                totals[currencies[currencyIndex]]![dates[dateIndex]] ?? 0,
-              ),
-          ],
-          isCurved: true,
-          barWidth: 3,
-          color: colors[currencyIndex % colors.length],
-          dotData: const FlDotData(show: true),
-        ),
-    ];
-    final maxY = lines.fold<double>(
-      0,
-      (maximum, line) => line.spots.fold<double>(
-        maximum,
-        (current, spot) => spot.y > current ? spot.y : current,
-      ),
-    );
-
-    return AppSectionCard(
-      title: 'Purchase Payment Chart',
-      child: lines.isEmpty
-          ? const AppEmptyState(message: 'No completed payments found')
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: AppSpacing.lg,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    for (var index = 0; index < currencies.length; index++)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.circle,
-                            size: AppSpacing.sm,
-                            color: colors[index % colors.length],
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Text(currencies[index]),
-                        ],
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                SizedBox(
-                  height: 240,
-                  child: LineChart(
-                    LineChartData(
-                      minY: 0,
-                      maxY: maxY == 0 ? 1 : maxY * 1.2,
-                      minX: 0,
-                      maxX: dates.length == 1
-                          ? 1
-                          : (dates.length - 1).toDouble(),
-                      gridData: FlGridData(
-                        getDrawingHorizontalLine: (value) =>
-                            FlLine(color: theme.colorScheme.outlineVariant),
-                      ),
-                      borderData: FlBorderData(show: false),
-                      titlesData: FlTitlesData(
-                        topTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
-                        ),
-                        rightTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
-                        ),
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            interval: dates.length <= 6
-                                ? 1
-                                : (dates.length / 5).ceilToDouble(),
-                            getTitlesWidget: (value, meta) {
-                              final index = value.toInt();
-                              if (index < 0 || index >= dates.length) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.sm,
-                                ),
-                                child: Text(
-                                  DateFormat('dd/MM').format(dates[index]),
-                                  style: theme.textTheme.labelSmall,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        leftTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 52,
-                            getTitlesWidget: (value, meta) => Text(
-                              NumberFormat.compact().format(value),
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ),
-                        ),
-                      ),
-                      lineBarsData: lines,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
+    entries: [
+      for (final row in _filteredPayments)
+        if ((row['status'] ?? '').toString().toLowerCase() == 'completed')
+          (
+            date: _date(row)!,
+            amount: _amount(row)!,
+            currency: reportMoneyCurrency(row['currency']),
+          ),
+    ],
+  );
 
   String _relationValue(Object? relation, String key) {
     if (relation is! Map) return '';
@@ -420,6 +292,12 @@ class _PurchasePaymentReportScreenState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildDateFilter(),
+                      const SizedBox(height: AppSpacing.lg),
+                      currencyDropdown(
+                        _payments.map(
+                          (payment) => reportCurrency(payment['currency']),
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.lg),
                       _buildVisibilityOptions(),
                     ],

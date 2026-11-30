@@ -23,3 +23,16 @@ class CurrencyFormatter {
     ).format(amount);
   }
 }
+class ExportMoney {
+  const ExportMoney(this.amount, this.symbol, this.code);
+
+  final double amount;
+  final String symbol;
+  final String code;
+
+  @override
+  String toString() => CurrencyFormatter.format(amount, {
+    'code': code,
+    'symbol': symbol,
+  });
+}

@@ -1,4 +1,11 @@
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:intl/intl.dart';
+
+bool saleDateInRange(DateTime date, DateTime start, DateTime end) {
+  final day = DateTime(date.year, date.month, date.day);
+  return !day.isBefore(DateTime(start.year, start.month, start.day)) &&
+      !day.isAfter(DateTime(end.year, end.month, end.day));
+}
 
 /// Helpers for the sales report.
 ///
@@ -63,6 +70,8 @@ Map<String, dynamic>? saleReportRow(Map<String, dynamic> sale) {
         ? (sale['customer']['name'] ?? '').toString()
         : '',
     'date': date,
+    'currencyCode': sale['currency_code'],
+    'currencySymbol': sale['currency_symbol'],
     'total': parseAmount(sale['total_amount']),
     'status': capitalizeLabel(sale['payment_status']?.toString()),
     'items': items,
@@ -133,11 +142,24 @@ final DateFormat _exportDateFormat = DateFormat('dd MMM yyyy');
 
 /// Flattens the report into export rows: one line per product, with
 /// duplicate products inside the same invoice already merged.
-List<List<dynamic>> saleExportRows(List<Map<String, dynamic>> sales) {
+String saleExportSymbol(Map<String, dynamic> sale, Map<String, String> symbols) {
+  final code = saleReportCurrency(sale);
+  final symbol = sale['currencySymbol']?.toString().trim() ?? '';
+  if (symbol.isNotEmpty) return symbol;
+  final configured = symbols[code] ?? '';
+  return configured.isEmpty ? code : configured;
+}
+
+List<List<dynamic>> saleExportRows(List<Map<String, dynamic>> sales, {
+  Map<String, String> symbols = const {},
+}) {
   final rows = <List<dynamic>>[];
 
   for (final sale in sales) {
     final items = mergeSaleItems(sale['items'] as List? ?? const []);
+    final symbol = saleExportSymbol(sale, symbols);
+    ExportMoney money(dynamic value) =>
+        ExportMoney(parseAmount(value), symbol, saleReportCurrency(sale));
     final rawDate = sale['date'];
     final date = rawDate is DateTime
         ? _exportDateFormat.format(rawDate)
@@ -151,7 +173,7 @@ List<List<dynamic>> saleExportRows(List<Map<String, dynamic>> sales) {
         0,
         '-',
         '-',
-        parseAmount(sale['total']),
+        money(sale['total']),
         sale['status'],
       ]);
       continue;
@@ -165,8 +187,8 @@ List<List<dynamic>> saleExportRows(List<Map<String, dynamic>> sales) {
         item['product'],
         item['qty'],
         unit.isEmpty ? '-' : unit,
-        parseAmount(item['price']),
-        parseAmount(item['amount']),
+        money(item['price']),
+        money(item['amount']),
         sale['status'],
       ]);
     }
@@ -240,6 +262,12 @@ Map<String, int> quantityByUnit(List<Map<String, dynamic>> sales) {
   }
 
   return totals;
+}
+
+String saleReportCurrency(Map<String, dynamic> sale) {
+  final code = sale['currencyCode']?.toString().trim() ?? '';
+  if (code.isNotEmpty) return code.toUpperCase();
+  return sale['currencySymbol']?.toString().trim() ?? '';
 }
 
 /// Whether a sale row matches the free-text search: invoice or any product

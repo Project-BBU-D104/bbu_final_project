@@ -6,6 +6,7 @@ import 'dart:ui' show Color;
 /// breakpoints: take them from here (or let `AppTheme` supply them).
 class AppTokens {
   const AppTokens._();
+  static const double reportChartHeight = 240;
   static const double saleProductTileMaxExtent = 240;
   static const double saleProductTileAspectRatio = 0.78;
   static const double saleProductThumbnailSize = 64;

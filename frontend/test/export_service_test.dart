@@ -1,10 +1,25 @@
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/services/export_service.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:pdf/pdf.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('saved currency cells retain numeric values and currency symbols', () {
+    final workbook = ExportService.buildExcelWorkbook(
+      title: 'Sales Report',
+      headers: const ['Price', 'Amount'],
+      rows: const [
+        [ExportMoney(2500, '៛', 'KHR'), ExportMoney(5.25, r'$', 'USD')],
+      ],
+    );
+    final cells = Excel.decodeBytes(workbook.save()!).tables['Report']!.rows.last;
+    expect(cells[0]!.value, const IntCellValue(2500));
+    expect(cells[0]!.cellStyle!.numberFormat.formatCode, '"៛"#,##0');
+    expect(cells[1]!.value, const DoubleCellValue(5.25));
+    expect(cells[1]!.cellStyle!.numberFormat.formatCode, r'"$"#,##0.00');
+  });
   test('saved workbook has only the Report sheet and it is the default', () {
     final excel = ExportService.buildExcelWorkbook(
       title: 'Sales Report',

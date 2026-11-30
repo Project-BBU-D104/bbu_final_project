@@ -1,4 +1,5 @@
-import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/screen/report/report_currency_filter.dart';
+import 'package:frontend/screen/report/report_money_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/report/report_date_range_fields.dart';
 import 'package:frontend/screen/report/report_visibility_checkbox.dart';
@@ -23,7 +24,8 @@ class SalePaymentReportScreen extends StatefulWidget {
       _SalePaymentReportScreenState();
 }
 
-class _SalePaymentReportScreenState extends State<SalePaymentReportScreen> {
+class _SalePaymentReportScreenState extends State<SalePaymentReportScreen>
+    with ReportCurrencyFilter<SalePaymentReportScreen> {
   final SalePaymentService _service = SalePaymentService();
   final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   DateTime _startDate = _monthStart();
@@ -110,7 +112,10 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen> {
     final end = DateUtils.dateOnly(_endDate);
     return _payments.where((payment) {
       final date = DateUtils.dateOnly(_paymentDate(payment)!);
-      return !date.isBefore(start) && !date.isAfter(end);
+      return !date.isBefore(start) &&
+          !date.isAfter(end) &&
+          (selectedCurrency.isEmpty ||
+              reportCurrency(payment['sale']) == selectedCurrency);
     }).toList();
   }
 
@@ -158,102 +163,19 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen> {
     ],
   );
 
-  Widget _buildChart() {
-    final totalsByDate = <DateTime, double>{};
-    for (final payment in _filteredPayments) {
-      final date = DateUtils.dateOnly(_paymentDate(payment)!);
-      totalsByDate.update(
-        date,
-        (total) => total + _paymentAmount(payment)!,
-        ifAbsent: () => _paymentAmount(payment)!,
-      );
-    }
-    final dates = totalsByDate.keys.toList()..sort();
-    final spots = [
-      for (var index = 0; index < dates.length; index++)
-        FlSpot(index.toDouble(), totalsByDate[dates[index]]!),
-    ];
-    final maxY = spots.fold<double>(
-      0,
-      (maxValue, spot) => spot.y > maxValue ? spot.y : maxValue,
-    );
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+  Widget _buildChart() => ReportMoneyChart(
+    title: 'Sale Payment Chart',
+    emptyMessage: 'No payments found',
 
-    return AppSectionCard(
-      title: 'Sale Payment Chart',
-      child: spots.isEmpty
-          ? const AppEmptyState(message: 'No payments found')
-          : SizedBox(
-              height: 240,
-              child: LineChart(
-                LineChartData(
-                  minY: 0,
-                  maxY: maxY == 0 ? 1 : maxY * 1.2,
-                  minX: 0,
-                  maxX: spots.length == 1 ? 1 : (spots.length - 1).toDouble(),
-                  gridData: FlGridData(
-                    getDrawingHorizontalLine: (value) =>
-                        FlLine(color: theme.colorScheme.outlineVariant),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: dates.length <= 6
-                            ? 1
-                            : (dates.length / 5).ceilToDouble(),
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index < 0 || index >= dates.length) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.sm),
-                            child: Text(
-                              DateFormat('dd/MM').format(dates[index]),
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 52,
-                        getTitlesWidget: (value, meta) => Text(
-                          NumberFormat.compact().format(value),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
-                    ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      barWidth: 3,
-                      color: color,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: color.withValues(alpha: 0.15),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-    );
-  }
+    entries: [
+      for (final row in _filteredPayments)
+        (
+          date: _paymentDate(row)!,
+          amount: _paymentAmount(row)!,
+          currency: reportMoneyCurrency(row['sale']),
+        ),
+    ],
+  );
 
   Widget _buildTable() {
     final payments = _filteredPayments;
@@ -279,8 +201,12 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen> {
         ),
         AppTableColumn(
           title: 'Amount',
-          builder: (context, payment) =>
-              Text(formatSaleAmount(payment['amount'])),
+          builder: (context, payment) => Text(
+            formatSaleAmount(
+              payment['amount'],
+              currency: reportMoneyCurrency(payment['sale']),
+            ),
+          ),
         ),
         AppTableColumn(
           title: 'Method',
@@ -351,6 +277,12 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildDateFilter(),
+                      const SizedBox(height: AppSpacing.lg),
+                      currencyDropdown(
+                        _payments.map(
+                          (payment) => reportCurrency(payment['sale']),
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.lg),
                       _buildVisibilityOptions(),
                     ],
