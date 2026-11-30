@@ -40,5 +40,6 @@ class CurrencyRead(SQLModel):
 
 class CurrencySimple(SQLModel):
     id: Optional[int] = None
+    code: Optional[str] = None
     name: str
     symbol: str

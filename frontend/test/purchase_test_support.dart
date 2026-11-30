@@ -70,6 +70,19 @@ Map<String, dynamic> purchaseJson(
 };
 
 class FakePurchaseService implements PurchaseService {
+  int defaultCurrencyId = 1;
+  bool taxEnabled = true;
+  bool allowDiscount = true;
+  @override
+  Future<PurchaseFormSettings> loadFormSettings(int? savedId) async => (
+    currencyId: savedId ?? defaultCurrencyId,
+    taxEnabled: taxEnabled,
+    allowDiscount: allowDiscount,
+    currencies: [
+      {'id': 1, 'code': 'USD', 'symbol': r'$', 'exchange_rate': 1},
+      {'id': 2, 'code': 'KHR', 'symbol': '៛', 'exchange_rate': 4100},
+    ],
+  );
   List<Map<String, dynamic>> items = [
     purchaseJson(1),
     purchaseJson(2, invoiceNo: 'BETA-2', supplierId: 2, supplierName: 'Beta'),
@@ -168,7 +181,12 @@ class FakeWarehouseController extends WarehouseController {
         'name': 'Main',
         'warehouse_stock': [
           {
-            'product': {'id': 1, 'name': 'Widget', 'cost_price': 5},
+            'product': {
+              'id': 1,
+              'name': 'Widget',
+              'cost_price': 5,
+              'currency': {'id': 1, 'code': 'USD', 'symbol': r'$'},
+            },
             'qty': 0,
           },
         ],

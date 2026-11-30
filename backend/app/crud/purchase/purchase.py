@@ -18,7 +18,8 @@ from app.crud.purchase.purchase_payment import (
     calculate_purchase_payment,
     get_completed_purchase_payment_total,
 )
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
+from app.models.product import Product
 
 from sqlalchemy import text
 
@@ -51,7 +52,25 @@ def create_purchase(session: Session, purchase: PurchaseCreate):
             status_code=400,
             detail="The user's system configuration has no purchase currency.",
         )
-    purchase_data = purchase.model_dump(exclude={"items"})
+    if purchase.expected_currency_id is not None:
+        if purchase.expected_currency_id != currency.id:
+            raise HTTPException(409, "Purchase currency changed. Reopen the purchase form.")
+        precision = Decimal("1") if currency.code.upper() == "KHR" else Decimal("0.01")
+        subtotal = Decimal("0")
+        for item in purchase.items:
+            product = session.get(Product, item.product_id)
+            source = session.get(Currency, product.currency_id) if product else None
+            if not source or not all(Decimal(str(c.exchange_rate)).is_finite() and c.exchange_rate > 0
+                                     for c in (source, currency)):
+                raise HTTPException(400, "Invalid product currency or exchange rate.")
+            amount = (item.cost_price * item.qty * Decimal(str(currency.exchange_rate))
+                      / Decimal(str(source.exchange_rate))).quantize(precision, rounding=ROUND_HALF_UP)
+            if amount != item.subtotal:
+                raise HTTPException(409, "Exchange rates changed. Reopen the purchase form.")
+            subtotal += amount
+        if subtotal != purchase.subtotal:
+            raise HTTPException(400, "Purchase subtotal does not match converted items.")
+    purchase_data = purchase.model_dump(exclude={"items", "expected_currency_id"})
     purchase_data.update(
         currency_id=currency.id,
         currency_code=currency.code,

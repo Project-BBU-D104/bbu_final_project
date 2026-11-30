@@ -852,6 +852,7 @@ const Map<String, String> kmKH = {
       "ជ្រើសរើសផលិតផល ចំនួន និងតម្លៃសម្រាប់ធាតុនីមួយៗ",
   "Unable to load purchases. Please try again.":
       "មិនអាចផ្ទុកការបញ្ជាទិញបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  'Check purchase currencies and exchange rates': 'សូមពិនិត្យរូបិយប័ណ្ណ និងអត្រាប្តូរប្រាក់សម្រាប់ការទិញ',
   "Unable to save purchase. Please try again.":
       "មិនអាចរក្សាទុកការបញ្ជាទិញបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Unable to open purchase. Please try again.":

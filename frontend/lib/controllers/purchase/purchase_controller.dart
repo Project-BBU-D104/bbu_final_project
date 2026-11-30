@@ -8,6 +8,7 @@ import 'package:frontend/screen/purchases/widget/add_purchase_widget.dart';
 import 'package:frontend/screen/purchases/widget/edit_purchase_widget.dart';
 import 'package:frontend/screen/purchases/widget/purchase_item_form.dart';
 import 'package:frontend/services/main_service/purchase/purchase_service.dart';
+import 'package:frontend/utils/sale_currency_calculator.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:frontend/controllers/search_controller.dart';
@@ -50,11 +51,70 @@ class PurchaseController extends GetxController {
   String _query = '';
   Worker? _searchWorker;
 
-  double get itemsSubtotal =>
-      items.fold(0.0, (sum, item) => sum + item.subtotal);
-  double get total =>
-      (itemsSubtotal + tax.value - discount.value).clamp(0, double.infinity);
-  double get due => (total - paid.value).clamp(0, double.infinity);
+  final purchaseCurrency = Rxn<Map<String, dynamic>>();
+  final taxEnabled = false.obs;
+  final allowDiscount = false.obs;
+  Map<String, Map<String, dynamic>> _rates = {};
+
+  Future<void> _loadCurrencies(int? savedId) async {
+    purchaseCurrency.value = null;
+    taxEnabled.value = false;
+    allowDiscount.value = false;
+    final settings = await service.loadFormSettings(savedId);
+    _rates = {for (final c in settings.currencies) c['id'].toString(): c};
+    purchaseCurrency.value = _rates[settings.currencyId.toString()]!;
+    taxEnabled.value = settings.taxEnabled;
+    allowDiscount.value = settings.allowDiscount;
+  }
+
+  double? _converted(PurchaseItemForm item) {
+    final target = purchaseCurrency.value;
+    final product = item.product.value;
+    if (product == null || item.qty.value == 0 || item.cost.value == 0)
+      return 0;
+    if (target == null || !item.qty.value.isFinite || item.qty.value % 1 != 0)
+      return null;
+    final saved = item.savedLine;
+    if (saved != null &&
+        saved.productId == product['id'] &&
+        saved.cost == item.cost.value &&
+        saved.qty == item.qty.value) {
+      return saved.subtotal;
+    }
+    final stock = availableProducts.firstWhereOrNull(
+      (p) => p['id'] == product['id'],
+    );
+    final currency = stock?['currency'] ?? product['currency'];
+    final source = currency is Map ? _rates[currency['id'].toString()] : null;
+    final minor = SaleCurrencyCalculator.convertedLineMinor(
+      price: item.cost.value,
+      quantity: item.qty.value.toInt(),
+      source: source,
+      target: target,
+    );
+    if (minor == null) return null;
+    return double.parse(
+      SaleCurrencyCalculator.formatMinor(
+        minor,
+        SaleCurrencyCalculator.decimalPlaces(target),
+      ),
+    );
+  }
+
+  double get itemsSubtotal {
+    final sum = items.fold<double>(
+      0,
+      (sum, item) => sum + (_converted(item) ?? double.nan),
+    );
+    return sum.isFinite ? double.parse(sum.toStringAsFixed(2)) : double.nan;
+  }
+
+  double get total => itemsSubtotal.isFinite
+      ? (itemsSubtotal + tax.value - discount.value).clamp(0, double.infinity)
+      : double.nan;
+  double get due => total.isFinite
+      ? (total - paid.value).clamp(0, double.infinity)
+      : double.nan;
 
   List<Map<String, dynamic>> get availableProducts {
     final warehouseId = selectedWarehouse.value;
@@ -215,12 +275,23 @@ class PurchaseController extends GetxController {
     );
   }
 
-  void addPurchase(BuildContext context) {
+  Future<void> addPurchase(BuildContext context) async {
     if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
     resetForm();
     formError.value = '';
     Get.find<WarehouseController>().getWarehouses();
-    _showForm(context, AddPurchaseWidget());
+    isOpeningEdit.value = true;
+    final route = ModalRoute.of(context);
+    try {
+      await _loadCurrencies(null);
+    } catch (_) {
+      formError.value = 'Check purchase currencies and exchange rates'.tr;
+    } finally {
+      isOpeningEdit.value = false;
+    }
+    if (context.mounted && !isClosed && route?.isCurrent == true) {
+      _showForm(context, AddPurchaseWidget());
+    }
   }
 
   Future<void> _showForm(BuildContext context, Widget child) async {
@@ -267,6 +338,8 @@ class PurchaseController extends GetxController {
       if (isClosed || !context.mounted || route?.isCurrent != true) return;
       if (response is! Map) throw const FormatException('Expected purchase');
       final purchase = Map<String, dynamic>.from(response);
+      await _loadCurrencies(purchase['currency_id'] as int?);
+      if (isClosed || !context.mounted || route?.isCurrent != true) return;
       Get.find<WarehouseController>().getWarehouses();
 
       editingPurchaseId.value = purchaseId;
@@ -308,6 +381,15 @@ class PurchaseController extends GetxController {
         final cost = double.tryParse(record['cost_price'].toString()) ?? 0;
         row.cost.value = cost;
         row.costCtrl.text = cost.toString();
+        final savedSubtotal = double.tryParse(record['subtotal'].toString());
+        if (productId is int && savedSubtotal != null) {
+          row.savedLine = (
+            productId: productId,
+            cost: cost,
+            qty: qty,
+            subtotal: savedSubtotal,
+          );
+        }
         items.add(row);
       }
       if (items.isEmpty) items.add(PurchaseItemForm());
@@ -366,7 +448,13 @@ class PurchaseController extends GetxController {
       return;
     }
 
+    if (purchaseCurrency.value == null || !itemsSubtotal.isFinite) {
+      formError.value = 'Check purchase currencies and exchange rates'.tr;
+      return;
+    }
     final payload = <String, dynamic>{
+      if (purchaseId == null)
+        'expected_currency_id': purchaseCurrency.value!['id'],
       'supplier_id': selectedSupplier.value,
       'warehouse_id': selectedWarehouse.value,
       'invoice_no': invoiceCtrl.text.trim(),
@@ -388,7 +476,7 @@ class PurchaseController extends GetxController {
               'product_id': i.product.value!['id'],
               'qty': i.qty.value,
               'cost_price': i.cost.value,
-              'subtotal': i.subtotal,
+              'subtotal': _converted(i),
             },
           )
           .toList(),

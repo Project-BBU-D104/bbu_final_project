@@ -300,6 +300,34 @@ def make_payment_type(session):
     return payment_type
 
 
+def test_purchase_checks_converted_product_cost_before_saving(session, seed):
+    user, supplier = make_user(session), make_supplier(session)
+    product = make_stocked_product(session, seed, qty=0)
+    usd = seed["currency"]
+    config = SystemConfiguration(company_name="Shop", default_currency_id=usd.id)
+    riel = Currency(name="Riel", code="KHR", symbol="៛", exchange_rate=4100)
+    session.add_all([config, riel])
+    session.flush()
+    user.system_configuration_id = config.id
+    product.currency_id = riel.id
+    session.add_all([user, product])
+    session.commit()
+    purchase = PurchaseCreate(
+        user_id=user.id, supplier_id=supplier.id, warehouse_id=seed["warehouse_a"].id,
+        expected_currency_id=usd.id, purchase_date=datetime.now(timezone.utc),
+        subtotal=Decimal("3.90"), total_amount=Decimal("3.90"), due_amount=Decimal("3.90"),
+        tax_amount=0, discount_amount=0, paid_amount=0,
+        items=[PurchaseItemCreate(product_id=product.id, qty=20, cost_price=800, subtotal=16000)],
+    )
+    with pytest.raises(HTTPException) as error:
+        create_purchase(session, purchase)
+    assert error.value.status_code == 409
+    purchase.items[0].subtotal = Decimal("3.90")
+    saved = create_purchase(session, purchase)
+    assert saved.currency_id == usd.id
+    assert saved.subtotal == saved.purchase_items[0].subtotal == Decimal("3.90")
+
+
 def test_purchase_increases_warehouse_stock(session, seed):
     user, supplier = make_user(session), make_supplier(session)
     product = make_stocked_product(session, seed, qty=0)

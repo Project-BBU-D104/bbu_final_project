@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/screen/purchases/widget/purchase_item_form.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 
 class PurchaseItemRowWidget extends StatelessWidget {
@@ -93,52 +94,57 @@ class PurchaseItemRowWidget extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: item.qtyCtrl,
-                    enabled: enabled,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Qty'.tr,
-                      border: const OutlineInputBorder(),
-                      isDense: true,
+            Obx(() {
+              final currency = item.product.value?['currency'];
+              final productCurrency = currency is Map<String, dynamic>
+                  ? currency
+                  : null;
+              return Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: item.qtyCtrl,
+                      enabled: enabled,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Qty'.tr,
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      validator: (value) {
+                        final qty = double.tryParse(value ?? '');
+                        return qty == null || qty <= 0
+                            ? 'Enter a quantity greater than zero'.tr
+                            : null;
+                      },
                     ),
-                    validator: (value) {
-                      final qty = double.tryParse(value ?? '');
-                      return qty == null || qty <= 0
-                          ? 'Enter a quantity greater than zero'.tr
-                          : null;
-                    },
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    controller: item.costCtrl,
-                    enabled: enabled,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      controller: item.costCtrl,
+                      enabled: enabled,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Cost Price'.tr,
+                        prefixText: productCurrency?['symbol']?.toString(),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      validator: (value) {
+                        final cost = double.tryParse(value ?? '');
+                        return cost == null || cost <= 0
+                            ? 'Enter a cost greater than zero'.tr
+                            : null;
+                      },
                     ),
-                    decoration: InputDecoration(
-                      labelText: 'Cost Price'.tr,
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    validator: (value) {
-                      final cost = double.tryParse(value ?? '');
-                      return cost == null || cost <= 0
-                          ? 'Enter a cost greater than zero'.tr
-                          : null;
-                    },
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      item.subtotal.toStringAsFixed(2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      CurrencyFormatter.format(item.subtotal, productCurrency),
                       textAlign: TextAlign.end,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
@@ -146,9 +152,9 @@ class PurchaseItemRowWidget extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              );
+            }),
           ],
         ),
       ),

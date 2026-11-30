@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
+import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/screen/purchases/purchases_screen.dart';
 import 'package:frontend/screen/purchases/widget/add_purchase_widget.dart';
 import 'package:frontend/screen/purchases/widget/edit_purchase_widget.dart';
@@ -62,6 +63,62 @@ void main() {
     expect(find.text('Enter a cost greater than zero'), findsOneWidget);
   });
 
+  for (final currencyId in [1, 2]) {
+    testWidgets('mixed USD and KHR purchase in currency $currencyId', (
+      tester,
+    ) async {
+      final service = FakePurchaseService()..defaultCurrencyId = currencyId;
+      final c = await seed(tester, service);
+      await c.addPurchase(tester.element(find.byType(PurchasesScreen)));
+      await tester.pumpAndSettle();
+      fillPurchase(c);
+      c.items.first.qtyCtrl.text = '20';
+      c.items.first.costCtrl.text = '20';
+      c.addItemRow();
+      final water = {
+        'id': 3,
+        'name': 'Water',
+        'currency': {'id': 2},
+      };
+      (Get.find<WarehouseController>().warehouseList.first['warehouse_stock']
+              as List)
+          .add({'product': water});
+      c.items.last.product.value = water;
+      c.items.last.qtyCtrl.text = '20';
+      c.items.last.costCtrl.text = '800';
+      await tester.pump();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final data = service.lastCreatedData!;
+      expect(data['subtotal'], currencyId == 1 ? 403.90 : 1656000);
+      expect(data['total_amount'], data['subtotal']);
+      expect(data['due_amount'], data['subtotal']);
+    });
+  }
+
+  for (final taxEnabled in [false, true]) {
+    for (final allowDiscount in [false, true]) {
+      testWidgets(
+        'purchase fields with tax $taxEnabled and discount $allowDiscount',
+        (tester) async {
+          final service = FakePurchaseService()
+            ..taxEnabled = taxEnabled
+            ..allowDiscount = allowDiscount;
+          final c = await seed(tester, service);
+          await c.addPurchase(tester.element(find.byType(PurchasesScreen)));
+          await tester.pumpAndSettle();
+          expect(find.text('Tax'), taxEnabled ? findsWidgets : findsNothing);
+          expect(
+            find.text('Discount'),
+            allowDiscount ? findsWidgets : findsNothing,
+          );
+          expect(find.text('Paid Amount'), findsOneWidget);
+        },
+      );
+    }
+  }
+
   testWidgets('payload keeps the purchase contract', (tester) async {
     final s = FakePurchaseService();
     final c = await seed(tester, s);
@@ -114,6 +171,7 @@ void main() {
     await tester.tap(find.text('Widget').last);
     await tester.pumpAndSettle();
     expect(c.items.first.costCtrl.text, '5');
+    expect(find.text(r'$5.00'), findsWidgets);
 
     c.selectWarehouse(2);
     await tester.pump();

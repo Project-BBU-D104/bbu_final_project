@@ -47,9 +47,14 @@ class PurchaseFormWidget extends StatelessWidget {
         TextFormField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: decoration(label),
+          decoration: decoration(label).copyWith(
+            prefixText: ctr.purchaseCurrency.value?['symbol']?.toString(),
+          ),
         );
     return Obx(() {
+      final showTax = ctr.taxEnabled.value;
+      final showDiscount = ctr.allowDiscount.value;
+      final fieldCount = 1 + (showTax ? 1 : 0) + (showDiscount ? 1 : 0);
       final busy = ctr.isSaving.value;
       final error = ctr.formError.value;
       return PopScope(
@@ -251,13 +256,16 @@ class PurchaseFormWidget extends StatelessWidget {
                           runSpacing: 20,
                           children: [
                             for (final field in [
-                              amount('Tax', ctr.taxCtrl),
-                              amount('Discount', ctr.discountCtrl),
+                              if (showTax) amount('Tax', ctr.taxCtrl),
+                              if (showDiscount)
+                                amount('Discount', ctr.discountCtrl),
                               amount('Paid Amount', ctr.paidCtrl),
                             ])
                               SizedBox(
                                 width: constraints.maxWidth >= 560
-                                    ? (constraints.maxWidth - 32) / 3
+                                    ? (constraints.maxWidth -
+                                              16 * (fieldCount - 1)) /
+                                          fieldCount
                                     : constraints.maxWidth,
                                 child: field,
                               ),
@@ -267,22 +275,36 @@ class PurchaseFormWidget extends StatelessWidget {
                       const SizedBox(height: 20),
                       SummaryRowWidget(
                         label: 'Subtotal'.tr,
+                        currency: ctr.purchaseCurrency.value,
                         value: ctr.itemsSubtotal,
                       ),
-                      SummaryRowWidget(label: 'Tax'.tr, value: ctr.tax.value),
-                      SummaryRowWidget(
-                        label: 'Discount'.tr,
-                        value: ctr.discount.value,
-                      ),
+                      if (showTax)
+                        SummaryRowWidget(
+                          label: 'Tax'.tr,
+                          value: ctr.tax.value,
+                          currency: ctr.purchaseCurrency.value,
+                        ),
+                      if (showDiscount)
+                        SummaryRowWidget(
+                          label: 'Discount'.tr,
+                          currency: ctr.purchaseCurrency.value,
+                          value: ctr.discount.value,
+                        ),
                       const Divider(height: 20),
                       SummaryRowWidget(
                         label: 'Total'.tr,
+                        currency: ctr.purchaseCurrency.value,
                         value: ctr.total,
                         bold: true,
                       ),
-                      SummaryRowWidget(label: 'Paid'.tr, value: ctr.paid.value),
+                      SummaryRowWidget(
+                        label: 'Paid'.tr,
+                        value: ctr.paid.value,
+                        currency: ctr.purchaseCurrency.value,
+                      ),
                       SummaryRowWidget(
                         label: 'Due'.tr,
+                        currency: ctr.purchaseCurrency.value,
                         value: ctr.due,
                         color: ctr.due > 0 ? colors.error : null,
                       ),

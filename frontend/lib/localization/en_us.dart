@@ -859,6 +859,7 @@ const Map<String, String> enUS = {
       "Choose a product, quantity and cost for each item",
   "Unable to load purchases. Please try again.":
       "Unable to load purchases. Please try again.",
+  'Check purchase currencies and exchange rates': 'Check purchase currencies and exchange rates',
   "Unable to save purchase. Please try again.":
       "Unable to save purchase. Please try again.",
   "Unable to open purchase. Please try again.":

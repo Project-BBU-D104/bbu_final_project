@@ -193,17 +193,17 @@ class ManageController extends GetxController {
         },
       ],
     },
-    {
-      "title": "History Management",
-      "items": [
-        {
-          "title": "Audit Logs",
-          "subtitle": "Audit Logs",
-          "icon": Icons.history_outlined,
-          "route": AppRoutes.auditLogs,
-        },
-      ],
-    },
+    // {
+    //   "title": "History Management",
+    //   "items": [
+    //     {
+    //       "title": "Audit Logs",
+    //       "subtitle": "Audit Logs",
+    //       "icon": Icons.history_outlined,
+    //       "route": AppRoutes.auditLogs,
+    //     },
+    //   ],
+    // },
   ];
 
   bool canAccessRoute(String route) {

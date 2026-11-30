@@ -16,6 +16,7 @@ class PurchaseItemForm {
   final RxDouble cost = 0.0.obs;
 
   double get subtotal => qty.value * cost.value;
+  ({int productId, double cost, double qty, double subtotal})? savedLine;
 
   PurchaseItemForm() {
     qtyCtrl.addListener(() {

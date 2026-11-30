@@ -21,10 +21,10 @@ class Purchase(SQLModel, table=True):
     warehouse_id: int = Field(foreign_key="warehouses.id")
     invoice_no: str
     purchase_date: datetime
-    subtotal: Decimal = Field(sa_column=Numeric(10, 2))
-    tax_amount: Decimal = Field(sa_column=Numeric(10, 2))
-    discount_amount: Decimal = Field(sa_column=Numeric(10, 2))
-    total_amount: Decimal = Field(sa_column=Numeric(10, 2))
+    subtotal: Decimal = Field(sa_column=Numeric(12, 2))
+    tax_amount: Decimal = Field(sa_column=Numeric(12, 2))
+    discount_amount: Decimal = Field(sa_column=Numeric(12, 2))
+    total_amount: Decimal = Field(sa_column=Numeric(12, 2))
     paid_amount: Decimal = Field(sa_column=Numeric(12, 2))
     initial_paid_amount: Decimal = Field(default=Decimal("0.00"), sa_column=Numeric(10, 2))
     due_amount: Decimal = Field(sa_column=Numeric(12, 2))
