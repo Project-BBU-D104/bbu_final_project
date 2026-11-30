@@ -47,8 +47,7 @@ class HomeScreen extends StatelessWidget {
                 indicatorColor: colors.primary.withValues(alpha: 0.12),
                 selectedIndex: controller.selectedIndex.value,
                 onDestinationSelected: controller.onTabChanged,
-                labelBehavior:
-                    NavigationDestinationLabelBehavior.onlyShowSelected,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
                 destinations: [
                   for (final item in destinations)
                     NavigationDestination(

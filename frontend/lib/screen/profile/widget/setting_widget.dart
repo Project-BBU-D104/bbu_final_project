@@ -4,13 +4,29 @@ import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/widget/dailog_select_language_widget.dart';
 import 'package:get/get.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
-class SettingWidget extends StatelessWidget {
-  SettingWidget({super.key, this.onChangePassword});
+class SettingWidget extends StatefulWidget {
+  const SettingWidget({super.key, this.onChangePassword});
   final VoidCallback? onChangePassword;
+
+  @override
+  State<SettingWidget> createState() => _SettingWidgetState();
+}
+
+class _SettingWidgetState extends State<SettingWidget> {
   final themeController = Get.isRegistered<ThemeController>()
       ? Get.find<ThemeController>()
       : Get.put(ThemeController());
+  PackageInfo? _packageInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _packageInfo = info);
+    }).catchError((_) {});
+  }
 
   Widget _columnSetting({
     required String label,
@@ -127,7 +143,7 @@ class SettingWidget extends StatelessWidget {
         ],
         const Divider(height: AppSpacing.xxl),
         TextButton(
-          onPressed: onChangePassword,
+          onPressed: widget.onChangePassword,
           child: Row(
             children: [
               const ExcludeSemantics(child: Icon(Icons.lock_outline)),
@@ -153,6 +169,13 @@ class SettingWidget extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text('Inventory Management'.tr),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    _packageInfo == null
+                        ? 'Version'.tr
+                        : '${'Version'.tr}: ${_packageInfo!.version}'
+                            '${_packageInfo!.buildNumber.isEmpty ? '' : ' (${_packageInfo!.buildNumber})'}',
+                  ),
                 ],
               ),
               actions: [

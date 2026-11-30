@@ -314,6 +314,7 @@ const Map<String, String> enUS = {
       "Contact your administrator to reset your password in User Management.",
   "Close": "Close",
   "About": "About",
+  "Version": "Version",
   "Your daily inventory workspace.": "Your daily inventory workspace.",
   "Your tools for day-to-day operations.":
       "Your tools for day-to-day operations.",

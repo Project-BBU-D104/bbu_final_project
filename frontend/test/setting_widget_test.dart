@@ -244,6 +244,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ePOS App'), findsOneWidget);
     expect(find.text('Inventory Management'), findsOneWidget);
+    expect(find.textContaining('Version'), findsOneWidget);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
