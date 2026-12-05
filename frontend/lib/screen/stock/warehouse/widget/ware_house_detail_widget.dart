@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
+import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/utils/date_formatter.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
@@ -178,20 +180,46 @@ class WareHouseDetailWidget extends StatelessWidget {
                   final category = product['category'] is Map
                       ? product['category'] as Map
                       : <dynamic, dynamic>{};
+                  final currency = product['currency'];
+                  String? price(String field) {
+                    final amount = double.tryParse(product[field]?.toString() ?? '');
+                    if (amount == null || !amount.isFinite) return null;
+                    return CurrencyFormatter.format(
+                      amount,
+                      currency is Map<String, dynamic> ? currency : null,
+                    );
+                  }
                   return AppListCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
+                        _linkedText(
+                          context,
                           warehouseValue(product['name']),
                           style: Theme.of(context).textTheme.titleMedium,
+                          onTap: product['id'] == null ? null : () => Get.toNamed(
+                            AppRoutes.productCardDetail,
+                            arguments: Map<String, dynamic>.from(product),
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        _info('Category', category['name']),
+                        Wrap(
+                          children: [
+                            Text("${'Category'.tr}: "),
+                            _linkedText(
+                              context,
+                              warehouseValue(category['name']),
+                              onTap: (category['name']?.toString().trim() ?? '').isEmpty
+                                  ? null
+                                  : () => Get.toNamed(AppRoutes.category),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
                         _info('Barcode', product['barcode']),
                         _info('Quantity', stock['qty']),
-                        _info('Cost Price', product['cost_price']),
-                        _info('Sale', product['sale_price']),
+                        _info('Cost Price', price('cost_price')),
+                        _info('Sale', price('sale_price')),
                       ],
                     ),
                   );
@@ -213,4 +241,26 @@ class WareHouseDetailWidget extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: Text('${label.tr}: ${warehouseValue(value)}'),
   );
+
+  static Widget _linkedText(
+    BuildContext context,
+    String text, {
+    TextStyle? style,
+    VoidCallback? onTap,
+  }) {
+    if (onTap == null) return Text(text, style: style);
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Text(
+          text,
+          style: (style ?? DefaultTextStyle.of(context).style).copyWith(
+            color: Theme.of(context).colorScheme.primary,
+            decoration: TextDecoration.underline,
+          ),
+        ),
+      ),
+    );
+  }
 }

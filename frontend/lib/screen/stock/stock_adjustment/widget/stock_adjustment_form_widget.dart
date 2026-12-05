@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/controllers/product_controller.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/controllers/stock_adjustment_controller.dart';
 import 'package:frontend/ui/app_form.dart';
@@ -16,10 +15,9 @@ class StockAdjustmentFormWidget extends StatefulWidget {
 class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
   final c = Get.find<StockAdjustmentController>();
   final warehouses = Get.find<WarehouseController>();
-  final products = Get.find<ProductController>();
   final _form = GlobalKey<FormState>();
-  final _fieldKeys = List.generate(4, (_) => GlobalKey<FormFieldState>());
-  final _focus = List.generate(4, (_) => FocusNode());
+  final _fieldKeys = List.generate(5, (_) => GlobalKey<FormFieldState>());
+  final _focus = List.generate(5, (_) => FocusNode());
   @override
   void dispose() {
     for (final node in _focus) {
@@ -113,9 +111,10 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
     final stockError = c.stockError.value;
     final error = c.formError.value;
     final warehouseOptions = warehouses.warehouseList.toList();
-    final productOptions = products.products.toList();
-    final loadingOptions =
-        warehouses.isLoading.value || products.isLoading.value;
+    final productOptions = warehouses.productsForWarehouse(
+      int.tryParse(c.selectedWarehouse.value ?? ''),
+    );
+    final loadingOptions = warehouses.isLoading.value;
     return PopScope(
       canPop: !saving,
       child: SafeArea(
@@ -159,6 +158,17 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                                 enabled: !saving && !loadingOptions,
                                 changed: (value) {
                                   c.selectedWarehouse.value = value;
+                                  final options = warehouses
+                                      .productsForWarehouse(
+                                        int.tryParse(value ?? ''),
+                                      );
+                                  if (!options.any(
+                                    (p) =>
+                                        p['id'].toString() ==
+                                        c.selectedProduct.value,
+                                  )) {
+                                    c.selectedProduct.value = null;
+                                  }
                                   c.loadCurrentQty();
                                 },
                               ),
@@ -262,6 +272,11 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                             const SizedBox(height: AppSpacing.lg),
                             AppFormField(
                               label: 'Reason',
+                              fieldKey: _fieldKeys[4],
+                              focusNode: _focus[4],
+                              validator: (value) => (value ?? '').trim().isEmpty
+                                  ? 'Reason is required'.tr
+                                  : null,
                               controller: c.reasonController,
                               enabled: !saving,
                               minLines: 2,

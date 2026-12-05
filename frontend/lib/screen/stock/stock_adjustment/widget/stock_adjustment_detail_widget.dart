@@ -64,25 +64,23 @@ class StockAdjustmentDetailWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      AppPageHeader(
-                        title: 'Stock Adjustment Detail',
-                        leading: desktop
-                            ? IconButton(
-                                tooltip: 'Back'.tr,
-                                onPressed: busy
-                                    ? null
-                                    : () => Navigator.of(context).maybePop(),
-                                icon: const Icon(Icons.arrow_back),
-                              )
-                            : null,
-                        actions: desktop
-                            ? StockAdjustmentActions(
-                                id: id,
-                                closeDetailOnSuccess: true,
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
+                      if (desktop) ...[
+                        AppPageHeader(
+                          title: 'Stock Adjustment Detail',
+                          leading: IconButton(
+                            tooltip: 'Back'.tr,
+                            onPressed: busy
+                                ? null
+                                : () => Navigator.of(context).maybePop(),
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                          actions: StockAdjustmentActions(
+                            id: id,
+                            closeDetailOnSuccess: true,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                      ],
                       if (error.isNotEmpty) ...[
                         Semantics(liveRegion: true, child: Text(error.tr)),
                         const SizedBox(height: AppSpacing.lg),

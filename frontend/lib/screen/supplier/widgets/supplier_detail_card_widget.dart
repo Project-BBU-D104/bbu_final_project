@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/supplier_controller.dart';
 import 'package:frontend/global.dart';
+import 'supplier_contact_link.dart';
 import 'package:frontend/models/supplier_model.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
@@ -69,211 +70,197 @@ class SupplierDetailCardWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: desktop
-          ? null
-          : const CustomAppBar(title: 'Supplier Detail'),
+      appBar: desktop ? null : const CustomAppBar(title: 'Supplier Detail'),
       body: original == null
           ? Center(child: Text('No supplier data found'.tr))
           : Obx(() {
-                final supplier = ctr.suppliers.firstWhere(
-                  (s) => original.id != null && s.id == original.id,
-                  orElse: () => original,
-                );
-                final error = ctr.formError.value;
-                Widget info(String label, String? value) => Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label.tr,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+              final supplier = ctr.suppliers.firstWhere(
+                (s) => original.id != null && s.id == original.id,
+                orElse: () => original,
+              );
+              final error = ctr.formError.value;
+              Widget info(
+                String label,
+                String? value, {
+                ValueChanged<String>? contactAction,
+              }) => Padding(
+                padding: contactAction == null
+                    ? const EdgeInsets.only(bottom: 20)
+                    : EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label.tr,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
-                      const SizedBox(height: 6),
+                    ),
+                    const SizedBox(height: 6),
+                    if (contactAction != null)
+                      SupplierContactLink(value: value, onTap: contactAction)
+                    else
                       SelectableText(
                         (value ?? '').trim().isEmpty ? '-' : value!,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
-                  ),
-                );
-                final contact = HomeSectionCard(
-                  title: 'Contact details',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              supplier.name.trim().isEmpty
-                                  ? '-'
-                                  : supplier.name,
-                              style: theme.textTheme.titleLarge,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Flexible(
-                            child: StatusWidget(
-                              text: (supplier.status == true
-                                      ? 'Active'
-                                      : 'Inactive')
-                                  .tr,
-                              status: supplier.status == true
-                                  ? 'Active'
-                                  : 'Inactive',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      info('Phone Number', supplier.phone),
-                      info('Email', supplier.email),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          IconButton.outlined(
-                            tooltip: 'Call supplier'.tr,
-                            onPressed: supplier.phone.trim().isEmpty
-                                ? null
-                                : () => callPhone(supplier.phone),
-                            icon: const Icon(Icons.phone_outlined, size: 18),
-                          ),
-                          IconButton.outlined(
-                            tooltip: 'Email supplier'.tr,
-                            onPressed: (supplier.email ?? '').trim().isEmpty
-                                ? null
-                                : () => openEmail(supplier.email!),
-                            icon: const Icon(Icons.email_outlined, size: 18),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-                final location = HomeSectionCard(
-                  title: 'Location',
-                  action: OutlinedButton.icon(
-                    onPressed: usableMapValue(supplier.map) == null
-                        ? null
-                        : () => openGoogleMap(supplier.map!),
-                    icon: const Icon(Icons.location_on_outlined, size: 18),
-                    label: Text('Open location'.tr),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      info('Address', supplier.address),
-                      info('Map', supplier.map),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 20),
-                        child: Divider(height: 1),
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: info(
-                              'Created At',
-                              supplier.createdAt == null
-                                  ? null
-                                  : DateFormatter.formatDate(
-                                      supplier.createdAt,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xl),
-                          Expanded(
-                            child: info(
-                              'Updated At',
-                              supplier.updatedAt == null
-                                  ? null
-                                  : DateFormatter.formatDate(
-                                      supplier.updatedAt,
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-                return AppPage(
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  ],
+                ),
+              );
+              final contact = HomeSectionCard(
+                title: 'Contact details',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        if (desktop) ...[
-                          AppPageHeader(
-                            title: 'Supplier Detail',
-                            leading: IconButton.outlined(
-                              tooltip: 'Back'.tr,
-                              onPressed: () => Get.back(),
-                              icon: const Icon(Icons.arrow_back, size: 20),
-                            ),
-                            actions: _actions(context, supplier),
+                        Expanded(
+                          child: Text(
+                            supplier.name.trim().isEmpty ? '-' : supplier.name,
+                            style: theme.textTheme.titleLarge,
                           ),
-                          const SizedBox(height: AppSpacing.xxl),
-                        ],
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (error.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 20),
-                                child: Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    error,
-                                    style: TextStyle(color: colors.error),
-                                  ),
-                                ),
-                              ),
-                            LayoutBuilder(
-                              builder: (context, constraints) =>
-                                  constraints.maxWidth >=
-                                      AppTokens.bpTwoColumn
-                                  ? Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(child: contact),
-                                        const SizedBox(width: 24),
-                                        Expanded(child: location),
-                                      ],
-                                    )
-                                  : Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        contact,
-                                        const SizedBox(height: 24),
-                                        location,
-                                      ],
-                                    ),
-                            ),
-                          ],
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: StatusWidget(
+                            text:
+                                (supplier.status == true
+                                        ? 'Active'
+                                        : 'Inactive')
+                                    .tr,
+                            status: supplier.status == true
+                                ? 'Active'
+                                : 'Inactive',
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                );
-              }),
-        bottomNavigationBar: original == null || desktop
-            ? null
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _actions(context, original),
+                    const SizedBox(height: AppSpacing.sm),
+                    info(
+                      'Phone Number',
+                      supplier.phone,
+                      contactAction: callPhone,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    info('Email', supplier.email, contactAction: openEmail),
+                  ],
                 ),
+              );
+              final location = HomeSectionCard(
+                title: 'Location',
+                action: OutlinedButton.icon(
+                  onPressed: usableMapValue(supplier.map) == null
+                      ? null
+                      : () => openGoogleMap(supplier.map!),
+                  icon: const Icon(Icons.location_on_outlined, size: 18),
+                  label: Text('Open location'.tr),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    info('Address', supplier.address),
+                    info('Map', supplier.map),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Divider(height: 1),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: info(
+                            'Created At',
+                            supplier.createdAt == null
+                                ? null
+                                : DateFormatter.formatDate(supplier.createdAt),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xl),
+                        Expanded(
+                          child: info(
+                            'Updated At',
+                            supplier.updatedAt == null
+                                ? null
+                                : DateFormatter.formatDate(supplier.updatedAt),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+              return AppPage(
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (desktop) ...[
+                        AppPageHeader(
+                          title: 'Supplier Detail',
+                          leading: IconButton.outlined(
+                            tooltip: 'Back'.tr,
+                            onPressed: () => Get.back(),
+                            icon: const Icon(Icons.arrow_back, size: 20),
+                          ),
+                          actions: _actions(context, supplier),
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                      ],
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (error.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 20),
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  error,
+                                  style: TextStyle(color: colors.error),
+                                ),
+                              ),
+                            ),
+                          LayoutBuilder(
+                            builder: (context, constraints) =>
+                                constraints.maxWidth >= AppTokens.bpTwoColumn
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(child: contact),
+                                      const SizedBox(width: 24),
+                                      Expanded(child: location),
+                                    ],
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      contact,
+                                      const SizedBox(height: 24),
+                                      location,
+                                    ],
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+      bottomNavigationBar: original == null || desktop
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: _actions(context, original),
               ),
+            ),
     );
   }
 }

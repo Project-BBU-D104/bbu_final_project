@@ -24,6 +24,27 @@ void main() {
       ),
     );
   });
+  testWidgets('changing warehouse filters products and clears stale stock', (
+    tester,
+  ) async {
+    c.selectedWarehouse.value = '1';
+    c.selectedProduct.value = '1';
+    await c.loadCurrentQty();
+    await pumpAdjustmentHost(
+      tester,
+      home: const Scaffold(body: StockAdjustmentFormWidget()),
+    );
+    final dropdowns = find.byType(DropdownButton<String>);
+    DropdownButton<String> dropdown(int i) =>
+        tester.widget<DropdownButton<String>>(dropdowns.at(i));
+    expect(dropdown(1).items!.map((item) => item.value), ['1']);
+    dropdown(0).onChanged!('2');
+    await tester.pumpAndSettle();
+    expect(dropdown(1).items, isEmpty);
+    expect(c.selectedProduct.value, isNull);
+    expect(c.currentQtyController.text, isEmpty);
+  });
+
   testWidgets('adjustment missing fields show inline errors', (tester) async {
     await pumpAdjustmentHost(
       tester,
@@ -39,6 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Please select a warehouse'), findsOneWidget);
     expect(find.text('Select a product'), findsOneWidget);
+    expect(find.text('Reason is required'), findsOneWidget);
     expect(find.text('Please select an adjustment type'), findsOneWidget);
     expect(
       find.text('Enter a whole quantity greater than zero'),
@@ -51,13 +73,14 @@ void main() {
     expect(warehouse.focusNode!.hasFocus, true);
   });
   testWidgets(
-    'valid edit shows corrected preview and optional reference reason',
+    'valid edit shows corrected preview with a reason',
     (tester) async {
       c.editingAdjustment.value = adjustmentJson(1);
       c.selectedWarehouse.value = '1';
       c.selectedProduct.value = '1';
       c.selectedAdjustmentType.value = 'increase';
       c.adjustmentQtyController.text = '4';
+      c.reasonController.text = 'Stock count';
       // Live 10 minus original 3 plus draft 4.
       await c.loadCurrentQty();
       await pumpAdjustmentHost(
@@ -170,6 +193,7 @@ void main() {
     c.selectedProduct.value = '1';
     c.selectedAdjustmentType.value = 'increase';
     c.adjustmentQtyController.text = '3';
+    c.reasonController.text = 'Stock count';
     await c.loadCurrentQty();
     await tester.pumpAndSettle();
     service.failGet = true;
@@ -202,16 +226,21 @@ void main() {
       await tester.pumpAndSettle();
       c.adjustmentQtyController.text = '4';
       c.referenceController.clear();
-      c.reasonController.clear();
+      c.reasonController.text = '   ';
       await tester.pumpAndSettle();
       expect(c.currentQtyController.text, '12');
       expect(c.newQtyController.text, '16');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
+      expect(service.updateCalls, 0);
+      expect(find.text('Reason is required'), findsOneWidget);
+      c.reasonController.text = 'Recount';
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
       expect(service.updateCalls, 1);
       expect(service.payload, containsPair('qty', 4));
       expect(service.payload, containsPair('reference_no', ''));
-      expect(service.payload, containsPair('reason', ''));
+      expect(service.payload, containsPair('reason', 'Recount'));
       expect(service.payload!.containsKey('previous_qty'), false);
       expect(service.payload!.containsKey('new_qty'), false);
       expect(find.byType(StockAdjustmentFormWidget), findsNothing);

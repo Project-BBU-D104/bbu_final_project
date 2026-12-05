@@ -14,6 +14,23 @@ class WarehouseController extends GetxController {
   final WarehouseService service;
   final isLoading = false.obs, isSaving = false.obs, isOpeningEdit = false.obs;
   final loadError = ''.obs, formError = ''.obs, searchQuery = ''.obs;
+  List<Map<String, dynamic>> productsForWarehouse(int? warehouseId) {
+    if (warehouseId == null) return [];
+    final warehouse = warehouseList.firstWhereOrNull(
+      (w) => w['id'] == warehouseId,
+    );
+    final stock = warehouse?['warehouse_stock'];
+    if (stock is! List) return [];
+    final products = <int, Map<String, dynamic>>{};
+    for (final entry in stock) {
+      if (entry is! Map || entry['product'] is! Map) continue;
+      final product = Map<String, dynamic>.from(entry['product'] as Map);
+      final id = product['id'];
+      if (id is int) products[id] = product;
+    }
+    return products.values.toList();
+  }
+
   final warehouseList = <Map<String, dynamic>>[].obs;
   final searchWarehouseList = <Map<String, dynamic>>[].obs;
   final warehouseNameController = TextEditingController();

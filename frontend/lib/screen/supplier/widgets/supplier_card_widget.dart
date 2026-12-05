@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/supplier_controller.dart';
 import 'package:frontend/global.dart';
+import 'supplier_contact_link.dart';
 import 'package:frontend/models/supplier_model.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_tokens.dart';
@@ -39,56 +40,22 @@ class SupplierCardWidget extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Flexible(
-                child: StatusWidget(
-                  text: status.tr,
-                  status: status,
-                ),
+                child: StatusWidget(text: status.tr, status: status),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(item.phone.isEmpty ? '-' : item.phone),
-          const SizedBox(height: 8),
-          Tooltip(
-            message: item.email ?? '',
-            child: Text(
-              (item.email ?? '').isEmpty ? '-' : item.email!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.xs),
+          SupplierContactLink(value: item.phone, onTap: callPhone),
+          SupplierContactLink(value: item.email, onTap: openEmail),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    IconButton(
-                      tooltip: 'Call supplier'.tr,
-                      onPressed: item.phone.trim().isEmpty
-                          ? null
-                          : () => callPhone(item.phone),
-                      icon: const Icon(Icons.phone_outlined),
-                    ),
-                    IconButton(
-                      tooltip: 'Email supplier'.tr,
-                      onPressed: (item.email ?? '').trim().isEmpty
-                          ? null
-                          : () => openEmail(item.email!),
-                      icon: const Icon(Icons.email_outlined),
-                    ),
-                    IconButton(
-                      tooltip: 'Open location'.tr,
-                      onPressed: usableMapValue(item.map) == null
-                          ? null
-                          : () => openGoogleMap(item.map!),
-                      icon: const Icon(Icons.location_on_outlined),
-                    ),
-                  ],
-                ),
+              IconButton(
+                tooltip: 'Open location'.tr,
+                onPressed: usableMapValue(item.map) == null
+                    ? null
+                    : () => openGoogleMap(item.map!),
+                icon: const Icon(Icons.location_on_outlined),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(

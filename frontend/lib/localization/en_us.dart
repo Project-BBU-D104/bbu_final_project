@@ -689,6 +689,7 @@ const Map<String, String> enUS = {
       'No products match the selected filter',
   'No products available': 'No products available',
   'Clear filters': 'Clear filters',
+  'Filter by Warehouse': 'Filter by Warehouse',
   'Filter by Category': 'Filter by Category',
   'Scan Barcode': 'Scan Barcode',
   'Product Information': 'Product Information',

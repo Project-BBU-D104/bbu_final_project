@@ -183,6 +183,54 @@ void main() {
       expect(identical(c, Get.find<WarehouseController>()), true);
     },
   );
+  testWidgets('warehouse detail shows currency on both product prices', (tester) async {
+    register(FakeWarehouseService()..items = [
+      {
+        ...warehouseJson(1, 'Alpha'),
+        'warehouse_stock': [
+          {
+            'product': {
+              'cost_price': '20.00',
+              'sale_price': 30,
+              'currency': {'code': 'USD', 'symbol': r'$'},
+            },
+          },
+        ],
+      },
+    ]);
+    await pumpWarehouseHost(tester, home: WarehouseScreen());
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'Cost Price: $20.00'), findsOneWidget);
+    expect(find.text(r'Sale: $30.00'), findsOneWidget);
+  });
+  testWidgets('warehouse product and category names open their destinations', (tester) async {
+    final product = {
+      'id': 7,
+      'name': 'Motorcycle',
+      'category': {'id': 2, 'name': 'Toy'},
+    };
+    register(FakeWarehouseService()..items = [
+      {
+        ...warehouseJson(1, 'Alpha'),
+        'warehouse_stock': [{'product': product}],
+      },
+    ]);
+    await pumpWarehouseHost(tester, home: WarehouseScreen());
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Motorcycle'));
+    await tester.tap(find.text('Motorcycle'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, AppRoutes.productCardDetail);
+    expect(Get.arguments, product);
+    Get.back();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Toy'));
+    await tester.tap(find.text('Toy'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, AppRoutes.category);
+  });
   testWidgets('successful edit shows latest name on detail', (tester) async {
     final c = register();
     await pumpWarehouseHost(tester, home: WarehouseScreen());

@@ -18,9 +18,7 @@ class ProductScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final desktop = DesktopAppShell.isVisible(context);
     return Scaffold(
-      appBar: desktop
-          ? null
-          : const CustomAppBar(title: 'Products'),
+      appBar: desktop ? null : const CustomAppBar(title: 'Products'),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -165,31 +163,69 @@ class ProductScreen extends StatelessWidget {
                                           ),
                                         ),
                                       ),
-                                      Obx(
-                                        () => FilterWidget(
+                                      Obx(() {
+                                        final category =
+                                            productCtrl.filterCategory.value;
+                                        return FilterWidget(
                                           icon: Icons.tune,
-                                          label:
-                                              productCtrl
-                                                      .filterCategory
-                                                      .value ==
-                                                  'All'
+                                          label: category == 'All'
                                               ? 'Category'.tr
-                                              : productCtrl
-                                                    .filterCategory
-                                                    .value,
-                                          isSelected:
-                                              productCtrl
-                                                  .filterCategory
-                                                  .value !=
-                                              'All',
+                                              : category,
+                                          isSelected: category != 'All',
                                           onPressed: () =>
-                                              _openFilterBottomSheet(
+                                              _openFilterBottomSheet<String>(
                                                 context,
-                                                'category',
-                                                productCtrl,
+                                                title: 'Filter by Category',
+                                                options: {
+                                                  for (final name
+                                                      in productCtrl
+                                                          .filterCategoryOptions)
+                                                    name: name == 'All'
+                                                        ? 'All'.tr
+                                                        : name,
+                                                },
+                                                selected: category,
+                                                select: (value) =>
+                                                    productCtrl
+                                                            .filterCategory
+                                                            .value =
+                                                        value,
                                               ),
-                                        ),
-                                      ),
+                                        );
+                                      }),
+                                      Obx(() {
+                                        final id =
+                                            productCtrl.filterWarehouseId.value;
+                                        final options = <int?, String>{
+                                          null: 'All'.tr,
+                                          for (final w
+                                              in productCtrl
+                                                  .warehouseCtr
+                                                  .warehouseList)
+                                            w['id'] as int: w['name']
+                                                .toString(),
+                                        };
+                                        return FilterWidget(
+                                          icon: Icons.warehouse_outlined,
+                                          label:
+                                              options[id] != null && id != null
+                                              ? options[id]!
+                                              : 'Warehouse'.tr,
+                                          isSelected: id != null,
+                                          onPressed: () =>
+                                              _openFilterBottomSheet<int?>(
+                                                context,
+                                                title: 'Filter by Warehouse',
+                                                options: options,
+                                                selected: id,
+                                                select: (value) =>
+                                                    productCtrl
+                                                            .filterWarehouseId
+                                                            .value =
+                                                        value,
+                                              ),
+                                        );
+                                      }),
                                     ],
                                   ),
                                   Obx(
@@ -350,21 +386,14 @@ class ProductScreen extends StatelessWidget {
     );
   }
 
-  void _openFilterBottomSheet(
-    BuildContext ctx,
-    String type,
-    ProductController ctrl,
-  ) {
+  void _openFilterBottomSheet<T>(
+    BuildContext ctx, {
+    required String title,
+    required Map<T, String> options,
+    required T selected,
+    required ValueChanged<T> select,
+  }) {
     final theme = Theme.of(ctx);
-    List<String> options = [];
-
-    if (type == 'category') {
-      options = ctrl.filterCategoryOptions;
-    }
-    if (type == 'status') {
-      options = ['All', 'IN STOCK', 'LOW STOCK', 'OUT OF STOCK'];
-    }
-
     Get.bottomSheet(
       // Material host so ListTile ink stays visible on the themed surface.
       Material(
@@ -379,7 +408,7 @@ class ProductScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Filter by ${type.capitalizeFirst}'.tr,
+                  title.tr,
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.bold,
@@ -390,39 +419,23 @@ class ProductScreen extends StatelessWidget {
                   child: ListView(
                     shrinkWrap: true,
                     padding: EdgeInsets.zero,
-                    children: options
+                    children: options.entries
                         .map(
                           (opt) => ListTile(
-                            // Business values (category names) stay untranslated;
-                            // only the 'All' sentinel is UI copy.
                             title: Text(
-                              opt == 'All' ? 'All'.tr : opt,
+                              opt.value,
                               style: TextStyle(
                                 color: theme.colorScheme.onSurface,
                               ),
                             ),
-                            trailing:
-                                (type == 'category' &&
-                                        ctrl.filterCategory.value == opt) ||
-                                    (type == 'status' &&
-                                        ctrl.selectedStatus.value == opt) ||
-                                    (type == 'recency' &&
-                                        ctrl.selectedRecency.value == opt)
+                            trailing: selected == opt.key
                                 ? Icon(
                                     Icons.check,
                                     color: theme.colorScheme.primary,
                                   )
                                 : null,
                             onTap: () {
-                              if (type == 'category') {
-                                ctrl.filterCategory.value = opt;
-                              }
-                              if (type == 'status') {
-                                ctrl.selectedStatus.value = opt;
-                              }
-                              if (type == 'recency') {
-                                ctrl.selectedRecency.value = opt;
-                              }
+                              select(opt.key);
                               Get.back();
                             },
                           ),

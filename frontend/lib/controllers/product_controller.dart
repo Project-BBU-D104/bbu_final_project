@@ -46,6 +46,7 @@ class ProductController extends GetxController {
   final isSaving = false.obs;
   final formError = ''.obs;
   final isOpeningEdit = false.obs;
+  final filterWarehouseId = RxnInt();
   var filterCategory = 'All'.obs;
   var selectedStatus = 'All'.obs;
   var selectedRecency = 'All'.obs;
@@ -83,6 +84,7 @@ class ProductController extends GetxController {
 
   /// True when any list filter is narrowing the products shown on screen.
   bool get hasActiveFilters =>
+      filterWarehouseId.value != null ||
       filterCategory.value != 'All' ||
       selectedStatus.value != 'All' ||
       selectedRecency.value != 'All';
@@ -210,7 +212,20 @@ class ProductController extends GetxController {
   List<Map<String, dynamic>> get filteredItems {
     final query = searchQuery.value;
 
+    final warehouseId = filterWarehouseId.value;
+    final stockedIds = warehouseId == null
+        ? <int>{}
+        : warehouseCtr
+              .productsForWarehouse(warehouseId)
+              .map((p) => p['id'] as int)
+              .toSet();
+
     return _masterList.where((item) {
+      if (warehouseId != null &&
+          item['warehouse']?['id'] != warehouseId &&
+          !stockedIds.contains(item['id']))
+        return false;
+
       // Category filter
       final catMatch =
           filterCategory.value == 'All' ||
@@ -455,6 +470,7 @@ class ProductController extends GetxController {
     if (searchQuery.value.isNotEmpty) return;
     if (_masterList.isEmpty || filteredItems.isNotEmpty) return;
 
+    filterWarehouseId.value = null;
     filterCategory.value = 'All';
     selectedStatus.value = 'All';
     selectedRecency.value = 'All';
@@ -498,6 +514,7 @@ class ProductController extends GetxController {
   /// Clears list filters only; the search field's clear button owns the query
   /// and form selections (category/unit/currency) are left untouched.
   void clearFilters() {
+    filterWarehouseId.value = null;
     filterCategory.value = 'All';
     selectedStatus.value = 'All';
     selectedRecency.value = 'All';

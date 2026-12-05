@@ -116,24 +116,10 @@ class PurchaseController extends GetxController {
       ? (total - paid.value).clamp(0, double.infinity)
       : double.nan;
 
-  List<Map<String, dynamic>> get availableProducts {
-    final warehouseId = selectedWarehouse.value;
-    if (warehouseId == null) return [];
-    final warehouses = Get.find<WarehouseController>().warehouseList;
-    final warehouse = warehouses.firstWhereOrNull(
-      (w) => w['id'] == warehouseId,
-    );
-    final stock = warehouse?['warehouse_stock'];
-    if (stock is! List) return [];
-    final products = <int, Map<String, dynamic>>{};
-    for (final entry in stock) {
-      if (entry is! Map || entry['product'] is! Map) continue;
-      final product = Map<String, dynamic>.from(entry['product'] as Map);
-      final id = product['id'];
-      if (id is int) products[id] = product;
-    }
-    return products.values.toList();
-  }
+  List<Map<String, dynamic>> get availableProducts =>
+      Get.find<WarehouseController>().productsForWarehouse(
+        selectedWarehouse.value,
+      );
 
   void selectWarehouse(int? warehouseId) {
     if (selectedWarehouse.value == warehouseId) return;

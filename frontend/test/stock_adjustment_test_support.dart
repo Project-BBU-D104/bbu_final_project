@@ -23,7 +23,17 @@ class AdjustmentWarehouseDouble extends WarehouseController {
   // ignore: must_call_super
   void onInit() {
     warehouseList.assignAll([
-      {'id': 1, 'name': 'Main'},
+      {
+        'id': 1,
+        'name': 'Main',
+        'warehouse_stock': [
+          {
+            'product': {'id': 1, 'name': 'Rice'},
+            'qty': 10,
+          },
+        ],
+      },
+      {'id': 2, 'name': 'Empty', 'warehouse_stock': []},
     ]);
   }
 

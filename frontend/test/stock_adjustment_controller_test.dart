@@ -31,6 +31,7 @@ void main() {
     c.selectedProduct.value = '1';
     c.selectedAdjustmentType.value = 'increase';
     c.adjustmentQtyController.text = '3';
+    c.reasonController.text = 'Stock count';
     await c.loadCurrentQty();
     c.calculateNewQty();
   }

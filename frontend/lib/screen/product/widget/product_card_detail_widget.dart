@@ -164,9 +164,7 @@ class ProductCardDetailWidget extends StatelessWidget {
           final descriptionSection = HomeSectionCard(
             title: 'Description',
             child: Text(
-              description.isEmpty
-                  ? 'No description available.'.tr
-                  : description,
+              description,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
                 height: 1.6,
@@ -215,8 +213,10 @@ class ProductCardDetailWidget extends StatelessWidget {
                                 child: Column(
                                   children: [
                                     infoSection,
-                                    const SizedBox(height: 24),
-                                    descriptionSection,
+                                    if (description.isNotEmpty) ...[
+                                      const SizedBox(height: 24),
+                                      descriptionSection,
+                                    ],
                                   ],
                                 ),
                               ),
@@ -228,8 +228,10 @@ class ProductCardDetailWidget extends StatelessWidget {
                               imageSection,
                               const SizedBox(height: 24),
                               infoSection,
-                              const SizedBox(height: 24),
-                              descriptionSection,
+                              if (description.isNotEmpty) ...[
+                                const SizedBox(height: 24),
+                                descriptionSection,
+                              ],
                             ],
                           ),
                   ),

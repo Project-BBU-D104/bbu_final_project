@@ -109,6 +109,8 @@ Future<void> pumpWarehouseHost(
       initialRoute: route,
       getPages: [
         GetPage(name: route, page: () => home),
+        GetPage(name: AppRoutes.productCardDetail, page: () => const Scaffold()),
+        GetPage(name: AppRoutes.category, page: () => const Scaffold()),
         if (route != AppRoutes.warehouseDetail)
           GetPage(
             name: AppRoutes.warehouseDetail,

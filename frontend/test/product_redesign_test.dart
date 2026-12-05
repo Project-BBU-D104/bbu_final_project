@@ -177,7 +177,7 @@ void main() {
     );
     expect(find.byType(ProductCardWidget), findsWidgets);
     expect(find.byType(SearchWidget), findsOneWidget);
-    expect(find.byType(FilterWidget), findsOneWidget);
+    expect(find.byType(FilterWidget), findsNWidgets(2));
     expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -192,7 +192,7 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(ProductTableWidget), findsWidgets);
     expect(find.byType(SearchWidget), findsOneWidget);
-    expect(find.byType(FilterWidget), findsOneWidget);
+    expect(find.byType(FilterWidget), findsNWidgets(2));
     expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -207,7 +207,7 @@ void main() {
       shell: true,
     );
     expect(find.byType(SearchWidget), findsOneWidget);
-    expect(find.byType(FilterWidget), findsOneWidget);
+    expect(find.byType(FilterWidget), findsNWidgets(2));
     expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -281,6 +281,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('warehouse filter selects products and All resets it', (
+    tester,
+  ) async {
+    seedProductLookups();
+    final products = twoProducts();
+    products.first['warehouse'] = {'id': 1, 'name': 'Main'};
+    final controller = await pumpProductScreen(
+      tester,
+      service: FakeProductService(products),
+    );
+    await tester.tap(find.widgetWithText(FilterWidget, 'Warehouse'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Main'));
+    await tester.pumpAndSettle();
+    expect(controller.filteredItems.map((item) => item['name']), ['Water']);
+    await tester.tap(find.widgetWithText(FilterWidget, 'Main'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'All'));
+    await tester.pumpAndSettle();
+    expect(controller.filteredItems, hasLength(2));
+  });
+
   testWidgets('category sheet and search use dark surfaces', (tester) async {
     await pumpProductScreen(
       tester,
@@ -304,7 +326,7 @@ void main() {
         theme.cardColor,
       ),
     );
-    await tester.tap(find.byType(FilterWidget));
+    await tester.tap(find.widgetWithText(FilterWidget, 'Category'));
     await tester.pumpAndSettle();
 
     final title = find.text('Filter by Category');
@@ -344,7 +366,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final handle = tester.ensureSemantics();
-    final filterSemantics = tester.getSemantics(find.byType(FilterWidget));
+    final filterSemantics = tester.getSemantics(
+      find.widgetWithText(FilterWidget, 'Category'),
+    );
     expect(filterSemantics.flagsCollection.isButton, isTrue);
     expect(filterSemantics.label, isNotEmpty);
     handle.dispose();
@@ -529,11 +553,8 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: detail,
-          matching: find.text('No description available.'),
-        ),
-        findsOneWidget,
+        find.descendant(of: detail, matching: find.text('Description')),
+        findsNothing,
       );
       expect(
         find.descendant(of: detail, matching: find.byType(AppCachedImage)),

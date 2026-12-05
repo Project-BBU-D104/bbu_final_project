@@ -161,6 +161,7 @@ class AppPages {
     GetPage(
       name: AppRoutes.productCardDetail,
       page: () => ProductCardDetailWidget(),
+      binding: ProductBinding(),
     ),
     GetPage(name: AppRoutes.purchaseDetail, page: () => PurchaseDetailWidget()),
     GetPage(

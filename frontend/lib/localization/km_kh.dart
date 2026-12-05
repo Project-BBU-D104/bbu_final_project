@@ -687,6 +687,7 @@ const Map<String, String> kmKH = {
       'គ្មានផលិតផលត្រូវនឹងតម្រងដែលបានជ្រើសរើស',
   'No products available': 'គ្មានផលិតផលទេ',
   'Clear filters': 'សម្អាតតម្រង',
+  'Filter by Warehouse': 'ត្រងតាមឃ្លាំង',
   'Filter by Category': 'ត្រងតាមប្រភេទផលិតផល',
   'Scan Barcode': 'ស្កេនបារកូដ',
   'Product Information': 'ព័ត៌មានផលិតផល',

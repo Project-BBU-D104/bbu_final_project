@@ -1,3 +1,4 @@
+import 'package:frontend/screen/supplier/widgets/supplier_contact_link.dart';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +88,16 @@ void main() {
       size: const Size(900, 900),
     );
     expect(find.byType(SupplierCardWidget), findsNWidgets(2));
+    expect(
+      find.widgetWithText(SupplierContactLink, '012345678'),
+      findsNWidgets(2),
+    );
+    expect(
+      find.widgetWithText(SupplierContactLink, 'supplier@example.com'),
+      findsNWidgets(2),
+    );
+    expect(find.byIcon(Icons.phone_outlined), findsNothing);
+    expect(find.byIcon(Icons.email_outlined), findsNothing);
     expect(find.byType(SupplierTableWidget), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Add Supplier'), findsOneWidget);
     await pumpSupplierHost(
@@ -159,7 +170,7 @@ void main() {
     expect(Get.arguments, same(supplier));
     expect(Get.find<SupplierController>(), same(c));
     expect(
-      find.widgetWithText(OutlinedButton, 'Call supplier'),
+      find.widgetWithText(SupplierContactLink, supplier.phone),
       findsOneWidget,
     );
   });
