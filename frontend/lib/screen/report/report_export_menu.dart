@@ -26,10 +26,12 @@ class ReportExportMenu extends StatefulWidget {
     super.key,
     required this.buildData,
     this.enabled = true,
+    this.choosePdfOrientation = false,
   });
 
   final ReportExportData Function() buildData;
   final bool enabled;
+  final bool choosePdfOrientation;
 
   @override
   State<ReportExportMenu> createState() => _ReportExportMenuState();
@@ -47,9 +49,39 @@ class _ReportExportMenuState extends State<ReportExportMenu> {
       );
       return;
     }
-    final format = data.headers.length >= 6
+    var format = data.headers.length >= 6
         ? PdfPageFormat.a4.landscape
         : PdfPageFormat.a4;
+    if (action == 'pdf' && widget.choosePdfOrientation) {
+      final selected = await showDialog<PdfPageFormat>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('PDF Orientation'.tr),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, PdfPageFormat.a4),
+              child: ListTile(
+                leading: const Icon(Icons.crop_portrait),
+                title: Text('Portrait'.tr),
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, PdfPageFormat.a4.landscape),
+              child: ListTile(
+                leading: const Icon(Icons.crop_landscape),
+                title: Text('Landscape'.tr),
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: Text('Cancel'.tr),
+            ),
+          ],
+        ),
+      );
+      if (selected == null || !mounted) return;
+      format = selected;
+    }
     if (action == 'preview') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(

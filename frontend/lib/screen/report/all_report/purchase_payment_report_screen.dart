@@ -11,6 +11,7 @@ import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_section_card.dart';
 import 'package:frontend/ui/app_table.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -160,14 +161,6 @@ class _PurchasePaymentReportScreenState
     ],
   );
 
-  String _currencyLabel(Map<String, dynamic> payment) {
-    final currency = payment['currency'];
-    if (currency is! Map) return 'Unknown currency'.tr;
-    final symbol = currency['symbol']?.toString().trim() ?? '';
-    final name = currency['name']?.toString().trim() ?? '';
-    return symbol.isNotEmpty ? '$symbol $name'.trim() : name;
-  }
-
   Widget _buildChart() => ReportMoneyChart(
     title: 'Purchase Payment Chart',
     emptyMessage: 'No completed payments found',
@@ -200,13 +193,6 @@ class _PurchasePaymentReportScreenState
           title: 'Payment No',
           builder: (context, payment) =>
               AppTableColumn.value(context, payment['payment_no']?.toString()),
-        ),
-        AppTableColumn(
-          title: 'Supplier',
-          builder: (context, payment) => AppTableColumn.value(
-            context,
-            _relationValue(payment['supplier'], 'name'),
-          ),
         ),
         AppTableColumn(
           title: 'Invoice',
@@ -250,24 +236,24 @@ class _PurchasePaymentReportScreenState
         '${'Purchase Payment Report'.tr} ${_dateFormat.format(_startDate)} - ${_dateFormat.format(_endDate)}',
     headers: [
       'Payment No',
-      'Supplier',
       'Invoice',
       'Payment Type',
       'Date',
       'Amount',
-      'Currency',
       'Status',
     ].map((s) => s.tr).toList(),
     rows: [
       for (final payment in _filteredPayments)
         [
           payment['payment_no'] ?? '',
-          _relationValue(payment['supplier'], 'name'),
           _relationValue(payment['purchase'], 'invoice_no'),
           _relationValue(payment['payment_type'], 'name'),
           paymentDateText(payment['payment_date']),
-          _amount(payment),
-          _currencyLabel(payment),
+          ExportMoney(
+            _amount(payment)!,
+            reportMoneyCurrency(payment['currency'])['symbol']!,
+            reportMoneyCurrency(payment['currency'])['code']!,
+          ),
           paymentStatusLabel(payment['status']?.toString()),
         ],
     ],
@@ -279,7 +265,13 @@ class _PurchasePaymentReportScreenState
       title: 'Purchase Payment Report',
       showRefresh: true,
       onRefresh: _loadPayments,
-      actions: [ReportExportMenu(buildData: _exportData, enabled: !_loading)],
+      actions: [
+        ReportExportMenu(
+          buildData: _exportData,
+          enabled: !_loading,
+          choosePdfOrientation: true,
+        ),
+      ],
     ),
     body: AppPage(
       child: _loading

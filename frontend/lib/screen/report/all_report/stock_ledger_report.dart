@@ -527,7 +527,6 @@ class _StockLedgerReportState extends State<StockLedgerReport> {
       'Reference',
       'In',
       'Out',
-      'Unit',
       'Note',
     ].map((s) => s.tr).toList(),
     notes: [
@@ -542,9 +541,18 @@ class _StockLedgerReportState extends State<StockLedgerReport> {
           entry['warehouse'],
           (entry['type'] as String).tr,
           entry['reference'],
-          entry['incoming'],
-          entry['outgoing'],
-          entry['unit'],
+          (entry['incoming'] as num) > 0
+              ? _quantityText(
+                  (entry['incoming'] as num).toInt().toDouble(),
+                  entry['unit'] as String,
+                )
+              : '0',
+          (entry['outgoing'] as num) > 0
+              ? _quantityText(
+                  (entry['outgoing'] as num).toInt().toDouble(),
+                  entry['unit'] as String,
+                )
+              : '0',
           entry['note'],
         ],
     ],
@@ -572,15 +580,6 @@ class _StockLedgerReportState extends State<StockLedgerReport> {
                       const SizedBox(height: AppSpacing.lg),
                       _buildVisibilityOptions(),
                     ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppSectionCard(
-                  child: Text(
-                    'Sales movement warehouse is unavailable from the API; '
-                            'transfer entries are shown as separate warehouse out/in '
-                            'movements. No running balance is shown.'
-                        .tr,
                   ),
                 ),
 

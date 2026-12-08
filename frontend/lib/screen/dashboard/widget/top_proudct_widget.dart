@@ -25,17 +25,6 @@ class TopProudctWidget extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: theme.colorScheme.primary.withValues(
-                          alpha: 0.12,
-                        ),
-                        child: Text(
-                          '${i + 1}',
-                          style: TextStyle(color: theme.colorScheme.primary),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,10 +45,6 @@ class TopProudctWidget extends StatelessWidget {
                                 ),
                                 Text(
                                   '${'Revenue'.tr}: ${money.format(num.tryParse(products[i]['total_revenue']?.toString() ?? '') ?? 0)}',
-                                ),
-                                Text(
-                                  '${'ID'.tr}: ${products[i]['product_id'] ?? '-'}',
-                                  style: theme.textTheme.bodySmall,
                                 ),
                               ],
                             ),

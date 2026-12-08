@@ -280,7 +280,13 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen>
       title: 'Purchase Report',
       showRefresh: true,
       onRefresh: _loadPurchases,
-      actions: [ReportExportMenu(buildData: _exportData, enabled: !_loading)],
+      actions: [
+        ReportExportMenu(
+          buildData: _exportData,
+          enabled: !_loading,
+          choosePdfOrientation: true,
+        ),
+      ],
     ),
     body: AppPage(
       child: _loading

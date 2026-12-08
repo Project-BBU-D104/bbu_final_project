@@ -11,6 +11,7 @@ import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_section_card.dart';
 import 'package:frontend/ui/app_table.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -193,13 +194,6 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen>
           ),
         ),
         AppTableColumn(
-          title: 'Customer',
-          builder: (context, payment) => AppTableColumn.value(
-            context,
-            saleMap(saleMap(payment['sale'])['customer'])['name']?.toString(),
-          ),
-        ),
-        AppTableColumn(
           title: 'Amount',
           builder: (context, payment) => Text(
             formatSaleAmount(
@@ -238,7 +232,6 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen>
         '${'Sale Payment Report'.tr} ${_dateFormat.format(_startDate)} - ${_dateFormat.format(_endDate)}',
     headers: [
       'Invoice',
-      'Customer',
       'Amount',
       'Method',
       'Reference',
@@ -248,8 +241,11 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen>
       for (final payment in _filteredPayments)
         [
           saleMap(payment['sale'])['invoice_no'] ?? '',
-          saleMap(saleMap(payment['sale'])['customer'])['name'] ?? '',
-          _paymentAmount(payment),
+          ExportMoney(
+            _paymentAmount(payment)!,
+            reportMoneyCurrency(payment['sale'])['symbol']!,
+            reportMoneyCurrency(payment['sale'])['code']!,
+          ),
           payment['payment_method'] ?? '',
           payment['reference_no'] ?? '',
           formatSaleDate(payment['payment_date']),
@@ -264,7 +260,13 @@ class _SalePaymentReportScreenState extends State<SalePaymentReportScreen>
       showRefresh: true,
       onRefresh: _loadPayments,
       onBack: () => Navigator.pop(context),
-      actions: [ReportExportMenu(buildData: _exportData, enabled: !_loading)],
+      actions: [
+        ReportExportMenu(
+          buildData: _exportData,
+          enabled: !_loading,
+          choosePdfOrientation: true,
+        ),
+      ],
     ),
     body: AppPage(
       child: _loading

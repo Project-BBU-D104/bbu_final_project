@@ -54,17 +54,17 @@ class ReportController extends GetxController {
         },
       ],
     },
-    {
-      "title": "Profit and Loss Report",
-      "items": [
-        {
-          "title": "Profit and Loss Report",
-          "subtitle": "Profit and Loss Report",
-          "icon": Icons.insights_outlined,
-          "route": AppRoutes.profitAndLossReport,
-        },
-      ],
-    },
+    // {
+    //   "title": "Profit and Loss Report",
+    //   "items": [
+    //     {
+    //       "title": "Profit and Loss Report",
+    //       "subtitle": "Profit and Loss Report",
+    //       "icon": Icons.insights_outlined,
+    //       "route": AppRoutes.profitAndLossReport,
+    //     },
+    //   ],
+    // },
   ];
 
   @override

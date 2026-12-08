@@ -6,6 +6,19 @@ import 'package:pdf/pdf.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('renders Khmer clusters as shaped images in PDF table cells', () async {
+    final bytes = await ExportService.generatePdf(
+      title: 'Stock Ledger',
+      headers: const ['Warehouse'],
+      rows: const [
+        ['ឃ្លាំងភ្នំពេញ'],
+      ],
+    );
+    final content = String.fromCharCodes(bytes);
+    // The report includes its logo plus the Flutter-shaped Khmer cell.
+    expect(RegExp(r'/Subtype\s*/Image').allMatches(content).length,
+        greaterThanOrEqualTo(2));
+  });
   test('saved currency cells retain numeric values and currency symbols', () {
     final workbook = ExportService.buildExcelWorkbook(
       title: 'Sales Report',

@@ -17,7 +17,7 @@ DEFAULT_DATA = {
     ],
     PaymentType: [
         {"name": name, "description": f"{name} payment"}
-        for name in ("Cash", "Bank Transfer", "ABA Bank", "ACLEDA Bank", "Credit Card", "Wing", "Cheque", "QR Payment")
+        for name in ("Cash", "Bank Transfer", "ABA Bank", "ACLEDA Bank" , "Wing" )
     ],
     Warehouse:[
         { "name": "ទីទីម៉ាត ផ្លូវ 60","reference_no": "WH001", "location": "30 street siem reap", "note":"this is warehost 30 street"}

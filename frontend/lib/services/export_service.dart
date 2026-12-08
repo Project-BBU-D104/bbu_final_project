@@ -1,5 +1,7 @@
 import 'package:frontend/utils/currency_formatter.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show rootBundle, FontLoader;
+import 'package:flutter/painting.dart' as flutter;
+import 'dart:ui' as ui;
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -14,6 +16,54 @@ import 'package:printing/printing.dart';
 import 'package:frontend/widget/letter_head_widget.dart';
 
 class ExportService {
+  static final _khmerPattern = RegExp(r'[\u1780-\u17ff\u19e0-\u19ff]');
+  static Future<void>? _khmerFontReady;
+
+  // Flutter shapes Khmer clusters; plain PDF text does not apply the font's
+  // OpenType substitutions. Rasterize only Khmer cells at print resolution.
+  static Future<pw.Widget> _shapedPdfText(
+    String text, {
+    required double maxWidth,
+    double fontSize = 10,
+    bool header = false,
+  }) async {
+    _khmerFontReady ??= (FontLoader('ReportKhmer')
+          ..addFont(rootBundle.load('fonts/NotoSansKhmer.ttf')))
+        .load();
+    await _khmerFontReady;
+    final painter = flutter.TextPainter(
+      text: flutter.TextSpan(
+        text: text,
+        style: flutter.TextStyle(
+          fontFamily: 'ReportKhmer',
+          fontSize: fontSize,
+          color: header ? const ui.Color(0xffffffff) : const ui.Color(0xff000000),
+          fontWeight: header ? flutter.FontWeight.bold : flutter.FontWeight.normal,
+        ),
+      ),
+      textDirection: ui.TextDirection.ltr,
+    )..layout(maxWidth: maxWidth);
+    const scale = 3.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder)..scale(scale);
+    painter.paint(canvas, ui.Offset.zero);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      (painter.width * scale).ceil().clamp(1, 100000),
+      (painter.height * scale).ceil().clamp(1, 100000),
+    );
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final result = pw.Image(
+      pw.MemoryImage(bytes!.buffer.asUint8List()),
+      width: painter.width,
+      height: painter.height,
+    );
+    image.dispose();
+    picture.dispose();
+    painter.dispose();
+    return result;
+  }
+
   // ==========================================
   // 1. EXPORT EXCEL
   // ==========================================
@@ -114,7 +164,7 @@ class ExportService {
     LetterHeadData letterhead = defaultLetterHead,
     double? summaryTotal,
   }) async {
-    final hasKhmer = RegExp(r'[\u1780-\u17ff]').hasMatch(
+    final hasKhmer = _khmerPattern.hasMatch(
       [title, ...notes, ...headers, ...rows.expand((row) => row)].join(' '),
     );
     final khmerFont = hasKhmer
@@ -134,6 +184,33 @@ class ExportService {
       title: title,
       data: letterhead,
     );
+    final contentWidth = (pageFormat ?? PdfPageFormat.a4).width - 50;
+    final cellWidth = (contentWidth / (headers.isEmpty ? 1 : headers.length) - 16).clamp(20.0, contentWidth);
+    final pdfHeaders = <dynamic>[
+      for (final header in headers)
+        if (_khmerPattern.hasMatch(header))
+          await _shapedPdfText(header, maxWidth: cellWidth, header: true)
+        else
+          header,
+    ];
+    final pdfRows = <List<dynamic>>[];
+    for (final row in rows) {
+      final cells = <dynamic>[];
+      for (final value in row) {
+        final text = _pdfCellText(value);
+        cells.add(_khmerPattern.hasMatch(text)
+            ? await _shapedPdfText(text, maxWidth: cellWidth)
+            : text);
+      }
+      pdfRows.add(cells);
+    }
+    final pdfNotes = <pw.Widget>[
+      for (final note in notes)
+        if (_khmerPattern.hasMatch(note))
+          await _shapedPdfText(note, maxWidth: contentWidth, fontSize: 9)
+        else
+          pw.Text(note, style: const pw.TextStyle(fontSize: 9)),
+    ];
 
     pdf.addPage(
       pw.MultiPage(
@@ -160,15 +237,15 @@ class ExportService {
         // PDF CONTENT
         build: (context) {
           return [
-            for (final note in notes)
+            for (final note in pdfNotes)
               pw.Padding(
                 padding: const pw.EdgeInsets.only(bottom: 8),
-                child: pw.Text(note, style: const pw.TextStyle(fontSize: 9)),
+                child: note,
               ),
             pw.TableHelper.fromTextArray(
-              headers: headers,
+              headers: pdfHeaders,
 
-              data: rows.map((row) => row.map(_pdfCellText).toList()).toList(),
+              data: pdfRows,
 
               headerStyle: pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
