@@ -149,30 +149,6 @@ void main() {
     expect(Get.currentRoute, '/other');
   });
 
-  testWidgets('stock edit keeps committed quantity when readback fails', (
-    tester,
-  ) async {
-    final context = await host(tester);
-    final service = stock.FakeWarehouseStockService();
-    final c = WarehouseStockController(
-      service: service,
-      onStockChanged: () async {},
-    );
-    addTearDown(c.onDelete.call);
-    c.onClearWarehouseStock();
-    c.warehouseStockList.assignAll([stock.warehouseStockJson(1, qty: 10)]);
-    c.editingStockId.value = 1;
-    c.selectedWarehouse.value = '1';
-    (c.productRows.single['product'] as RxnString).value = '1';
-    (c.productRows.single['qty'] as TextEditingController).text = '7';
-    service.failRead = true;
-    await c.onUpdateWarehouseStock(1, context);
-    expect(service.updateCalls, 1);
-    expect(c.warehouseStockList.single['qty'], 7);
-    expect(c.formError.value, isEmpty);
-    expect(c.loadError.value, isNotEmpty);
-  });
-
   for (final warehouseStock in [false, true]) {
     testWidgets(
       'delete opens one confirmation for warehouseStock=$warehouseStock',
@@ -225,8 +201,7 @@ void main() {
     addTearDown(c.onDelete.call);
     c.onClearWarehouseStock();
     c.selectedWarehouse.value = '1';
-    (c.productRows.single['product'] as RxnString).value = '1';
-    (c.productRows.single['qty'] as TextEditingController).text = '3';
+    c.productRows.single.value = '1';
     final saving = c.onSaveWarehouseStock(formContext);
     await tester.pump();
     await c.onSaveWarehouseStock(formContext);

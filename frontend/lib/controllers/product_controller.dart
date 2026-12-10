@@ -8,6 +8,7 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/product/widget/add_product_widget.dart';
 import 'package:frontend/screen/product/widget/edit_product_widget.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/product_service.dart';
 import 'package:frontend/utils/barcode_utils.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
@@ -337,7 +338,9 @@ class ProductController extends GetxController {
       // Clear textfields
       clearProducts();
     } catch (e) {
-      formError.value = 'Could not save product. Please try again.'.tr;
+      formError.value = e is ApiException && e.statusCode < 500
+          ? e.message
+          : 'Could not save product. Please try again.'.tr;
     } finally {
       isSaving.value = false;
     }
@@ -374,10 +377,6 @@ class ProductController extends GetxController {
           ? product["currency"]["id"].toString()
           : product["currency"].toString();
 
-      selectedWarehouse.value = product["warehouse"] is Map
-          ? product["warehouse"]["id"].toString()
-          : null;
-
       _showForm(context, EditProductWidget(productId: productId));
     } catch (e) {
       ToastWidget.show(
@@ -406,9 +405,6 @@ class ProductController extends GetxController {
         "sale_price": productSalePriceController.text.trim(),
         "description": productDescriptionController.text.trim(),
         "photo": productPhotoController.text,
-        "warehouse_id": selectedWarehouse.value == null
-            ? null
-            : int.parse(selectedWarehouse.value!),
       };
 
       await service.updateProduct(productId, data);
@@ -428,7 +424,9 @@ class ProductController extends GetxController {
         type: ToastType.success,
       );
     } catch (e) {
-      formError.value = 'Could not save product. Please try again.'.tr;
+      formError.value = e is ApiException && e.statusCode < 500
+          ? e.message
+          : 'Could not save product. Please try again.'.tr;
     } finally {
       isSaving.value = false;
     }

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:frontend/controllers/warehouse_stock_controller.dart';
+import 'package:frontend/routes/app_routes.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:frontend/screen/stock/warehouse_stock/warehouse_stock_screen.dart';
 import 'package:frontend/ui/app_table.dart';
 import 'package:frontend/ui/app_list_card.dart';
@@ -18,6 +20,82 @@ void main() {
   tearDownAll(() => locator.reset());
   setUp(() => dotenv.testLoad(fileInput: 'API_URL=http://localhost'));
   tearDown(() => Get.reset());
+  for (final width in [390.0, 1024.0]) {
+    testWidgets('stock actions at $width use recorded workflows', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final s = FakeWarehouseStockService()
+        ..rows = [
+          warehouseStockJson(1),
+          warehouseStockJson(2, productId: 2, qty: 0),
+        ];
+      Get.put(WarehouseStockController(service: s));
+      await tester.pumpWidget(
+        GetMaterialApp(
+          initialRoute: AppRoutes.warehouseStock,
+          getPages: [
+            GetPage(
+              name: AppRoutes.warehouseStock,
+              page: WarehouseStockScreen.new,
+            ),
+            GetPage(
+              name: AppRoutes.stockTransfer,
+              page: () => const Scaffold(),
+            ),
+            GetPage(
+              name: AppRoutes.stockAdjustment,
+              page: () => const Scaffold(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final (label, route) in [
+        ('Stock Transfer', AppRoutes.stockTransfer),
+        ('Stock Adjustment', AppRoutes.stockAdjustment),
+      ]) {
+        await tester.tap(find.byTooltip('Actions').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Delete'), findsNothing);
+        expect(find.text('Edit'), findsNothing);
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(Get.currentRoute, route);
+        Get.back();
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Actions').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
+    });
+  }
+
+  testWidgets('stock delete confirms and displays a stale-balance conflict', (
+    tester,
+  ) async {
+    const detail = 'This assignment still has 3 units.';
+    final s = FakeWarehouseStockService()
+      ..rows = [warehouseStockJson(1, qty: 0)]
+      ..deleteError = ApiException(409, detail);
+    final c = Get.put(WarehouseStockController(service: s));
+    await tester.pumpWidget(GetMaterialApp(home: WarehouseStockScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(s.deleteCalls, 0);
+    await tester.tap(find.text('Ok'));
+    await tester.pumpAndSettle();
+    expect(s.deleteCalls, 1);
+    expect(find.text(detail), findsOneWidget);
+    expect(find.text('Product 1'), findsOneWidget);
+    expect(c.warehouseStockList.single['id'], 1);
+  });
   testWidgets('stock list retains rows with retry after refresh failure', (
     tester,
   ) async {

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 /// Reactive form-state for one purchase_items row (product_id, qty, cost_price).
 class PurchaseItemForm {
   final id = UniqueKey();
+  static final _wholeQuantity = RegExp(r'^\+?\d+(?:\.0*)?$');
 
   // Selected product — adjust type to your Product model if you have one.
   // Assumed shape here matches your other lists: Map<String, dynamic> with 'id'.
@@ -17,6 +18,13 @@ class PurchaseItemForm {
 
   double get subtotal => qty.value * cost.value;
   ({int productId, double cost, double qty, double subtotal})? savedLine;
+
+  bool get hasValidQuantity {
+    final value = qty.value;
+    return value.isFinite &&
+        value > 0 &&
+        _wholeQuantity.hasMatch(qtyCtrl.text.trim());
+  }
 
   PurchaseItemForm() {
     qtyCtrl.addListener(() {

@@ -1,5 +1,4 @@
 from sqlmodel import SQLModel
-from typing import Optional
 from pydantic import field_validator
 from app.schemas.product.product import ProductSimple
 
@@ -14,8 +13,8 @@ class PurchaseItemCreate(SQLModel):
     @field_validator("qty")
     @classmethod
     def whole_units_only(cls, value: Decimal) -> Decimal:
-        if value != value.to_integral_value():
-            raise ValueError("Quantity must be a whole number.")
+        if value <= 0 or value != value.to_integral_value():
+            raise ValueError("Quantity must be a positive whole number.")
         return value
 
 class PurchaseItemRead(SQLModel):

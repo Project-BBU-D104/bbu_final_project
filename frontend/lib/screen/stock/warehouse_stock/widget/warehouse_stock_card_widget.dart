@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:frontend/controllers/warehouse_stock_controller.dart';
+import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/ui/app_list_card.dart';
 
 String stockRelationLabel(Map<String, dynamic> stock, String relation) {
@@ -21,17 +22,25 @@ class WarehouseStockActions extends StatelessWidget {
     return Obx(
       () => PopupMenuButton<String>(
         tooltip: 'Actions'.tr,
-        enabled: id != null && !c.isSaving.value && !c.isOpeningEdit.value,
+        enabled: !c.isSaving.value,
         onSelected: (action) {
-          if (action == 'edit') {
-            c.editWarehouseStock(context, id!);
+          if (action == 'delete') {
+            if (id != null) c.onDeleteWarehouseStock(id, context);
           } else {
-            c.onDeleteWarehouseStock(id!, context);
+            Get.toNamed(action);
           }
         },
         itemBuilder: (_) => [
-          PopupMenuItem(value: 'edit', child: Text('Edit'.tr)),
-          PopupMenuItem(value: 'delete', child: Text('Delete'.tr)),
+          PopupMenuItem(
+            value: AppRoutes.stockTransfer,
+            child: Text('Stock Transfer'.tr),
+          ),
+          PopupMenuItem(
+            value: AppRoutes.stockAdjustment,
+            child: Text('Stock Adjustment'.tr),
+          ),
+          if (id != null && stock['qty'] == 0)
+            PopupMenuItem(value: 'delete', child: Text('Delete'.tr)),
         ],
       ),
     );

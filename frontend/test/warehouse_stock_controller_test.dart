@@ -18,28 +18,12 @@ void main() {
     final c = WarehouseStockController(service: s);
     c.onClearWarehouseStock();
     c.selectedWarehouse.value = '1';
-    (c.productRows.first['product'] as RxnString).value = '1';
-    for (final qty in ['', '-1', '1.5']) {
-      (c.productRows.first['qty'] as TextEditingController).text = qty;
-      expect(c.validateDraft(), false);
-    }
-    (c.productRows.first['qty'] as TextEditingController).text = '0';
+    c.productRows.first.value = '1';
     expect(c.validateDraft(), true);
     c.addProductRow();
-    (c.productRows.last['product'] as RxnString).value = '1';
-    (c.productRows.last['qty'] as TextEditingController).text = '2';
+    c.productRows.last.value = '1';
     expect(c.validateDraft(), false);
     expect(s.createCalls, 0);
-    c.onClose();
-  });
-  test('stock edit cannot submit more than one row', () {
-    final c = WarehouseStockController();
-    c.onClearWarehouseStock();
-    c.addProductRow();
-    c.editingStockId.value = 1;
-    expect(c.validateDraft(), false);
-    c.addProductRow();
-    expect(c.productRows.length, 2);
     c.onClose();
   });
   test('stock query survives refresh with nullable relations', () async {
@@ -57,19 +41,6 @@ void main() {
     c.onClose();
   });
 
-  test('row reset and close dispose without double disposal', () {
-    final c = WarehouseStockController(service: FakeWarehouseStockService());
-    c.onClearWarehouseStock();
-    c.addProductRow();
-    final removed = c.productRows.last['qty'] as TextEditingController;
-    c.removeProductRow(1);
-    expect(() => removed.addListener(() {}), throwsFlutterError);
-    final reset = c.productRows.single['qty'] as TextEditingController;
-    c.onClearWarehouseStock();
-    expect(() => reset.addListener(() {}), throwsFlutterError);
-    expect(c.productRows.length, 1);
-    c.onClose();
-  });
   test('read-model refresh never creates missing controllers', () async {
     final c = WarehouseStockController(service: FakeWarehouseStockService());
     await c.refreshStockReadModels();
@@ -115,8 +86,7 @@ void main() {
       );
       c.onClearWarehouseStock();
       c.selectedWarehouse.value = '1';
-      (c.productRows.single['product'] as RxnString).value = '1';
-      (c.productRows.single['qty'] as TextEditingController).text = '0';
+      c.productRows.single.value = '1';
       late BuildContext context;
       await tester.pumpWidget(
         MaterialApp(
@@ -152,8 +122,7 @@ void main() {
     c.selectedWarehouse.value = '1';
     c.addProductRow();
     for (var i = 0; i < c.productRows.length; i++) {
-      (c.productRows[i]['product'] as RxnString).value = '${i + 1}';
-      (c.productRows[i]['qty'] as TextEditingController).text = '2';
+      c.productRows[i].value = '${i + 1}';
     }
     late BuildContext context;
     await tester.pumpWidget(
@@ -196,7 +165,8 @@ void main() {
   testWidgets('delete stock stays on list and suppresses stale list response', (
     tester,
   ) async {
-    final s = FakeWarehouseStockService();
+    final s = FakeWarehouseStockService()
+      ..rows = [warehouseStockJson(1, qty: 0)];
     final c = Get.put(WarehouseStockController(service: s));
     late BuildContext context;
     await tester.pumpWidget(
@@ -232,33 +202,5 @@ void main() {
     expect(s.deleteCalls, 1);
     expect(c.warehouseStockList, isEmpty);
     expect(Get.currentRoute, '/warehouse-stock');
-  });
-  testWidgets('late edit after navigation does not open a form', (
-    tester,
-  ) async {
-    final s = FakeWarehouseStockService()..detailGate = Completer();
-    final c = Get.put(WarehouseStockController(service: s));
-    late BuildContext context;
-    await tester.pumpWidget(
-      GetMaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (value) {
-              context = value;
-              return const Text('list');
-            },
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final opening = c.editWarehouseStock(context, 1);
-    Get.to(() => const Scaffold(body: Text('destination')));
-    await tester.pumpAndSettle();
-    s.detailGate!.complete(warehouseStockJson(1));
-    await opening;
-    await tester.pumpAndSettle();
-    expect(find.text('destination'), findsOneWidget);
-    expect(c.editingStockId.value, isNull);
   });
 }

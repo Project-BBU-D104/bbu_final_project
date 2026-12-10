@@ -111,12 +111,9 @@ class PurchaseItemRowWidget extends StatelessWidget {
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
-                      validator: (value) {
-                        final qty = double.tryParse(value ?? '');
-                        return qty == null || qty <= 0
-                            ? 'Enter a quantity greater than zero'.tr
-                            : null;
-                      },
+                      validator: (_) => item.hasValidQuantity
+                          ? null
+                          : 'Enter a whole quantity greater than zero'.tr,
                     ),
                   ),
                   const SizedBox(width: 8),

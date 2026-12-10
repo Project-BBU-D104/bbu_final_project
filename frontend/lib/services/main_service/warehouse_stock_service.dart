@@ -10,14 +10,6 @@ class WarehouseStockService {
     return await _api.get(endpoint);
   }
 
-  /// GET Get Warehouse Stock
-  Future<dynamic> getWarehouseStockById(int id) async {
-    return await _api.getById(
-      endpoint,
-      id.toString(),
-    );
-  }
-
   Future<dynamic> getProductStock({
     required int warehouseId,
     required int productId,
@@ -28,32 +20,12 @@ class WarehouseStockService {
   }
 
   /// Create Warehouse Stock
-  Future<dynamic> createWarehouseStock(
-    Map<String, dynamic> data,
-  ) async {
-    return await _api.post(
-      endpoint,
-      data,
-    );
-  }
-
-  /// UPDATE Warehouse Stock
-  Future<dynamic> updateWarehouseStock(
-    int id,
-    Map<String, dynamic> data,
-  ) async {
-    return await _api.put(
-      endpoint,
-      id.toString(),
-      data,
-    );
+  Future<dynamic> createWarehouseStock(Map<String, dynamic> data) async {
+    return await _api.post(endpoint, data);
   }
 
   /// DELETE Warehouse Stock
   Future<dynamic> deleteWarehouseStock(int id) async {
-    return await _api.delete(
-      endpoint,
-      id.toString(),
-    );
+    return await _api.delete(endpoint, id.toString());
   }
 }

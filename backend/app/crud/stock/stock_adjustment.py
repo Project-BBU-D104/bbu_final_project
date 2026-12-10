@@ -37,66 +37,36 @@ def generate_reference_no(session: Session) -> str:
 
     return f"SDJ{last_number + 1:04d}"
 
-def create_stock_adjustment(
-    session: Session,
-    stock_adjustment: StockAdjustmentCreate,
-):
-    if not stock_adjustment.reference_no:
-        stock_adjustment.reference_no = generate_reference_no(session)
+def _adjustment_delta(adjustment_type: str, qty: int) -> int:
+    if qty <= 0:
+        raise HTTPException(400, "Quantity must be a positive whole number.")
+    if adjustment_type == "increase":
+        return qty
+    if adjustment_type == "decrease":
+        return -qty
+    raise HTTPException(400, "Invalid adjustment type.")
 
-    # Get current warehouse stock
-    stock = get_stock_by_product_and_warehouse(
-        session,
-        stock_adjustment.warehouse_id,
-        stock_adjustment.product_id,
-    )
 
-    previous_qty = stock.qty
-
-    # Calculate new quantity
-    if stock_adjustment.adjustment_type == "increase":
-        new_qty = previous_qty + stock_adjustment.qty
-
-    elif stock_adjustment.adjustment_type == "decrease":
-
-        if stock_adjustment.qty > previous_qty:
-            raise HTTPException(
-                status_code=400,
-                detail="Insufficient stock."
-            )
-
-        new_qty = previous_qty - stock_adjustment.qty
-
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid adjustment type."
+def create_stock_adjustment(session: Session, stock_adjustment: StockAdjustmentCreate):
+    try:
+        stock = get_stock_by_product_and_warehouse(
+            session, stock_adjustment.warehouse_id, stock_adjustment.product_id, lock=True,
         )
+        new_qty = stock.qty + _adjustment_delta(stock_adjustment.adjustment_type, stock_adjustment.qty)
+        if new_qty < 0:
+            raise HTTPException(400, "Insufficient stock.")
 
-    # Update warehouse stock
-    stock.qty = new_qty
-
-    # Create adjustment history
-    db_stock_adjustment = StockAdjustment(
-        product_id=stock_adjustment.product_id,
-        warehouse_id=stock_adjustment.warehouse_id,
-        user_id=stock_adjustment.user_id,
-        adjustment_type=stock_adjustment.adjustment_type,
-        previous_qty=previous_qty,
-        qty=stock_adjustment.qty,
-        new_qty=new_qty,
-        reason=stock_adjustment.reason,
-        reference_no=stock_adjustment.reference_no,
-    )
-
-    session.add(db_stock_adjustment)
-    session.add(stock)
-
-    session.commit()
-
-    session.refresh(db_stock_adjustment)
-
-    return db_stock_adjustment
+        data = stock_adjustment.model_dump()
+        data["reference_no"] = data["reference_no"] or generate_reference_no(session)
+        adjustment = StockAdjustment(**data, previous_qty=stock.qty, new_qty=new_qty)
+        stock.qty = new_qty
+        session.add(adjustment)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(adjustment)
+    return adjustment
 
 def get_all_stock_adjustments(session: Session):
     statement = select(StockAdjustment).options(*_stock_adjustment_options())
@@ -111,182 +81,76 @@ def get_stock_adjustments(session: Session, stock_adjustment_id: int):
     return session.exec(statement).first()
 
 def update_stock_adjustment(
-    session: Session,
-    stock_adjustment_id: int,
-    stock_adjustment: StockAdjustmentUpdate,
+    session: Session, stock_adjustment_id: int, stock_adjustment: StockAdjustmentUpdate,
 ):
-    db_stock_adjustment = session.get(
-        StockAdjustment,
-        stock_adjustment_id,
-    )
-
-    if db_stock_adjustment is None:
-        return None
-
-    old_stock = get_stock_by_product_and_warehouse(
-        session,
-        db_stock_adjustment.warehouse_id,
-        db_stock_adjustment.product_id,
-    )
-
-    if old_stock is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Old warehouse stock not found."
+    try:
+        adjustment = session.get(
+            StockAdjustment, stock_adjustment_id, with_for_update=True, populate_existing=True,
         )
+        if adjustment is None:
+            return None
 
-    if db_stock_adjustment.adjustment_type == "increase":
-        old_stock.qty -= db_stock_adjustment.qty
+        data = stock_adjustment.model_dump(exclude_none=True)
+        if (data.get("warehouse_id", adjustment.warehouse_id),
+            data.get("product_id", adjustment.product_id)) != (
+            adjustment.warehouse_id, adjustment.product_id,
+        ):
+            raise HTTPException(409, "An adjustment stays with its original product and warehouse. Use a stock transfer to move units.")
 
-    elif db_stock_adjustment.adjustment_type == "decrease":
-        old_stock.qty += db_stock_adjustment.qty
-
-    if old_stock.qty < 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid stock after reversing adjustment."
+        reason = (data.get("reason", adjustment.reason) or "").strip()
+        if not reason:
+            raise HTTPException(400, "Enter a reason for this adjustment.")
+        qty = data.get("qty", adjustment.qty)
+        adjustment_type = data.get("adjustment_type", adjustment.adjustment_type)
+        delta = _adjustment_delta(adjustment_type, qty)
+        original_delta = _adjustment_delta(adjustment.adjustment_type, adjustment.qty)
+        stock = get_stock_by_product_and_warehouse(
+            session, adjustment.warehouse_id, adjustment.product_id, lock=True,
         )
+        if delta != original_delta:
+            previous_qty = stock.qty - original_delta
+            new_qty = previous_qty + delta
+            if previous_qty < 0 or new_qty < 0:
+                raise HTTPException(400, "Insufficient stock.")
+            stock.qty = new_qty
+            adjustment.previous_qty = previous_qty
+            adjustment.new_qty = new_qty
 
-    new_product_id = (
-        stock_adjustment.product_id
-        if stock_adjustment.product_id is not None
-        else db_stock_adjustment.product_id
-    )
+        adjustment.sqlmodel_update({
+            "user_id": data.get("user_id", adjustment.user_id),
+            "adjustment_type": adjustment_type,
+            "qty": qty,
+            "reason": reason,
+            "reference_no": data.get("reference_no", adjustment.reference_no),
+            "updated_at": data.get("updated_at") or datetime.now(timezone.utc),
+        })
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(adjustment)
+    return adjustment
 
-    new_warehouse_id = (
-        stock_adjustment.warehouse_id
-        if stock_adjustment.warehouse_id is not None
-        else db_stock_adjustment.warehouse_id
-    )
 
-    new_user_id = (
-        stock_adjustment.user_id
-        if stock_adjustment.user_id is not None
-        else db_stock_adjustment.user_id
-    )
-
-    new_adjustment_type = (
-        stock_adjustment.adjustment_type
-        if stock_adjustment.adjustment_type is not None
-        else db_stock_adjustment.adjustment_type
-    )
-
-    new_qty = (
-        stock_adjustment.qty
-        if stock_adjustment.qty is not None
-        else db_stock_adjustment.qty
-    )
-
-    new_reason = (
-        stock_adjustment.reason
-        if stock_adjustment.reason is not None
-        else db_stock_adjustment.reason
-    )
-
-    new_reference_no = (
-        stock_adjustment.reference_no
-        if stock_adjustment.reference_no is not None
-        else db_stock_adjustment.reference_no
-    )
-
-    new_stock = get_stock_by_product_and_warehouse(
-        session,
-        new_warehouse_id,
-        new_product_id,
-    )
-
-    if new_stock is None:
-        raise HTTPException(
-            status_code=404,
-            detail="New warehouse stock not found."
+def delete_stock_adjustment(session: Session, stock_adjustment_id: int):
+    try:
+        adjustment = session.get(
+            StockAdjustment, stock_adjustment_id, with_for_update=True, populate_existing=True,
         )
+        if adjustment is None:
+            return None
 
-    previous_qty = new_stock.qty
-
-    if new_adjustment_type == "increase":
-        final_qty = previous_qty + new_qty
-
-    elif new_adjustment_type == "decrease":
-
-        if new_qty > previous_qty:
-            raise HTTPException(
-                status_code=400,
-                detail="Insufficient stock."
-            )
-
-        final_qty = previous_qty - new_qty
-
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid adjustment type."
+        stock = get_stock_by_product_and_warehouse(
+            session, adjustment.warehouse_id, adjustment.product_id, lock=True,
         )
+        new_qty = stock.qty - _adjustment_delta(adjustment.adjustment_type, adjustment.qty)
+        if new_qty < 0:
+            raise HTTPException(400, "Stock cannot be negative.")
 
-    new_stock.qty = final_qty
-
-    db_stock_adjustment.product_id = new_product_id
-    db_stock_adjustment.warehouse_id = new_warehouse_id
-    db_stock_adjustment.user_id = new_user_id
-    db_stock_adjustment.adjustment_type = new_adjustment_type
-    db_stock_adjustment.qty = new_qty
-    db_stock_adjustment.previous_qty = previous_qty
-    db_stock_adjustment.new_qty = final_qty
-    db_stock_adjustment.reason = new_reason
-    db_stock_adjustment.reference_no = new_reference_no
-    db_stock_adjustment.updated_at = (
-        stock_adjustment.updated_at or datetime.now(timezone.utc)
-    )
-    session.add(old_stock)
-
-    # If warehouse/product changed, update both stocks
-    if (
-        old_stock.warehouse_id != new_stock.warehouse_id
-        or old_stock.product_id != new_stock.product_id
-    ):
-        session.add(new_stock)
-    session.add(db_stock_adjustment)
-    session.commit()
-
-    session.refresh(db_stock_adjustment)
-
-    return db_stock_adjustment
-
-
-def delete_stock_adjustment(
-    session: Session,
-    stock_adjustment_id: int,
-):
-    stock_adjustment = session.get(
-        StockAdjustment,
-        stock_adjustment_id,
-    )
-
-    if stock_adjustment is None:
-        return None
-
-    # Get warehouse stock
-    stock = get_stock_by_product_and_warehouse(
-        session,
-        stock_adjustment.warehouse_id,
-        stock_adjustment.product_id,
-    )
-
-    # Reverse stock movement
-    if stock_adjustment.adjustment_type == "increase":
-        stock.qty -= stock_adjustment.qty
-
-    elif stock_adjustment.adjustment_type == "decrease":
-        stock.qty += stock_adjustment.qty
-
-    # Optional safety check
-    if stock.qty < 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Stock cannot be negative."
-        )
-
-    session.add(stock)
-    session.delete(stock_adjustment)
-    session.commit()
-
-    return stock_adjustment
+        stock.qty = new_qty
+        session.delete(adjustment)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    return adjustment

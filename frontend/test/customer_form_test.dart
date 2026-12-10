@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/customer_controller.dart';
@@ -7,6 +7,7 @@ import 'package:frontend/screen/customer/customer_screen.dart';
 import 'package:frontend/screen/customer/widget/add_customer_widget.dart';
 import 'package:frontend/screen/customer/widget/edit_customer_widget.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'customer_test_support.dart';
 
 class _FakeUploadController extends ImageUploadController {
@@ -19,7 +20,7 @@ class _FakeUploadController extends ImageUploadController {
   }
 
   @override
-  Future<void> pickImage() async {}
+  Future<XFile?> pickImage() async => null;
 
   @override
   Future<String?> uploadImage({
@@ -299,11 +300,11 @@ void main() {
     final upload = _FakeUploadController();
     Get.put<ImageUploadController>(upload);
     final c = await seed(tester, FakeCustomerService());
-    upload.file.value = File('previous.png');
+    upload.previewBytes.value = Uint8List.fromList([1]);
     c.customerPhotoController.text = 'https://x/old.jpg';
     c.addCustomer(tester.element(find.byType(CustomerScreen)));
     await tester.pumpAndSettle();
-    expect(upload.file.value, isNull);
+    expect(upload.previewBytes.value, isNull);
     expect(c.customerPhotoController.text, '');
     expect(upload.clearCalls, 1);
   });

@@ -60,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Please select a warehouse'), findsOneWidget);
     expect(find.text('Select a product'), findsOneWidget);
-    expect(find.text('Reason is required'), findsOneWidget);
+    expect(find.text('Enter a reason for this adjustment'), findsOneWidget);
     expect(find.text('Please select an adjustment type'), findsOneWidget);
     expect(
       find.text('Enter a whole quantity greater than zero'),
@@ -73,7 +73,7 @@ void main() {
     expect(warehouse.focusNode!.hasFocus, true);
   });
   testWidgets(
-    'valid edit shows corrected preview with a reason',
+    'valid edit shows corrected preview and locks its warehouse and product',
     (tester) async {
       c.editingAdjustment.value = adjustmentJson(1);
       c.selectedWarehouse.value = '1';
@@ -92,6 +92,13 @@ void main() {
       expect(c.currentQtyController.text, '7');
       expect(c.newQtyController.text, '11');
       expect(c.validateDraft(), true);
+      final selectors = tester.widgetList<DropdownButton<String>>(
+        find.byType(DropdownButton<String>),
+      );
+      expect(
+        selectors.take(2).map((field) => field.onChanged),
+        everyElement(isNull),
+      );
       expect(find.byType(AppFormSection), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     },
@@ -208,7 +215,7 @@ void main() {
     expect(c.formError.value, isEmpty);
   });
   testWidgets(
-    'successful edit submits corrected preview without derived fields',
+    'editing a legacy blank reason requires a reason and keeps reference optional',
     (tester) async {
       late BuildContext page;
       await pumpAdjustmentHost(
@@ -230,17 +237,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.currentQtyController.text, '12');
       expect(c.newQtyController.text, '16');
+      c.reasonController.text = '   ';
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(service.updateCalls, 0);
-      expect(find.text('Reason is required'), findsOneWidget);
-      c.reasonController.text = 'Recount';
+      expect(service.payload, isNull);
+      expect(find.text('Enter a reason for this adjustment'), findsOneWidget);
+      c.reasonController.text = '  Damaged  ';
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(service.updateCalls, 1);
       expect(service.payload, containsPair('qty', 4));
       expect(service.payload, containsPair('reference_no', ''));
-      expect(service.payload, containsPair('reason', 'Recount'));
+      expect(service.payload, containsPair('reason', 'Damaged'));
       expect(service.payload!.containsKey('previous_qty'), false);
       expect(service.payload!.containsKey('new_qty'), false);
       expect(find.byType(StockAdjustmentFormWidget), findsNothing);

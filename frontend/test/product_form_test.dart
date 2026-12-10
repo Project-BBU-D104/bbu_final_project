@@ -22,6 +22,7 @@ import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:frontend/widget/test_product_scanner_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'product_redesign_test.dart' show pumpProductScreen;
 import 'product_test_support.dart';
@@ -102,7 +103,7 @@ class _FakeUploadController extends ImageUploadController {
   }
 
   @override
-  Future<void> pickImage() async {}
+  Future<XFile?> pickImage() async => null;
 
   @override
   Future<String?> uploadImage({
@@ -246,11 +247,18 @@ void main() {
   setUpAll(() async {
     dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
     locator.registerSingleton<IStorageService>(_TestStorage());
-    for (final font in ['NotoSans', 'NotoSansKhmer', 'MaterialIcons-Regular']) {
-      final icons = font == 'MaterialIcons-Regular';
-      await (FontLoader(icons ? 'MaterialIcons' : font)
-            ..addFont(rootBundle.load('fonts/$font.${icons ? 'otf' : 'ttf'}')))
-          .load();
+    if (!kIsWeb) {
+      for (final font in [
+        'NotoSans',
+        'NotoSansKhmer',
+        'MaterialIcons-Regular',
+      ]) {
+        final icons = font == 'MaterialIcons-Regular';
+        await (FontLoader(
+              icons ? 'MaterialIcons' : font,
+            )..addFont(rootBundle.load('fonts/$font.${icons ? 'otf' : 'ttf'}')))
+            .load();
+      }
     }
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -410,6 +418,7 @@ void main() {
     expect(service.createCalls, 1);
     expect(service.lastCreatedData?['cost_price'], '2.50');
     expect(service.lastCreatedData?['sale_price'], '0');
+    expect(service.lastCreatedData!.containsKey('warehouse_id'), isTrue);
     expect(tester.takeException(), isNull);
 
     // Edit form: sale below cost reaches the fake unchanged.
@@ -424,6 +433,7 @@ void main() {
     await openEditForm(tester, controller2);
     prefillForEdit(controller2, cost: '5.00', sale: '1.00');
     await tester.pumpAndSettle();
+    expect(find.text('Select Warehouse'), findsNothing);
 
     await tester.tap(updateButton);
     await tester.pumpAndSettle();
@@ -431,6 +441,7 @@ void main() {
     expect(service.updateCalls, 1);
     expect(service.lastUpdatedData?['cost_price'], '5.00');
     expect(service.lastUpdatedData?['sale_price'], '1.00');
+    expect(service.lastUpdatedData!.containsKey('warehouse_id'), isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -507,6 +518,14 @@ void main() {
     expect(tester.widget<OutlinedButton>(cancelButton).onPressed, isNull);
     expect(
       tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Upload Image'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
           .widget<TextField>(fieldOf(controller.productNameController))
           .enabled,
       isFalse,
@@ -541,6 +560,14 @@ void main() {
     await tester.pump();
     expect(service.updateCalls, 1);
     expect(controller2.isSaving.value, isTrue);
+    expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Upload Image'),
+          )
+          .onPressed,
+      isNull,
+    );
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
@@ -816,7 +843,6 @@ void main() {
 
   testWidgets(
     'upload sets the photo, clears stale previews, and blocks submit while pending',
-    skip: kIsWeb,
     (tester) async {
       final upload = _FakeUploadController();
       upload.imageUrl.value = 'https://cdn.example/products/old.jpg';
@@ -864,16 +890,17 @@ void main() {
     },
   );
 
-  testWidgets('edit form preserves the current photo preview', skip: kIsWeb, (
+  testWidgets('edit upload shows the saved photo and submits its replacement', (
     tester,
   ) async {
     Get.put<ImageUploadController>(_FakeUploadController());
+    final service = FakeProductService([
+      productFixture(1, 'Water')
+        ..['photo'] = 'https://cdn.example/products/old.jpg',
+    ]);
     final controller = await pumpAddForm(
       tester,
-      service: FakeProductService([
-        productFixture(1, 'Water')
-          ..['photo'] = 'https://cdn.example/products/old.jpg',
-      ]),
+      service: service,
       openForm: false,
     );
     controller.onEditProduct(1, tester.element(find.text('home-stub')));
@@ -892,25 +919,46 @@ void main() {
           .first,
     );
     expect(image.url, 'https://cdn.example/products/old.jpg');
+
+    final uploadButton = find.widgetWithText(ElevatedButton, 'Upload Image');
+    await tester.ensureVisible(uploadButton);
+    await tester.pump();
+    await tester.tap(uploadButton);
+    await tester.pump();
+    await tester.tap(updateButton);
+    await tester.pumpAndSettle();
+
+    expect(service.updateCalls, 1);
+    expect(
+      service.lastUpdatedData?['photo'],
+      'https://cdn.example/products/new.jpg',
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'web shows an unavailable-upload message instead of an upload action',
-    skip: !kIsWeb,
-    (tester) async {
-      final controller = await pumpAddForm(tester);
-      controller.productPhotoController.text =
-          'https://cdn.example/products/old.jpg';
-      await tester.pumpAndSettle();
+  testWidgets('web add product saves the uploaded photo URL', skip: !kIsWeb, (
+    tester,
+  ) async {
+    Get.put<ImageUploadController>(_FakeUploadController());
+    final service = FakeProductService([]);
+    final controller = await pumpAddForm(tester, service: service);
 
-      expect(
-        find.text('Image upload is unavailable in the browser.'),
-        findsOneWidget,
-      );
-      expect(find.byType(ImageUploadWidget), findsNothing);
-      expect(find.byType(AppCachedImage), findsWidgets);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    final uploadButton = find.widgetWithText(ElevatedButton, 'Upload Image');
+    expect(uploadButton, findsOneWidget);
+    await fillValidForm(tester, controller);
+    await tester.ensureVisible(uploadButton);
+    await tester.pumpAndSettle();
+    await tester.tap(uploadButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(service.createCalls, 1);
+    expect(
+      service.lastCreatedData?['photo'],
+      'https://cdn.example/products/new.jpg',
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

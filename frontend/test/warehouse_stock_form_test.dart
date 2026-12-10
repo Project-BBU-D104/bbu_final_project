@@ -34,24 +34,6 @@ void main() {
       expect(warehouse.searchWarehouseList.single['id'], 9);
     },
   );
-  testWidgets('stock edit has one row and no add/remove controls', (
-    tester,
-  ) async {
-    final c = WarehouseStockController(service: FakeWarehouseStockService());
-    Get.put<WarehouseStockController>(c);
-    c.editingStockId.value = 1;
-    await tester.pumpWidget(
-      const GetMaterialApp(
-        home: Scaffold(body: WarehouseStockFormWidget(warehouseStockId: 1)),
-      ),
-    );
-    await tester.pump();
-    expect(c.productRows.length, 1);
-    expect(find.byKey(const Key('stock-add-row')), findsNothing);
-    expect(find.byTooltip('Remove product'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('stock lookup failure offers retry and retains selection', (
     tester,
   ) async {
@@ -62,7 +44,7 @@ void main() {
       WarehouseStockController(service: FakeWarehouseStockService()),
     );
     c.selectedWarehouse.value = '1';
-    (c.productRows.single['qty'] as TextEditingController).text = '7';
+    c.productRows.single.value = '2';
     await pumpWarehouseStockHost(
       tester,
       const Scaffold(body: WarehouseStockFormWidget()),
@@ -73,16 +55,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Retry'), findsNothing);
     expect(c.selectedWarehouse.value, '1');
-    expect((c.productRows.single['qty'] as TextEditingController).text, '7');
+    expect(c.productRows.single.value, '2');
   });
-  testWidgets('stock add serializes two integer rows', (tester) async {
+  testWidgets('stock add assigns both products at zero', (tester) async {
     final service = FakeWarehouseStockService();
     final c = Get.put(WarehouseStockController(service: service));
     c.selectedWarehouse.value = '1';
     c.addProductRow();
     for (var i = 0; i < 2; i++) {
-      (c.productRows[i]['product'] as RxnString).value = '${i + 1}';
-      (c.productRows[i]['qty'] as TextEditingController).text = '$i';
+      c.productRows[i].value = '${i + 1}';
     }
     await pumpWarehouseStockHost(
       tester,
@@ -90,11 +71,12 @@ void main() {
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    expect(find.text('Quantity'), findsNothing);
     expect(service.lastCreatedData, {
       'warehouse_id': 1,
       'items': [
         {'product_id': 1, 'qty': 0},
-        {'product_id': 2, 'qty': 1},
+        {'product_id': 2, 'qty': 0},
       ],
     });
   });
@@ -109,7 +91,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Please select a warehouse'), findsWidgets);
     expect(find.text('Select a product'), findsOneWidget);
-    expect(find.text('Enter a whole quantity of zero or more'), findsOneWidget);
     expect(service.createCalls, 0);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'Warehouse');
   });
@@ -117,8 +98,7 @@ void main() {
     final service = FakeWarehouseStockService()..writeGate = Completer();
     final c = Get.put(WarehouseStockController(service: service));
     c.selectedWarehouse.value = '1';
-    (c.productRows.single['product'] as RxnString).value = '1';
-    (c.productRows.single['qty'] as TextEditingController).text = '3';
+    c.productRows.single.value = '1';
     await pumpWarehouseStockHost(
       tester,
       const Scaffold(body: WarehouseStockFormWidget()),

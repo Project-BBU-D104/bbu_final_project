@@ -7,6 +7,7 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/stock/stock_adjustment/widget/add_stock_adjustment_widget.dart';
 import 'package:frontend/screen/stock/stock_adjustment/widget/edit_stock_adjustment_type_widget.dart';
+import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/stock_adjustment_service.dart';
 import 'package:frontend/services/main_service/warehouse_stock_service.dart';
 import 'package:frontend/ui/app_form.dart';
@@ -86,6 +87,11 @@ class StockAdjustmentController extends GetxController {
 
   static dynamic _relationId(Map<String, dynamic> record, String name) =>
       record['${name}_id'] ?? (record[name] is Map ? record[name]['id'] : null);
+
+  String _stockFailure(Object error, String fallback) =>
+      error is ApiException && error.statusCode == 409
+      ? error.message
+      : fallback;
   void _selectionChanged() {
     _stockGeneration++;
     _liveQty = null;
@@ -134,14 +140,17 @@ class StockAdjustmentController extends GetxController {
       );
       if (_disposed || generation != _stockGeneration || pair != _pair) return;
       final qty = stock is Map ? stock['qty'] : null;
-      if (qty is! int || qty < 0) throw const FormatException();
+      if (qty is! int) throw const FormatException();
       _liveQty = qty;
       _knownPair = pair;
       currentQtyKnown.value = true;
       calculateNewQty();
-    } catch (_) {
+    } catch (error) {
       if (!_disposed && generation == _stockGeneration && pair == _pair) {
-        stockError.value = 'Unable to load current stock. Please try again.';
+        stockError.value = _stockFailure(
+          error,
+          'Unable to load current stock. Please try again.',
+        );
       }
     } finally {
       if (!_disposed && generation == _stockGeneration) {
@@ -150,20 +159,38 @@ class StockAdjustmentController extends GetxController {
     }
   }
 
+  Map<String, dynamic>? get _originalMovement {
+    final original = editingAdjustment.value;
+    if (original != null &&
+        '${_relationId(original, 'warehouse')}' == selectedWarehouse.value &&
+        '${_relationId(original, 'product')}' == selectedProduct.value) {
+      return original;
+    }
+    return null;
+  }
+
+  bool get _keepsRecordedMovement {
+    final original = _originalMovement;
+    return original != null &&
+        original['adjustment_type'] == selectedAdjustmentType.value &&
+        int.tryParse('${original['qty']}') == draftQty;
+  }
+
   int? get _baseline {
     if (!currentQtyKnown.value || _knownPair != _pair || _liveQty == null) {
       return null;
     }
     var baseline = _liveQty!;
-    final original = editingAdjustment.value;
-    if (original != null &&
-        '${_relationId(original, 'warehouse')}' == selectedWarehouse.value &&
-        '${_relationId(original, 'product')}' == selectedProduct.value) {
+    final original = _originalMovement;
+    if (original != null) {
       final qty = int.tryParse('${original['qty']}');
       if (qty == null ||
           qty <= 0 ||
           !['increase', 'decrease'].contains(original['adjustment_type'])) {
         return null;
+      }
+      if (_keepsRecordedMovement) {
+        return int.tryParse('${original['previous_qty']}');
       }
       baseline += original['adjustment_type'] == 'increase' ? -qty : qty;
     }
@@ -174,6 +201,9 @@ class StockAdjustmentController extends GetxController {
     final text = adjustmentQtyController.text.trim();
     return RegExp(r'^\d+$').hasMatch(text) ? int.tryParse(text) : null;
   }
+
+  int _draftDelta(int qty) =>
+      selectedAdjustmentType.value == 'increase' ? qty : -qty;
 
   void calculateNewQty() {
     if (_disposed) return;
@@ -191,8 +221,9 @@ class StockAdjustmentController extends GetxController {
       newQtyController.clear();
       return;
     }
-    newQtyController.text =
-        '${baseline + (selectedAdjustmentType.value == 'increase' ? qty : -qty)}';
+    newQtyController.text = _keepsRecordedMovement
+        ? '${_originalMovement?['new_qty'] ?? ''}'
+        : '${baseline + _draftDelta(qty)}';
   }
 
   String? _inputError() {
@@ -208,7 +239,7 @@ class StockAdjustmentController extends GetxController {
     } else if (draftQty == null || draftQty! <= 0) {
       return 'Enter a whole quantity greater than zero';
     } else if (reasonController.text.trim().isEmpty) {
-      return 'Reason is required';
+      return 'Enter a reason for this adjustment';
     }
     return null;
   }
@@ -219,11 +250,12 @@ class StockAdjustmentController extends GetxController {
       formError.value = error;
       return false;
     }
-    if (_baseline == null) {
+    final baseline = _baseline;
+    if (baseline == null) {
       error = 'Unable to load current stock. Please try again.';
-    } else if (_baseline! < 0 ||
-        (selectedAdjustmentType.value == 'decrease' &&
-            draftQty! > _baseline!)) {
+    } else if (!_keepsRecordedMovement &&
+        ((_originalMovement != null && baseline < 0) ||
+            baseline + _draftDelta(draftQty!) < 0)) {
       error = 'Quantity exceeds available stock.';
     }
     formError.value = error ?? '';
@@ -389,10 +421,12 @@ class StockAdjustmentController extends GetxController {
         response = id == null
             ? await service.createStockAdjustment(data)
             : await service.updateStockAdjustment(id, data);
-      } catch (_) {
+      } catch (error) {
         if (!_disposed) {
-          formError.value =
-              'Unable to save stock adjustment. Please try again.';
+          formError.value = _stockFailure(
+            error,
+            'Unable to save stock adjustment. Please try again.',
+          );
         }
         return;
       }
@@ -475,10 +509,12 @@ class StockAdjustmentController extends GetxController {
       formError.value = '';
       try {
         await service.deleteStockAdjustment(stockAdjustmentId);
-      } catch (_) {
+      } catch (error) {
         if (!_disposed) {
-          formError.value =
-              'Unable to delete stock adjustment. Please try again.';
+          formError.value = _stockFailure(
+            error,
+            'Unable to delete stock adjustment. Please try again.',
+          );
         }
         return;
       }

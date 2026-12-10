@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/image_upload_controller.dart';
 import 'package:frontend/controllers/product_controller.dart';
-import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:frontend/widget/test_product_scanner_page.dart';
 import 'package:get/get.dart';
@@ -17,12 +15,14 @@ class ProductFormWidget extends StatefulWidget {
     required this.title,
     required this.submitLabel,
     required this.onSubmit,
+    this.showWarehouse = true,
   });
 
   final ProductController controller;
   final String title;
   final String submitLabel;
   final Future<void> Function(BuildContext) onSubmit;
+  final bool showWarehouse;
 
   @override
   State<ProductFormWidget> createState() => _ProductFormWidgetState();
@@ -289,21 +289,24 @@ class _ProductFormWidgetState extends State<ProductFormWidget> {
                                 onChanged: (value) =>
                                     c.selectedUnit.value = value,
                               ),
-                              const SizedBox(height: 20),
-                              _lookupDropdown(
-                                hint: 'Select Warehouse',
-                                requiredLabel: 'Warehouse',
-                                selectedGetter: () => c.selectedWarehouse.value,
-                                controller: c.warehouseCtr,
-                                listGetter: (ctr) => ctr.warehouseList,
-                                loadingGetter: (ctr) => ctr.isLoading.value,
-                                itemLabel: (item) => item['name'].toString(),
-                                errorText: null,
-                                focusNode: null,
-                                enabled: enabled,
-                                onChanged: (value) =>
-                                    c.selectedWarehouse.value = value,
-                              ),
+                              if (widget.showWarehouse) ...[
+                                const SizedBox(height: 20),
+                                _lookupDropdown(
+                                  hint: 'Select Warehouse',
+                                  requiredLabel: 'Warehouse',
+                                  selectedGetter: () =>
+                                      c.selectedWarehouse.value,
+                                  controller: c.warehouseCtr,
+                                  listGetter: (ctr) => ctr.warehouseList,
+                                  loadingGetter: (ctr) => ctr.isLoading.value,
+                                  itemLabel: (item) => item['name'].toString(),
+                                  errorText: null,
+                                  focusNode: null,
+                                  enabled: enabled,
+                                  onChanged: (value) =>
+                                      c.selectedWarehouse.value = value,
+                                ),
+                              ],
                               const SizedBox(height: 28),
                               heading('Pricing'),
                               _lookupDropdown(
@@ -370,37 +373,15 @@ class _ProductFormWidgetState extends State<ProductFormWidget> {
                               ),
                               const SizedBox(height: 28),
                               heading('Image and description'),
-                              if (kIsWeb) ...[
-                                // The shared upload plugin has no browser
-                                // support; show the existing photo without an
-                                // operative upload action.
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: AppCachedImage(
-                                    url: c.productPhotoController.text,
-                                    height: 120,
-                                    width: double.infinity,
-                                    fallbackIcon: Icons.image,
-                                    fallbackIconSize: 60,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Image upload is unavailable in the browser.'
-                                      .tr,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ] else
-                                ImageUploadWidget(
-                                  bucket: 'product',
-                                  folder: 'products',
-                                  imageUrl: c.productPhotoController.text,
-                                  onUploaded: (url) {
-                                    c.productPhotoController.text = url;
-                                  },
-                                ),
+                              ImageUploadWidget(
+                                bucket: 'product',
+                                folder: 'products',
+                                enabled: enabled,
+                                imageUrl: c.productPhotoController.text,
+                                onUploaded: (url) {
+                                  c.productPhotoController.text = url;
+                                },
+                              ),
                               const SizedBox(height: 16),
                               TextFormField(
                                 controller: c.productDescriptionController,
