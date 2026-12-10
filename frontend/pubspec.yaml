@@ -62,7 +62,7 @@ dependencies:
   syncfusion_flutter_charts: ^33.2.8
 
   encrypt: ^5.0.3
-  intl: ^0.20.3
+  intl: ^0.20.2
 
   # dropdown selector
   dropdown_search: ^6.0.1
