@@ -1,4 +1,5 @@
 import pytest
+from fastapi_cache import FastAPICache
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -7,6 +8,12 @@ from app.models.category import Category
 from app.models.currency import Currency
 from app.models.unit import Unit
 from app.models.warehouse import Warehouse
+
+
+@pytest.fixture(autouse=True)
+def reset_api_cache():
+    yield
+    FastAPICache.reset()
 
 
 @pytest.fixture

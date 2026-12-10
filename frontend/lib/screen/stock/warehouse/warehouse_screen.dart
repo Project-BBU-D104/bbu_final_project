@@ -19,7 +19,18 @@ class WarehouseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final desktop = DesktopAppShell.isVisible(context);
     return Scaffold(
-      appBar: desktop ? null : const CustomAppBar(title: 'Warehouses'),
+      appBar: desktop
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: Obx(
+                () => CustomAppBar(
+                  title: 'Warehouses',
+                  showRefresh: true,
+                  onRefresh: ctr.isLoading.value ? null : ctr.onRefresh,
+                ),
+              ),
+            ),
       body: AppPage(
         child: LayoutBuilder(
           builder: (context, constraints) => Obx(() {
@@ -53,11 +64,12 @@ class WarehouseScreen extends StatelessWidget {
                             spacing: AppSpacing.md,
                             runSpacing: AppSpacing.md,
                             children: [
-                              IconButton.outlined(
-                                tooltip: 'Refresh'.tr,
-                                onPressed: loading ? null : ctr.onRefresh,
-                                icon: const Icon(Icons.refresh),
-                              ),
+                              if (desktop)
+                                IconButton.outlined(
+                                  tooltip: 'Refresh'.tr,
+                                  onPressed: loading ? null : ctr.onRefresh,
+                                  icon: const Icon(Icons.refresh),
+                                ),
                               FilledButton.icon(
                                 onPressed: busy
                                     ? null

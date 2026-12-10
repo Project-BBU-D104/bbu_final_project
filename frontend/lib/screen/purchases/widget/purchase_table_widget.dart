@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/utils/currency_formatter.dart';
+import 'package:frontend/utils/purchase_currency.dart';
 import 'package:get/get.dart';
 
 class PurchaseTableWidget extends StatelessWidget {
@@ -12,10 +13,7 @@ class PurchaseTableWidget extends StatelessWidget {
   String _amount(dynamic value, Map<String, dynamic> purchase) =>
       CurrencyFormatter.format(
         double.tryParse(value?.toString() ?? '0') ?? 0,
-        purchase['currency_code'] == null ? null : {
-          'code': purchase['currency_code'],
-          'symbol': purchase['currency_symbol'],
-        },
+        purchaseCurrency(purchase),
       );
 
   String _statusLabel(dynamic raw) {

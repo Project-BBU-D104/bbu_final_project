@@ -18,6 +18,7 @@ Map<String, dynamic> saleProductJson(int id, String name) => {
   'id': id,
   'name': name,
   'sale_price': '5.00',
+  'qty': 10,
   'currency_id': 1,
   'currency': {'id': 1, 'code': 'USD', 'symbol': r'$'},
   'barcode': '12345',

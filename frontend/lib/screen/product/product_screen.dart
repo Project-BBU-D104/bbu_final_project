@@ -18,7 +18,13 @@ class ProductScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final desktop = DesktopAppShell.isVisible(context);
     return Scaffold(
-      appBar: desktop ? null : const CustomAppBar(title: 'Products'),
+      appBar: desktop
+          ? null
+          : CustomAppBar(
+              title: 'Products',
+              showRefresh: true,
+              onRefresh: productCtrl.getProducts,
+            ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -91,23 +97,27 @@ class ProductScreen extends StatelessWidget {
                                   runSpacing: 12,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    IconButton.outlined(
-                                      tooltip: 'Refresh'.tr,
-                                      onPressed: productCtrl.getProducts,
-                                      style: IconButton.styleFrom(
-                                        minimumSize: const Size(48, 48),
-                                        side: BorderSide(
-                                          color: theme.colorScheme.onSurface
-                                              .withValues(alpha: 0.12),
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                                    if (desktop)
+                                      IconButton.outlined(
+                                        tooltip: 'Refresh'.tr,
+                                        onPressed: productCtrl.getProducts,
+                                        style: IconButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                          side: BorderSide(
+                                            color: theme.colorScheme.onSurface
+                                                .withValues(alpha: 0.12),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
+                                        icon: const Icon(
+                                          Icons.refresh,
+                                          size: 20,
+                                        ),
                                       ),
-                                      icon: const Icon(Icons.refresh, size: 20),
-                                    ),
                                     FilledButton.icon(
                                       onPressed: () =>
                                           productCtrl.addProduct(context),

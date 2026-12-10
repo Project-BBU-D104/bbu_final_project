@@ -7,6 +7,7 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/purchase_request/widget/add_purchase_request_widget.dart';
 import 'package:frontend/screen/purchase_request/widget/edit_purchase_request_widget.dart';
 import 'package:frontend/services/main_service/purchase/purchase_request_service.dart';
+import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -45,6 +46,7 @@ class PurchaseRequestController extends GetxController {
 
   final isLoading = false.obs;
   final isSaving = false.obs;
+  final isApproving = false.obs;
   final isOpeningEdit = false.obs;
   final loadError = ''.obs;
   final formError = ''.obs;
@@ -53,7 +55,6 @@ class PurchaseRequestController extends GetxController {
   final selectedWarehouseId = RxnInt();
   final requestStatus = "pending".obs;
   final requestDate = DateTime.now().obs;
-  final approvedDate = DateTime.now().obs;
   final editingRequestId = RxnInt();
   final itemLines = <PurchaseRequestLine>[].obs;
   final removedItemIds = <int>[];
@@ -61,10 +62,12 @@ class PurchaseRequestController extends GetxController {
 
   final requestTypeController = TextEditingController(text: "purchase");
   final requestedByController = TextEditingController();
-  final approvedByController = TextEditingController(text: "Pending");
   final reasonController = TextEditingController();
 
+  bool get canApprove => storage.hasRole('Admin');
+
   bool _formOpen = false;
+  bool _approvalDialogOpen = false;
   Worker? _searchWorker;
   String _query = '';
 
@@ -191,12 +194,10 @@ class PurchaseRequestController extends GetxController {
     requestedByController.text = loggedInUser is Map
         ? loggedInUser["name"]?.toString() ?? ""
         : "";
-    approvedByController.text = "Pending";
     reasonController.clear();
     selectedWarehouseId.value = null;
     requestStatus.value = "pending";
     requestDate.value = DateTime.now();
-    approvedDate.value = DateTime.now();
     editingRequestId.value = null;
     removedItemIds.clear();
     for (final line in itemLines) {
@@ -276,22 +277,17 @@ class PurchaseRequestController extends GetxController {
       editingRequestId.value = requestId;
       requestTypeController.text = request["request_type"]?.toString() ?? "";
       requestedByController.text = request["requested_by"]?.toString() ?? "";
-      approvedByController.text = request["approved_by"]?.toString() ?? "";
       reasonController.text = request["reason"]?.toString() ?? "";
       selectedWarehouseId.value = int.tryParse(
         request["warehouse_id"].toString(),
       );
       final status = request["status"]?.toString().trim().toLowerCase();
-      requestStatus.value = const ["pending", "approved", "rejected"].contains(
-        status,
-      )
+      requestStatus.value =
+          const ["pending", "approved", "rejected"].contains(status)
           ? status!
           : "pending";
       requestDate.value =
           DateTime.tryParse(request["request_date"].toString()) ??
-          DateTime.now();
-      approvedDate.value =
-          DateTime.tryParse(request["approved_date"].toString()) ??
           DateTime.now();
 
       for (final line in itemLines) {
@@ -332,11 +328,10 @@ class PurchaseRequestController extends GetxController {
     "request_type": requestTypeController.text.trim(),
     "warehouse_id": selectedWarehouseId.value,
     "requested_by": requestedByController.text.trim(),
-    "approved_by": approvedByController.text.trim(),
-    "status": requestStatus.value,
+    if (canApprove) "status": requestStatus.value,
+    if (!canApprove && editingRequestId.value == null) "status": "pending",
     "reason": reasonController.text.trim(),
     "request_date": requestDate.value.toIso8601String(),
-    "approved_date": approvedDate.value.toIso8601String(),
   };
 
   Map<String, dynamic> _itemPayload(PurchaseRequestLine line, int requestId) =>
@@ -457,6 +452,88 @@ class PurchaseRequestController extends GetxController {
     }
   }
 
+  Future<void> approvePurchaseRequest(
+    BuildContext context,
+    int requestId,
+  ) async {
+    if (!canApprove ||
+        isSaving.value ||
+        isOpeningEdit.value ||
+        isClosed ||
+        _approvalDialogOpen) {
+      return;
+    }
+    _approvalDialogOpen = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Approve Purchase Request'.tr),
+          content: Text(
+            'Are you sure you want to approve this purchase request?'.tr,
+          ),
+          actions: [
+            AppFormActions(
+              onCancel: () => Navigator.pop(dialogContext, false),
+              onSave: () => Navigator.pop(dialogContext, true),
+              saveLabel: 'Approve',
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true ||
+          !context.mounted ||
+          !canApprove ||
+          isSaving.value ||
+          isClosed) {
+        return;
+      }
+      isSaving.value = true;
+      isApproving.value = true;
+      formError.value = '';
+      try {
+        final response = Map<String, dynamic>.from(
+          await service.updatePurchaseRequest(requestId, {'status': 'approved'})
+              as Map,
+        );
+        if (isClosed) return;
+        final index = requestList.indexWhere(
+          (request) => int.tryParse(request['id'].toString()) == requestId,
+        );
+        if (index == -1) {
+          requestList.add(response);
+        } else {
+          requestList[index] = {...requestList[index], ...response};
+        }
+        searchRequests(_query);
+        _cache
+          ..clear()
+          ..addAll(requestList);
+        _cachedAt = DateTime.now();
+        await onGetPurchaseRequests();
+        if (!isClosed && context.mounted) {
+          ToastWidget.show(
+            message: 'Purchase request approved successfully'.tr,
+            type: ToastType.success,
+          );
+        }
+      } catch (_) {
+        if (!isClosed) {
+          formError.value =
+              'Unable to approve purchase request. Please try again.'.tr;
+        }
+      } finally {
+        if (!isClosed) {
+          isSaving.value = false;
+          isApproving.value = false;
+        }
+      }
+    } finally {
+      _approvalDialogOpen = false;
+    }
+  }
+
   Future<void> deletePurchaseRequest(
     BuildContext context,
     int requestId, {
@@ -499,7 +576,6 @@ class PurchaseRequestController extends GetxController {
     _searchWorker?.dispose();
     requestTypeController.dispose();
     requestedByController.dispose();
-    approvedByController.dispose();
     reasonController.dispose();
     for (final line in itemLines) {
       line.dispose();

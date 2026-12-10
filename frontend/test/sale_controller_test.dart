@@ -58,6 +58,30 @@ void main() {
     Get.testMode = true;
   });
   tearDown(Get.reset);
+  test('stock limits apply to product selection and cart increments', () {
+    final ctr = SaleController();
+    final product = {...saleProductJson(1, 'Water'), 'qty': '2.0'};
+    ctr.addProduct({...product, 'qty': 0});
+    expect(ctr.cart, isEmpty);
+    ctr.addProduct(product);
+    ctr.addProduct(product);
+    ctr.addProduct(product);
+    ctr.changeQuantity(1, 1);
+    expect(ctr.totalItems, 2);
+    ctr.changeQuantity(1, -1);
+    expect(ctr.totalItems, 1);
+    ctr.addProduct(product);
+    expect(ctr.totalItems, 2);
+    ctr.setQuantity(1, 3);
+    ctr.setQuantity(1, 0);
+    expect(ctr.totalItems, 2);
+    ctr.isConfirmingPayment.value = true;
+    ctr.setQuantity(1, 1);
+    expect(ctr.totalItems, 2);
+    ctr.isConfirmingPayment.value = false;
+    ctr.setQuantity(1, 1);
+    expect(ctr.totalItems, 1);
+  });
   test('loads USD to KHR rate from both currency records', () async {
     final currencies = SaleTestCurrencyService()
       ..rows = [
@@ -360,8 +384,8 @@ void main() {
     final service = Categories();
     final ctr = SaleController(service: service, productService: Products());
     ctr.categories.add({'id': 1, 'products': []});
-    ctr.addProduct({'id': 1, 'sale_price': '5'});
-    ctr.addProduct({'id': 1, 'sale_price': '5'});
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.searchCtr.keyword.value = 'water';
     service.fail = true;
     await ctr.loadProductCategories();
@@ -379,9 +403,9 @@ void main() {
   });
   test('confirmation busy freezes cart mutations', () {
     final ctr = SaleController();
-    ctr.addProduct({'id': 1, 'sale_price': '5'});
+    ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.isConfirmingPayment.value = true;
-    ctr.addProduct({'id': 1, 'sale_price': '5'});
+    ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.changeQuantity(1, -1);
     expect(ctr.totalItems, 1);
     expect(ctr.checkoutBusy, isTrue);

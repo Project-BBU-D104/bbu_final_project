@@ -124,10 +124,16 @@ class CurrentSaleWidget extends StatelessWidget {
                                   unitPrice: price,
                                   subtotal: price * p['qty'],
                                   currency: ctr.currencyForProduct(p),
-                                  onIncrease: () =>
-                                      ctr.changeQuantity(p['id'], 1),
+                                  onIncrease:
+                                      p['qty'] < (p['stock_qty'] as int? ?? 0)
+                                      ? () => ctr.changeQuantity(p['id'], 1)
+                                      : null,
                                   onDecrease: () =>
                                       ctr.changeQuantity(p['id'], -1),
+                                  onRemove: () => ctr.removeProduct(p['id']),
+                                  maxQuantity: p['stock_qty'] as int? ?? 0,
+                                  onQuantityChanged: (quantity) =>
+                                      ctr.setQuantity(p['id'], quantity),
                                 );
                               }).toList(),
                             );

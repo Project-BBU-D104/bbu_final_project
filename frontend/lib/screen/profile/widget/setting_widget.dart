@@ -141,18 +141,20 @@ class _SettingWidgetState extends State<SettingWidget> {
             ),
           ),
         ],
-        const Divider(height: AppSpacing.xxl),
-        TextButton(
-          onPressed: widget.onChangePassword,
-          child: Row(
-            children: [
-              const ExcludeSemantics(child: Icon(Icons.lock_outline)),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(child: Text('Change Password'.tr)),
-              const Icon(Icons.chevron_right),
-            ],
+        if (widget.onChangePassword != null) ...[
+          const Divider(height: AppSpacing.xxl),
+          TextButton(
+            onPressed: widget.onChangePassword,
+            child: Row(
+              children: [
+                const ExcludeSemantics(child: Icon(Icons.lock_outline)),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(child: Text('Change Password'.tr)),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
           ),
-        ),
+        ],
         const Divider(height: AppSpacing.xxl),
         TextButton(
           onPressed: () => showDialog<void>(

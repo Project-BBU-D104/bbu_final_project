@@ -19,7 +19,11 @@ class PurchasePaymentScreen extends StatelessWidget {
     return Scaffold(
       appBar: desktop
           ? null
-          : const CustomAppBar(title: 'Purchase Payments'),
+          : CustomAppBar(
+              title: 'Purchase Payments',
+              showRefresh: true,
+              onRefresh: ctr.onRefresh,
+            ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -93,23 +97,27 @@ class PurchasePaymentScreen extends StatelessWidget {
                                   runSpacing: 12,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    IconButton.outlined(
-                                      tooltip: 'Refresh'.tr,
-                                      onPressed: ctr.onRefresh,
-                                      style: IconButton.styleFrom(
-                                        minimumSize: const Size(48, 48),
-                                        side: BorderSide(
-                                          color: theme.colorScheme.onSurface
-                                              .withValues(alpha: 0.12),
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                                    if (desktop)
+                                      IconButton.outlined(
+                                        tooltip: 'Refresh'.tr,
+                                        onPressed: ctr.onRefresh,
+                                        style: IconButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                          side: BorderSide(
+                                            color: theme.colorScheme.onSurface
+                                                .withValues(alpha: 0.12),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
+                                        icon: const Icon(
+                                          Icons.refresh,
+                                          size: 20,
+                                        ),
                                       ),
-                                      icon: const Icon(Icons.refresh, size: 20),
-                                    ),
                                     FilledButton.icon(
                                       onPressed: () =>
                                           ctr.addPurchasePayment(context),

@@ -46,8 +46,12 @@ class ProfileScreen extends StatelessWidget {
             children: [
               CardPersonalInfoWidget(),
               const SizedBox(height: AppSpacing.xxl),
-              SettingWidget(
-                onChangePassword: () => ctr.openChangePassword(context),
+              Obx(
+                () => SettingWidget(
+                  onChangePassword: ctr.role.value.trim().toLowerCase() == 'admin'
+                      ? () => ctr.openChangePassword(context)
+                      : null,
+                ),
               ),
             ],
           );

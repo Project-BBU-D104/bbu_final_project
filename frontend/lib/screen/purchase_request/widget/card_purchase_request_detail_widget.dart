@@ -14,6 +14,19 @@ class CardPurchaseRequestDetailWidget extends StatelessWidget {
 
   final Map<String, dynamic> purchaseRequest;
 
+  Map<String, dynamic> _currentRequest(PurchaseRequestController controller) {
+    final requestId = int.tryParse(purchaseRequest['id'].toString());
+    final current = controller.requestList
+        .where((request) => int.tryParse(request['id'].toString()) == requestId)
+        .firstOrNull;
+    return {
+      ...purchaseRequest,
+      ...?current,
+      if (purchaseRequest.containsKey('items'))
+        'items': purchaseRequest['items'],
+    };
+  }
+
   Widget _actions(
     BuildContext context,
     PurchaseRequestController controller,
@@ -21,12 +34,25 @@ class CardPurchaseRequestDetailWidget extends StatelessWidget {
   ) => Obx(() {
     final busy = controller.isSaving.value || controller.isOpeningEdit.value;
     final colors = Theme.of(context).colorScheme;
+    final status = _currentRequest(
+      controller,
+    )['status']?.toString().trim().toLowerCase();
     return Wrap(
       alignment: WrapAlignment.end,
       spacing: 12,
       runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (controller.canApprove && status == 'pending' && requestId != null)
+          FilledButton.icon(
+            onPressed: busy
+                ? null
+                : () => controller.approvePurchaseRequest(context, requestId),
+            icon: const Icon(Icons.check_circle_outline),
+            label: Text(
+              (controller.isApproving.value ? 'Approving...' : 'Approve').tr,
+            ),
+          ),
         OutlinedButton.icon(
           onPressed: busy || requestId == null
               ? null
@@ -66,11 +92,6 @@ class CardPurchaseRequestDetailWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = Get.find<PurchaseRequestController>();
     final requestId = int.tryParse(purchaseRequest["id"].toString());
-    final status = purchaseRequest["status"]?.toString() ?? "pending";
-    final items = purchaseRequest["items"] is List
-        ? List<Map<String, dynamic>>.from(purchaseRequest["items"])
-        : <Map<String, dynamic>>[];
-    final reason = (purchaseRequest["reason"]?.toString() ?? "").trim();
     final desktop = DesktopAppShell.isVisible(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -120,11 +141,15 @@ class CardPurchaseRequestDetailWidget extends StatelessWidget {
       child: Scaffold(
         appBar: desktop
             ? null
-            : const CustomAppBar(
-                title: 'Purchase Request Detail',
-              ),
+            : const CustomAppBar(title: 'Purchase Request Detail'),
         body: Obx(() {
           final error = controller.formError.value;
+          final request = _currentRequest(controller);
+          final status = request['status']?.toString() ?? 'pending';
+          final items = request['items'] is List
+              ? List<Map<String, dynamic>>.from(request['items'])
+              : <Map<String, dynamic>>[];
+          final reason = (request['reason']?.toString() ?? '').trim();
           final summary = HomeSectionCard(
             title: 'Request details',
             child: Column(
@@ -148,7 +173,7 @@ class CardPurchaseRequestDetailWidget extends StatelessWidget {
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
-                        _value(purchaseRequest['request_no']),
+                        _value(request['request_no']),
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
@@ -157,15 +182,15 @@ class CardPurchaseRequestDetailWidget extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 24),
-                info('Request Type', _value(purchaseRequest["request_type"])),
+                info('Request Type', _value(request["request_type"])),
                 info(
                   'Warehouse',
-                  _warehouseName(controller, purchaseRequest["warehouse_id"]),
+                  _warehouseName(controller, request["warehouse_id"]),
                 ),
-                info('Requested By', _value(purchaseRequest["requested_by"])),
-                info('Approved By', _value(purchaseRequest["approved_by"])),
-                info('Request Date', _date(purchaseRequest["request_date"])),
-                info('Approved Date', _date(purchaseRequest["approved_date"])),
+                info('Requested By', _value(request["requested_by"])),
+                info('Approved By', _value(request["approved_by"])),
+                info('Request Date', _date(request["request_date"])),
+                info('Approved Date', _date(request["approved_date"])),
                 if (reason.isNotEmpty) info('Reason', reason),
               ],
             ),

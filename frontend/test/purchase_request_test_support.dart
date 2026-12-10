@@ -24,7 +24,7 @@ Map<String, dynamic> purchaseRequestJson(
   String status = 'pending',
   String reason = 'Restock',
   String? requestDate = '2026-01-02T00:00:00',
-  String? approvedDate = '2026-01-02T00:00:00',
+  String? approvedDate,
 }) => {
   'id': id,
   'request_no': requestNo,
@@ -64,6 +64,8 @@ class FakePurchaseRequestService implements PurchaseRequestService {
   Map<String, dynamic>? lastUpdatedData;
   Map<String, dynamic>? lastCreatedItemData;
   Completer<dynamic>? createGate;
+  Completer<void>? updateGate;
+  Map<String, dynamic> updateResponse = {};
 
   @override
   Future<dynamic> getPurchaseRequests() async {
@@ -96,7 +98,16 @@ class FakePurchaseRequestService implements PurchaseRequestService {
     updateCalls++;
     lastUpdatedData = data;
     if (failWrite) throw Exception('failed');
-    final updated = {...data, 'id': id};
+    await updateGate?.future;
+    final updated = {
+      ...requests.firstWhere(
+        (request) => request['id'] == id,
+        orElse: () => {},
+      ),
+      ...data,
+      ...updateResponse,
+      'id': id,
+    };
     requests = [
       for (final request in requests)
         if (request['id'] == id) updated else request,
@@ -169,11 +180,26 @@ class FakeProductController extends ProductController {
   Future<void> getProducts({bool showLoading = true}) async {}
 }
 
+class PurchaseRequestTestStorage extends FakeStorageService {
+  @override
+  String get currentUserRole {
+    final role = stored['user']['role'];
+    return role is Map ? role['name'].toString() : role.toString();
+  }
+
+  @override
+  bool hasRole(String role) =>
+      currentUserRole.toLowerCase() == role.toLowerCase();
+}
+
+final purchaseRequestStorage = PurchaseRequestTestStorage();
+
 void setUpPurchaseRequestTests() {
   dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
   if (!locator.isRegistered<IStorageService>()) {
-    locator.registerSingleton<IStorageService>(FakeStorageService());
+    locator.registerSingleton<IStorageService>(purchaseRequestStorage);
   }
+  purchaseRequestStorage.stored['user']['role'] = 'Cashier';
   Get.testMode = true;
 }
 

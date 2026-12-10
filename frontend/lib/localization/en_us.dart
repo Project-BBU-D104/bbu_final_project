@@ -797,6 +797,15 @@ const Map<String, String> enUS = {
   "Request Type": "Request Type",
   "Requested By": "Requested By",
   "Approved By": "Approved By",
+  "Approve": "Approve",
+  "Approving...": "Approving...",
+  "Approve Purchase Request": "Approve Purchase Request",
+  "Are you sure you want to approve this purchase request?":
+      "Are you sure you want to approve this purchase request?",
+  "Purchase request approved successfully":
+      "Purchase request approved successfully",
+  "Unable to approve purchase request. Please try again.":
+      "Unable to approve purchase request. Please try again.",
   "Request Date": "Request Date",
   "Approved Date": "Approved Date",
   "Request type is required": "Request type is required",

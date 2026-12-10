@@ -8,6 +8,7 @@ from fastapi_cache.backends.inmemory import InMemoryBackend
 from app.core.cache import cache_key_builder, ORMJsonCoder
 from app.routes import users_router,category_router,product_router,supplier_router,customer_router,role_router,audit_logs_router, warehouse_router,warehouse_stock_router, stock_adjustment_router, product_transfer_router, purchase_router, sale_router, sale_payment_router, telegram_router,auth_router, profile_router, currency_router, payment_type_router, unit_router, purchase_payments_router,product_transfer_item_router,recent_purchase_router,product_category_router,system_configuration_router, purchase_requests_router, purchase_request_items_router, dashboard_router
 from app.security import get_current_user, require_roles
+from app.services.low_stock_alerts import enable_low_stock_alerts
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -37,20 +38,20 @@ for router, dependency in (
     (users_router, require_roles("Admin")),
     (category_router, get_current_user),
     (supplier_router, get_current_user),
-    (product_router, get_current_user),
+    (product_router, enable_low_stock_alerts),
     (customer_router, get_current_user),
     (role_router, require_roles("Admin")),
     (audit_logs_router, get_current_user),
     (warehouse_router, get_current_user),
-    (warehouse_stock_router, get_current_user),
-    (stock_adjustment_router, get_current_user),
-    (product_transfer_router, get_current_user),
-    (product_transfer_item_router, get_current_user),
-    (purchase_router, get_current_user),
+    (warehouse_stock_router, enable_low_stock_alerts),
+    (stock_adjustment_router, enable_low_stock_alerts),
+    (product_transfer_router, enable_low_stock_alerts),
+    (product_transfer_item_router, enable_low_stock_alerts),
+    (purchase_router, enable_low_stock_alerts),
         (purchase_payments_router, get_current_user),
     (purchase_requests_router, get_current_user),
     (purchase_request_items_router, get_current_user),
-    (sale_router, get_current_user),
+    (sale_router, enable_low_stock_alerts),
     (sale_payment_router, get_current_user),
     (profile_router, get_current_user),
     (telegram_router, get_current_user),

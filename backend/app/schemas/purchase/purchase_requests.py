@@ -8,13 +8,11 @@ class PurchaseRequestCreate(SQLModel):
     request_type: str
     warehouse_id: int
     requested_by: str
-    approved_by: str
-    status: str
+    status: str = "pending"
     reason: str
     request_date: datetime
-    approved_date: datetime
 
-    @field_validator("request_date", "approved_date")
+    @field_validator("request_date")
     @classmethod
     def ensure_dates_have_timezone(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
@@ -26,13 +24,11 @@ class PurchaseRequestUpdate(SQLModel):
     request_type: Optional[str] = None
     warehouse_id: Optional[int] = None
     requested_by: Optional[str] = None
-    approved_by: Optional[str] = None
     status: Optional[str] = None
     reason: Optional[str] = None
     request_date: Optional[datetime] = None
-    approved_date: Optional[datetime] = None
 
-    @field_validator("request_date", "approved_date")
+    @field_validator("request_date")
     @classmethod
     def ensure_dates_have_timezone(
         cls,
@@ -52,6 +48,6 @@ class PurchaseRequestRead(SQLModel):
     status: str
     reason: str
     request_date: datetime
-    approved_date: datetime
+    approved_date: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

@@ -4,6 +4,7 @@ from pydantic import field_validator
 from typing import List, Optional
 
 from app.schemas.user.user import UserSimple
+from app.schemas.currency.currency import CurrencySimple
 from app.schemas.supplier.supplier import SupplierSimple
 from app.schemas.purchase.purchase_item import PurchaseItemRead
 from app.schemas.warehouse.warehouse_base import WarehouseSimple
@@ -81,6 +82,7 @@ class PurchaseRead(SQLModel):
     currency_id: Optional[int] = None
     currency_code: Optional[str] = None
     currency_symbol: Optional[str] = None
+    currency: Optional[CurrencySimple] = None
     description: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

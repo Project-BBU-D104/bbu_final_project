@@ -31,7 +31,6 @@ void main() {
   void fill(PurchaseRequestController c) {
     c.requestTypeController.text = ' purchase ';
     c.requestedByController.text = ' Old Name ';
-    c.approvedByController.text = ' Pending ';
     c.reasonController.text = ' Restock ';
     c.selectedWarehouseId.value = 1;
     c.itemLines.first
@@ -49,7 +48,6 @@ void main() {
     await tester.pumpAndSettle();
     c.requestTypeController.clear();
     c.requestedByController.clear();
-    c.approvedByController.clear();
     c.reasonController.clear();
     await tester.ensureVisible(find.text('Create Request'));
     await tester.tap(find.text('Create Request'));
@@ -57,7 +55,8 @@ void main() {
     expect(s.createCalls, 0);
     expect(find.text('Request type is required'), findsOneWidget);
     expect(find.text('Requester is required'), findsOneWidget);
-    expect(find.text('Approver is required'), findsOneWidget);
+    expect(find.text('Approved By'), findsNothing);
+    expect(find.text('Approver is required'), findsNothing);
     expect(find.text('Reason is required'), findsOneWidget);
     expect(find.text('Select a warehouse'), findsOneWidget);
     expect(find.text('Select a product'), findsOneWidget);
@@ -78,7 +77,8 @@ void main() {
     expect(s.lastCreatedData!['request_type'], 'purchase');
     expect(s.lastCreatedData!['warehouse_id'], 1);
     expect(s.lastCreatedData!['requested_by'], 'Old Name');
-    expect(s.lastCreatedData!['approved_by'], 'Pending');
+    expect(s.lastCreatedData!.containsKey('approved_by'), isFalse);
+    expect(s.lastCreatedData!.containsKey('approved_date'), isFalse);
     expect(s.lastCreatedData!['reason'], 'Restock');
     expect(s.lastCreatedData!['status'], 'pending');
     expect(s.lastCreatedItemData, {
@@ -150,11 +150,13 @@ void main() {
     expect(c.reasonController.text, 'Restock');
     expect(c.itemLines, hasLength(1));
     expect(find.text('Save Changes'), findsOneWidget);
+    expect(find.text('Approved By'), findsNothing);
   });
 
   testWidgets('edit normalizes status values for the status dropdown', (
     tester,
   ) async {
+    purchaseRequestStorage.stored['user']['role'] = 'Admin';
     final s = FakePurchaseRequestService()
       ..requests = [
         purchaseRequestJson(1, requestNo: 'REQ-1', status: 'Approved'),
@@ -172,6 +174,94 @@ void main() {
     expect(c.requestStatus.value, 'approved');
     expect(find.text('Approved'), findsNWidgets(2));
   });
+
+  testWidgets(
+    'other users can only create pending requests without approval dates',
+    (tester) async {
+      final s = FakePurchaseRequestService();
+      final c = await seed(tester, s);
+      unawaited(
+        c.addPurchaseRequest(
+          tester.element(find.byType(PurchaseRequestScreen)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final status = tester.widget<DropdownButtonFormField<String>>(
+        find.byType(DropdownButtonFormField<String>),
+      );
+      expect(status.onChanged, isNull);
+      expect(find.text('Approved'), findsNothing);
+      expect(find.text('Rejected'), findsNothing);
+      expect(find.text('Approved Date'), findsNothing);
+      expect(find.text('Pending'), findsOneWidget);
+
+      fill(c);
+      c.requestStatus.value = 'approved';
+      await tester.pump();
+      await tester.ensureVisible(find.text('Create Request'));
+      await tester.tap(find.text('Create Request'));
+      await tester.pumpAndSettle();
+      expect(s.lastCreatedData!['status'], 'pending');
+      expect(s.lastCreatedData!.containsKey('approved_date'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'Admin can choose approved while approval date remains automatic',
+    (tester) async {
+      purchaseRequestStorage.stored['user']['role'] = 'Admin';
+      final s = FakePurchaseRequestService();
+      final c = await seed(tester, s);
+      unawaited(
+        c.addPurchaseRequest(
+          tester.element(find.byType(PurchaseRequestScreen)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      fill(c);
+      final statusFinder = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(statusFinder);
+      await tester.tap(statusFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Approved').last);
+      await tester.pumpAndSettle();
+      expect(c.requestStatus.value, 'approved');
+      expect(find.text('Approved Date'), findsNothing);
+
+      await tester.ensureVisible(find.text('Create Request'));
+      await tester.tap(find.text('Create Request'));
+      await tester.pumpAndSettle();
+      expect(s.lastCreatedData!['status'], 'approved');
+      expect(s.lastCreatedData!.containsKey('approved_date'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'other users editing an approved request cannot change its status',
+    (tester) async {
+      final s = FakePurchaseRequestService()
+        ..requests = [purchaseRequestJson(1, status: 'approved')]
+        ..items = [purchaseRequestItemJson(11, requestId: 1)];
+      final c = await seed(tester, s);
+      unawaited(
+        c.editPurchaseRequest(
+          tester.element(find.byType(PurchaseRequestScreen)),
+          1,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final status = tester.widget<DropdownButtonFormField<String>>(
+        find.byType(DropdownButtonFormField<String>),
+      );
+      expect(status.onChanged, isNull);
+      await tester.ensureVisible(find.text('Save Changes'));
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+      expect(s.lastUpdatedData!.containsKey('status'), isFalse);
+      expect(s.lastUpdatedData!.containsKey('approved_date'), isFalse);
+    },
+  );
 
   testWidgets('save button shows progress while saving', (tester) async {
     final s = FakePurchaseRequestService()..createGate = Completer();

@@ -24,6 +24,90 @@ class CartController extends SaleController {
 }
 
 void main() {
+  testWidgets('quantity number opens an editor and validates stock limits', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    addTearDown(Get.reset);
+    final ctr = Get.put<SaleController>(CartController());
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    await pumpSalesPage(tester, CurrentSaleWidget(), size: const Size(390, 844));
+
+    Future<void> edit() async {
+      await tester.tap(find.widgetWithText(TextButton, '${ctr.totalItems}'));
+      await tester.pumpAndSettle();
+    }
+
+    final remove = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Remove product',
+    );
+    expect(
+      tester.widget<IconButton>(remove).color,
+      Theme.of(tester.element(remove)).colorScheme.error,
+    );
+    await edit();
+    final input = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    for (final invalid in ['', '0', '-1', '1.5', '11']) {
+      await tester.enterText(input, invalid);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(ctr.totalItems, 1);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    }
+    await tester.enterText(input, '3');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(ctr.totalItems, 3);
+    expect(ctr.subtotal, 15);
+    expect(find.byType(AlertDialog), findsNothing);
+    await edit();
+    await tester.enterText(input, '2');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(ctr.totalItems, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('delete removes the entire cart line and updates the total', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    addTearDown(Get.reset);
+    final ctr = Get.put<SaleController>(CartController());
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.addProduct(saleProductJson(2, 'Bread'));
+    await pumpSalesPage(
+      tester,
+      CurrentSaleWidget(),
+      size: const Size(390, 844),
+    );
+
+    final remove = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Remove product',
+    ).first;
+    ctr.isConfirmingPayment.value = true;
+    await tester.pump();
+    expect(tester.widget<IconButton>(remove).onPressed, isNull);
+    ctr.removeProduct(1);
+    expect(ctr.totalItems, 3);
+    ctr.isConfirmingPayment.value = false;
+    await tester.pump();
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+
+    expect(ctr.cart.containsKey(1), isFalse);
+    expect(ctr.totalItems, 1);
+    expect(ctr.subtotal, 5);
+    expect(find.byType(CurrentSaleItemWidget), findsOneWidget);
+    expect(find.text('Water'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('order summary updates for all selected products', (
     tester,
   ) async {

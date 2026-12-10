@@ -113,18 +113,6 @@ class _CategoryFormWidgetState extends State<CategoryFormWidget> {
                           color: colors.onSurface.withValues(alpha: 0.08),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Category details'.tr,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
                       TextFormField(
                         key: _nameKey,
                         focusNode: _nameFocus,

@@ -326,12 +326,13 @@ void main() {
         'products': [
           {
             ...saleProductJson(1, 'Water'),
+            'qty': 0,
             'currency': {'code': 'USD', 'symbol': r'$'},
           },
         ],
       });
       await pumpSalesPage(tester, SaleScreen(), size: const Size(1440, 900));
-      final button = find.bySemanticsLabel('Add Water, quantity 0');
+      final button = find.bySemanticsLabel('Water');
       expect(button, findsOneWidget);
       final semantics = tester.getSemantics(button).getSemanticsData();
       expect(semantics.value, contains(r'$5.00'));
@@ -339,6 +340,12 @@ void main() {
       final node = tester.getSemantics(button);
       expect(semantics.hasAction(SemanticsAction.tap), isTrue);
       expect(node.childrenCount, 0);
+      await tester.tap(find.byType(CardItemWidget));
+      await tester.pump();
+      expect(ctr.cart, isEmpty);
+      expect(find.text('Sold out'), findsNWidgets(2));
+      Get.closeAllSnackbars();
+      await tester.pumpAndSettle();
     },
   );
   testWidgets(

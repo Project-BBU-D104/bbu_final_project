@@ -11,11 +11,12 @@ CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 def send_message(message: str):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
 
-    response = requests.post(
+    return requests.post(
         url,
         json={
             "chat_id": CHAT_ID,
             "text": message,
             "parse_mode": "HTML",
         },
+        timeout=5,
     )

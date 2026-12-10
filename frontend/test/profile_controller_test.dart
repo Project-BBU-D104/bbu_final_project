@@ -29,7 +29,7 @@ class FakeStorageService implements IStorageService {
         'email': 'old@example.com',
         'phone': '000',
         'photo': 'old.png',
-        'role': {'id': 2, 'name': 'Cashier'},
+        'role': {'id': 1, 'name': 'Admin'},
         'system_configuration_id': 3,
         'is_active': true,
       },
@@ -165,6 +165,7 @@ void main() {
   testWidgets('update sends only profile fields and preserves the session', (
     tester,
   ) async {
+    storageFake.stored['user']['role'] = {'id': 2, 'name': 'Cashier'};
     final service = FakeProfileService()
       ..updateResult = {
         'id': 99,
@@ -599,7 +600,7 @@ void main() {
     expect(ctr.newPasswordCtrl.text, 'newpass123');
     expect(ctr.confirmPasswordCtrl.text, 'newpass123');
     expect(storageFake.stored['token'], 'tok');
-    expect((storageFake.stored['user']['role'] as Map)['name'], 'Cashier');
+    expect((storageFake.stored['user']['role'] as Map)['name'], 'Admin');
     expect(ctr.isSaving.value, isFalse);
     expect(find.byType(ChangePasswordWidget), findsOneWidget);
     await closeToasts(tester);

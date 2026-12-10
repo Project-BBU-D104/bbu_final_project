@@ -221,7 +221,7 @@ void main() {
     final report = find.byKey(const ValueKey('Report columns'));
     expect(manage, findsNothing);
     expect(report, findsNothing);
-    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.text('Change Password'), findsNothing);
 
     tester.view.physicalSize = const Size(AppTokens.bpPageGutter, 800);
     await tester.pumpAndSettle();

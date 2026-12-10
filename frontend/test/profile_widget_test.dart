@@ -81,8 +81,10 @@ late FakeStorageService storageFake;
 
 Future<ProfileController> pumpProfile(
   WidgetTester tester,
-  FakeProfileService service,
-) async {
+  FakeProfileService service, {
+  String role = 'Cashier',
+}) async {
+  storageFake.stored['user']['role'] = role;
   final ctr = ProfileController(service: service);
   Get.put<ProfileController>(ctr);
   await tester.pumpWidget(GetMaterialApp(home: ProfileScreen()));
@@ -145,7 +147,7 @@ void main() {
         of: find.byType(SettingWidget),
         matching: find.text('Change Password'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
 
     await openSheet(tester, 'Edit Profile');
@@ -197,7 +199,7 @@ void main() {
     'short password and mismatched confirmation never call the service',
     (tester) async {
       final service = FakeProfileService();
-      final ctr = await pumpProfile(tester, service);
+      final ctr = await pumpProfile(tester, service, role: 'Admin');
 
       await openSheet(tester, 'Change Password');
       expect(find.byType(ChangePasswordWidget), findsOneWidget);
@@ -219,7 +221,7 @@ void main() {
 
   testWidgets('valid password change closes the sheet', (tester) async {
     final service = FakeProfileService();
-    final ctr = await pumpProfile(tester, service);
+    final ctr = await pumpProfile(tester, service, role: 'Admin');
 
     await openSheet(tester, 'Change Password');
     ctr.currentPasswordCtrl.text = 'oldpass123';

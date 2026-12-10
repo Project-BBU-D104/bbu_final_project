@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_request_controller.dart';
+import 'package:frontend/ui/app_form.dart';
 import 'package:get/get.dart';
 
 class PurchaseRequestFormWidget extends StatelessWidget {
@@ -45,8 +46,8 @@ class PurchaseRequestFormWidget extends StatelessWidget {
       ),
     );
 
-    Future<void> pickDate(bool approved) async {
-      final current = approved ? ctr.approvedDate.value : ctr.requestDate.value;
+    Future<void> pickDate() async {
+      final current = ctr.requestDate.value;
       final picked = await showDatePicker(
         context: context,
         initialDate: current,
@@ -54,22 +55,18 @@ class PurchaseRequestFormWidget extends StatelessWidget {
         lastDate: DateTime(2100),
       );
       if (picked == null || !context.mounted) return;
-      if (approved) {
-        ctr.approvedDate.value = picked;
-      } else {
-        ctr.requestDate.value = picked;
-      }
+      ctr.requestDate.value = picked;
     }
 
-    Widget dateField(String label, bool approved, bool busy) => Obx(() {
-      final date = approved ? ctr.approvedDate.value : ctr.requestDate.value;
+    Widget dateField(bool busy) => Obx(() {
+      final date = ctr.requestDate.value;
       final text =
           "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
       return InkWell(
-        onTap: busy ? null : () => pickDate(approved),
+        onTap: busy ? null : pickDate,
         child: InputDecorator(
           decoration: decoration(
-            label,
+            'Request Date',
           ).copyWith(suffixIcon: const Icon(Icons.calendar_month_outlined)),
           child: Text(text),
         ),
@@ -298,39 +295,14 @@ class PurchaseRequestFormWidget extends StatelessWidget {
                         );
                       }),
                       const SizedBox(height: 20),
-                      LayoutBuilder(
-                        builder: (context, constraints) => Wrap(
-                          spacing: 16,
-                          runSpacing: 20,
-                          children: [
-                            for (final field in [
-                              TextFormField(
-                                controller: ctr.requestedByController,
-                                enabled: !busy,
-                                decoration: decoration("Requested By"),
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                    ? "Requester is required".tr
-                                    : null,
-                              ),
-                              TextFormField(
-                                controller: ctr.approvedByController,
-                                enabled: !busy,
-                                decoration: decoration("Approved By"),
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                    ? "Approver is required".tr
-                                    : null,
-                              ),
-                            ])
-                              SizedBox(
-                                width: constraints.maxWidth >= 560
-                                    ? (constraints.maxWidth - 16) / 2
-                                    : constraints.maxWidth,
-                                child: field,
-                              ),
-                          ],
-                        ),
+                      AppFormField(
+                        controller: ctr.requestedByController,
+                        enabled: !busy,
+                        label: 'Requested By',
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Requester is required'.tr
+                            : null,
                       ),
                       const SizedBox(height: 20),
                       Obx(
@@ -338,19 +310,22 @@ class PurchaseRequestFormWidget extends StatelessWidget {
                           key: ValueKey('status-${ctr.requestStatus.value}'),
                           initialValue: ctr.requestStatus.value,
                           decoration: decoration("Status"),
-                          items: ["pending", "approved", "rejected"]
-                              .map(
-                                (status) => DropdownMenuItem<String>(
-                                  value: status,
-                                  child: Text(
-                                    (status[0].toUpperCase() +
-                                            status.substring(1))
-                                        .tr,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: busy
+                          items:
+                              (ctr.canApprove
+                                      ? ["pending", "approved", "rejected"]
+                                      : [ctr.requestStatus.value])
+                                  .map(
+                                    (status) => DropdownMenuItem<String>(
+                                      value: status,
+                                      child: Text(
+                                        (status[0].toUpperCase() +
+                                                status.substring(1))
+                                            .tr,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                          onChanged: busy || !ctr.canApprove
                               ? null
                               : (value) {
                                   if (value != null) {
@@ -360,24 +335,7 @@ class PurchaseRequestFormWidget extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      LayoutBuilder(
-                        builder: (context, constraints) => Wrap(
-                          spacing: 16,
-                          runSpacing: 20,
-                          children: [
-                            for (final field in [
-                              dateField("Request Date", false, busy),
-                              dateField("Approved Date", true, busy),
-                            ])
-                              SizedBox(
-                                width: constraints.maxWidth >= 560
-                                    ? (constraints.maxWidth - 16) / 2
-                                    : constraints.maxWidth,
-                                child: field,
-                              ),
-                          ],
-                        ),
-                      ),
+                      dateField(busy),
                       const SizedBox(height: 20),
                       TextFormField(
                         controller: ctr.reasonController,

@@ -125,6 +125,7 @@ def get_all_purchases(session: Session):
     statement = (
         select(Purchase)
         .options(
+            selectinload(Purchase.currency),
             selectinload(Purchase.user),
             selectinload(Purchase.supplier),
             selectinload(Purchase.warehouse),
@@ -139,6 +140,7 @@ def get_purchase(session: Session, purchase_id: int):
         select(Purchase)
         .where(Purchase.id == purchase_id)
         .options(
+            selectinload(Purchase.currency),
             selectinload(Purchase.user),
             selectinload(Purchase.supplier),
             selectinload(Purchase.warehouse),
@@ -152,6 +154,7 @@ def get_recent_purchases(session: Session):
     statement = (
         select(Purchase)
         .options(
+            selectinload(Purchase.currency),
             selectinload(Purchase.user),
             selectinload(Purchase.supplier),
             selectinload(Purchase.warehouse),

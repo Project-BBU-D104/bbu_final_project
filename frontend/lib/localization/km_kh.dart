@@ -793,6 +793,14 @@ const Map<String, String> kmKH = {
   "Request Type": "ប្រភេទសំណើ",
   "Requested By": "ស្នើដោយ",
   "Approved By": "អនុម័តដោយ",
+  "Approve": "អនុម័ត",
+  "Approving...": "កំពុងអនុម័ត...",
+  "Approve Purchase Request": "អនុម័តសំណើទិញ",
+  "Are you sure you want to approve this purchase request?":
+      "តើអ្នកប្រាកដថាចង់អនុម័តសំណើទិញនេះមែនទេ?",
+  "Purchase request approved successfully": "បានអនុម័តសំណើទិញដោយជោគជ័យ",
+  "Unable to approve purchase request. Please try again.":
+      "មិនអាចអនុម័តសំណើទិញបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Request Date": "កាលបរិច្ឆេទសំណើ",
   "Approved Date": "កាលបរិច្ឆេទអនុម័ត",
   "Request type is required": "តម្រូវឱ្យមានប្រភេទសំណើ",

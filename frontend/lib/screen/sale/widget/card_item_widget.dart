@@ -1,9 +1,11 @@
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/controllers/sale/sale_controller.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_status_badge.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/currency_formatter.dart';
+import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
 
 class CardItemWidget extends StatelessWidget {
@@ -27,20 +29,34 @@ class CardItemWidget extends StatelessWidget {
       double.tryParse(product['sale_price']?.toString() ?? '') ?? 0,
       currency,
     );
-    final soldOut =
-        (double.tryParse(product['qty']?.toString() ?? '') ?? 0) <= 0;
+    final stock = SaleController.stockQuantity(product);
+    final soldOut = stock == 0;
+    final canAdd = quantity < stock;
+    final name = product['name']?.toString() ?? '';
+    final VoidCallback? handleTap = soldOut
+        ? () => ToastWidget.show(
+            title: name,
+            message: 'Sold out'.tr,
+            type: ToastType.warning,
+          )
+        : canAdd
+        ? onTap
+        : null;
     return Semantics(
       button: true,
       excludeSemantics: true,
-      onTap: onTap,
+      enabled: handleTap != null,
+      onTap: handleTap,
       value: [price, if (soldOut) 'Sold out'.tr].join(', '),
-      label: 'Add @name, quantity @quantity'.trParams({
-        'name': product['name']?.toString() ?? '',
-        'quantity': '$quantity',
-      }),
+      label: canAdd
+          ? 'Add @name, quantity @quantity'.trParams({
+              'name': name,
+              'quantity': '$quantity',
+            })
+          : name,
       child: AppListCard(
         margin: EdgeInsets.zero,
-        onTap: onTap,
+        onTap: handleTap,
         child: LayoutBuilder(
           builder: (context, bounds) {
             final grid = bounds.hasBoundedHeight;

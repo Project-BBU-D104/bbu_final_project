@@ -17,7 +17,16 @@ class StockAdjustmentScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: DesktopAppShell.isVisible(context)
         ? null
-        : const CustomAppBar(title: 'Stock Adjustment'),
+        : PreferredSize(
+            preferredSize: const Size.fromHeight(kToolbarHeight),
+            child: Obx(
+              () => CustomAppBar(
+                title: 'Stock Adjustment',
+                showRefresh: true,
+                onRefresh: ctr.isLoading.value ? null : ctr.onRefresh,
+              ),
+            ),
+          ),
     body: AppPage(
       child: LayoutBuilder(
         builder: (context, content) => Obx(() {
@@ -53,11 +62,12 @@ class StockAdjustmentScreen extends StatelessWidget {
                           spacing: AppSpacing.md,
                           runSpacing: AppSpacing.md,
                           children: [
-                            IconButton.outlined(
-                              tooltip: 'Refresh'.tr,
-                              onPressed: loading ? null : ctr.onRefresh,
-                              icon: const Icon(Icons.refresh),
-                            ),
+                            if (DesktopAppShell.isVisible(context))
+                              IconButton.outlined(
+                                tooltip: 'Refresh'.tr,
+                                onPressed: loading ? null : ctr.onRefresh,
+                                icon: const Icon(Icons.refresh),
+                              ),
                             FilledButton.icon(
                               onPressed:
                                   ctr.isSaving.value || ctr.isOpeningEdit.value

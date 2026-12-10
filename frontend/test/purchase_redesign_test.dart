@@ -71,6 +71,36 @@ void main() {
     expect(find.text('Partial'), findsOneWidget);
   });
 
+  for (final table in [false, true]) {
+    testWidgets('linked currency supplies purchase amount symbols table=$table', (
+      tester,
+    ) async {
+      Get.put<PurchaseController>(
+        PurchaseController(service: FakePurchaseService()),
+      );
+      final purchase = {
+        ...purchaseJson(1, total: 40000, paid: 10000, due: 30000),
+        'currency_code': null,
+        'currency_symbol': null,
+        'currency_id': 2,
+        'currency': {'id': 2, 'name': 'Riel', 'code': 'KHR', 'symbol': '៛'},
+      };
+      await pumpPurchaseHost(
+        tester,
+        size: const Size(1440, 900),
+        home: Scaffold(
+          body: table
+              ? PurchaseTableWidget(purchases: [purchase])
+              : PurchaseCardWidget(purchase: purchase),
+        ),
+      );
+      for (final amount in ['៛40,000', '៛10,000', '៛30,000']) {
+        expect(find.text(amount), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('card reflows long Khmer text at large scale', (tester) async {
     await pumpPurchaseHost(
       tester,

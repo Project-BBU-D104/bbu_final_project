@@ -19,7 +19,11 @@ class RoleScreen extends StatelessWidget {
     return Scaffold(
       appBar: desktop
           ? null
-          : const CustomAppBar(title: 'Roles'),
+          : CustomAppBar(
+              title: 'Roles',
+              showRefresh: true,
+              onRefresh: controller.getRoles,
+            ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -92,26 +96,30 @@ class RoleScreen extends StatelessWidget {
                                   spacing: 12,
                                   runSpacing: 12,
                                   children: [
-                                    IconButton.outlined(
-                                      tooltip: 'Refresh'.tr,
-                                      onPressed: controller.getRoles,
-                                      style: desktop
-                                          ? IconButton.styleFrom(
-                                              minimumSize: const Size(48, 48),
-                                              side: BorderSide(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurface
-                                                    .withValues(alpha: 0.12),
-                                              ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                            )
-                                          : null,
-                                      icon: const Icon(Icons.refresh, size: 20),
-                                    ),
+                                    if (desktop)
+                                      IconButton.outlined(
+                                        tooltip: 'Refresh'.tr,
+                                        onPressed: controller.getRoles,
+                                        style: desktop
+                                            ? IconButton.styleFrom(
+                                                minimumSize: const Size(48, 48),
+                                                side: BorderSide(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurface
+                                                      .withValues(alpha: 0.12),
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                              )
+                                            : null,
+                                        icon: const Icon(
+                                          Icons.refresh,
+                                          size: 20,
+                                        ),
+                                      ),
                                     FilledButton.icon(
                                       onPressed: () =>
                                           controller.addRole(context),

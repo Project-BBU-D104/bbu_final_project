@@ -19,7 +19,13 @@ class SupplierScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final desktop = DesktopAppShell.isVisible(context);
     return Scaffold(
-      appBar: desktop ? null : const CustomAppBar(title: 'Suppliers'),
+      appBar: desktop
+          ? null
+          : CustomAppBar(
+              title: 'Suppliers',
+              showRefresh: true,
+              onRefresh: controller.onRefresh,
+            ),
       body: AppPage(
         child: CustomScrollView(
           slivers: [
@@ -42,23 +48,24 @@ class SupplierScreen extends StatelessWidget {
                       runSpacing: AppSpacing.md,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        IconButton.outlined(
-                          tooltip: 'Refresh'.tr,
-                          onPressed: controller.onRefresh,
-                          style: IconButton.styleFrom(
-                            side: BorderSide(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.12,
+                        if (desktop)
+                          IconButton.outlined(
+                            tooltip: 'Refresh'.tr,
+                            onPressed: controller.onRefresh,
+                            style: IconButton.styleFrom(
+                              side: BorderSide(
+                                color: theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.12,
+                                ),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppTokens.radiusControl,
+                                ),
                               ),
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppTokens.radiusControl,
-                              ),
-                            ),
+                            icon: const Icon(Icons.refresh, size: 20),
                           ),
-                          icon: const Icon(Icons.refresh, size: 20),
-                        ),
                         FilledButton.icon(
                           onPressed: () => controller.addSupplier(context),
                           style: FilledButton.styleFrom(
@@ -146,9 +153,7 @@ class SupplierScreen extends StatelessWidget {
                               builder: (context, content) {
                                 final table =
                                     content.maxWidth >= AppTokens.bpTable &&
-                                    MediaQuery.textScalerOf(
-                                      context,
-                                    ).scale(16) <
+                                    MediaQuery.textScalerOf(context).scale(16) <
                                         20.8;
                                 return RefreshIndicator(
                                   onRefresh: controller.onRefresh,

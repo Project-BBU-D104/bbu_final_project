@@ -319,14 +319,23 @@ class SaleController extends GetxController {
         await _mergeProductDetails(categoryList);
         categories.value = categoryList;
         if (!checkoutBusy) {
+          final refreshedIds = <int>{};
           for (final group in categoryList) {
             for (final product
                 in (group['products'] as List).cast<Map<String, dynamic>>()) {
               final selected = cart[product['id']];
               if (selected != null) {
-                cart[product['id']] = {...product, 'qty': selected['qty']};
+                refreshedIds.add(product['id']);
+                cart[product['id']] = {
+                  ...product,
+                  'stock_qty': stockQuantity(product),
+                  'qty': selected['qty'],
+                };
               }
             }
+          }
+          for (final id in cart.keys.toSet().difference(refreshedIds)) {
+            cart[id] = {...cart[id]!, 'stock_qty': 0};
           }
         }
       }
@@ -403,11 +412,18 @@ class SaleController extends GetxController {
     return null;
   }
 
+  static int stockQuantity(Map<String, dynamic> product) {
+    final qty = num.tryParse(product['qty']?.toString() ?? '');
+    return qty != null && qty.isFinite && qty > 0 ? qty.floor() : 0;
+  }
+
   void addProduct(Map<String, dynamic> product) {
     if (checkoutBusy) return;
     final id = product['id'] as int;
     final quantity = (cart[id]?['qty'] as int? ?? 0) + 1;
-    cart[id] = {...product, 'qty': quantity};
+    final stock = stockQuantity(product);
+    if (quantity > stock) return;
+    cart[id] = {...product, 'stock_qty': stock, 'qty': quantity};
   }
 
   void changeQuantity(int productId, int change) {
@@ -416,11 +432,28 @@ class SaleController extends GetxController {
     if (product == null) return;
 
     final quantity = (product['qty'] as int) + change;
+    if (change > 0 && quantity > (product['stock_qty'] as int? ?? 0)) return;
     if (quantity <= 0) {
       cart.remove(productId);
     } else {
       cart[productId] = {...product, 'qty': quantity};
     }
+  }
+
+  void removeProduct(int productId) {
+    if (checkoutBusy) return;
+    cart.remove(productId);
+  }
+
+  void setQuantity(int productId, int quantity) {
+    if (checkoutBusy) return;
+    final product = cart[productId];
+    if (product == null ||
+        quantity <= 0 ||
+        quantity > (product['stock_qty'] as int? ?? 0)) {
+      return;
+    }
+    cart[productId] = {...product, 'qty': quantity};
   }
 
   List<Map<String, dynamic>> get selectedProducts => cart.values.toList();
@@ -537,9 +570,11 @@ class SaleController extends GetxController {
           'Set a default warehouse in system configuration to make sales.'.tr;
       return;
     }
-    if (selectedProducts.any((product) =>
-        product['warehouse_id'] != null &&
-        product['warehouse_id'].toString() != expectedWarehouseId.toString())) {
+    if (selectedProducts.any(
+      (product) =>
+          product['warehouse_id'] != null &&
+          product['warehouse_id'].toString() != expectedWarehouseId.toString(),
+    )) {
       needsPriceRefresh.value = true;
       checkoutError.value =
           'The sale warehouse changed. Reload and review the sale before paying.'
@@ -635,7 +670,9 @@ class SaleController extends GetxController {
             checkoutError.value =
                 'Set a default warehouse in system configuration to make sales.'.tr;
           } else if (error.message.startsWith('Not enough stock for ') ||
-              error.message.contains('is not assigned to the sale warehouse.')) {
+              error.message.contains(
+                'is not assigned to the sale warehouse.',
+              )) {
             checkoutError.value = error.message;
           } else if ((error.statusCode == 404 &&
                   error.message == 'Not Found') ||

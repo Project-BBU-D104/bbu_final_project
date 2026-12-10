@@ -29,6 +29,15 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+## Low-stock Telegram alerts
+
+Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env` and restart
+the backend. The bot needs permission to send messages to that chat.
+The backend uses the signed-in user's low-stock warning level and sums each
+product's quantity across warehouses. It sends an alert after a stock change
+first puts the total at or below the warning level, including an initial low
+stock entry. Restocking above the warning level enables the next alert.
+
 ## Running the Project
 
 ### Start the Development Server
