@@ -696,7 +696,7 @@ def test_adjustment_requires_effective_reason(session, seed):
 
 @pytest.mark.parametrize("sold", [1, 8])
 def test_adjustment_reason_edit_preserves_recorded_balances(session, seed, sold):
-    user = make_user(session)
+    user = make_user(session, seed)
     product = make_stocked_product(session, seed, 5)
     warehouse_id = seed["warehouse_a"].id
     adjustment = create_stock_adjustment(session, StockAdjustmentCreate(
