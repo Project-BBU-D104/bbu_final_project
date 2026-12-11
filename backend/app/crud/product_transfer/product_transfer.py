@@ -9,7 +9,6 @@ from app.schemas.product_transfer.product_transfer import (
     ProductTransferCreate,
     ProductTransferUpdate,
 )
-from app.schemas.product_transfer.product_transfer_item import ProductTransferItemInput
 from sqlalchemy.orm import selectinload
 
 

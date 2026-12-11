@@ -1,7 +1,6 @@
 from datetime import datetime
 from sqlmodel import SQLModel
 from typing import Optional
-from pydantic import field_validator
 
 class CustomerCreate(SQLModel):
     name: str 

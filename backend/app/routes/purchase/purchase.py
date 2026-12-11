@@ -3,7 +3,7 @@ from fastapi_cache import FastAPICache
 from fastapi_cache.decorator import cache
 from sqlmodel import Session
 from database import get_session
-from app.schemas.purchase.purchase import PurchaseCreate,PurchaseRead,PurchaseUpdate,PurchaseSimple
+from app.schemas.purchase.purchase import PurchaseCreate,PurchaseRead,PurchaseUpdate
 from app.crud.purchase.purchase import  create_purchase, get_all_purchases,get_recent_purchases, get_purchase, update_purchase, delete_purchase
 from app.core.cache import clear_stock_caches
 from app.security import get_current_user
