@@ -18,7 +18,12 @@ class ImageUploadController extends GetxController {
 
   Future<XFile?> pickImage() async {
     if (kIsWeb || Platform.isAndroid || Platform.isIOS) {
-      return picker.pickImage(source: ImageSource.gallery);
+      // Compress on pick: full-size originals took minutes to upload and load.
+      return picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        imageQuality: 80,
+      );
     }
 
     final result = await FilePicker.platform.pickFiles(type: FileType.image);
