@@ -1,4 +1,3 @@
-from datetime import datetime
 from sqlmodel import SQLModel
 from typing import Optional
 from app.schemas.product.product import ProductRead

@@ -16,15 +16,4 @@ class DateFormatter {
     return DateFormat('dd-MM-yyyy HH:mm').format(date);
   }
 
-  static String formatMonth(DateTime? date) {
-    if (date == null) return '';
-
-    return DateFormat('MMMM yyyy').format(date);
   }
-
-  static String formatTime(DateTime? date) {
-    if (date == null) return '';
-
-    return DateFormat('HH:mm').format(date);
-  }
-}

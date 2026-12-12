@@ -32,7 +32,3 @@ class ProductTransferRead(SQLModel):
     transfer_date: datetime
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
-
-class ProductTransferSimple(SQLModel):
-    id: Optional[int] = None
-    reference_no: str

@@ -41,27 +41,6 @@ def get_stock_by_product_and_warehouse(
     return rows[0]
 
 
-def check_product_in_warehouse(
-    session: Session,
-    warehouse_id: int,
-    product_id: int,
-):
-    stock = session.exec(
-        select(WarehouseStock).where(
-            WarehouseStock.warehouse_id == warehouse_id,
-            WarehouseStock.product_id == product_id,
-        )
-    ).first()
-
-    if stock is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Product is not assigned to this warehouse."
-        )
-
-    return stock
-
-
 def create_warehouse_stock(session: Session, warehouse_stock: WarehouseStockCreate):
     warehouse_id = warehouse_stock.warehouse_id
     items = warehouse_stock.items
@@ -174,59 +153,4 @@ def delete_warehouse_stock(session: Session, warehouse_stock_id: int):
     except Exception:
         session.rollback()
         raise
-    return stock
-
-def increase_stock(
-    session: Session,
-    product_id: int,
-    warehouse_id: int,
-    qty: int,
-):
-    """
-    Increase warehouse stock after purchase.
-    """
-
-    qty = int(qty)
-
-    stock = session.exec(
-        select(WarehouseStock).where(
-            WarehouseStock.product_id == product_id,
-            WarehouseStock.warehouse_id == warehouse_id,
-        )
-    ).first()
-
-    if stock:
-        stock.qty += qty
-    else:
-        stock = WarehouseStock(
-            product_id=product_id,
-            warehouse_id=warehouse_id,
-            qty=qty,
-        )
-        session.add(stock)
-
-    return stock
-
-
-def decrease_stock(
-    session: Session,
-    product_id: int,
-    warehouse_id: int,
-    qty: int,
-):
-    stock = session.exec(
-        select(WarehouseStock).where(
-            WarehouseStock.product_id == product_id,
-            WarehouseStock.warehouse_id == warehouse_id,
-        )
-    ).first()
-
-    if stock is None:
-        raise ValueError("Stock not found.")
-
-    if stock.qty < qty:
-        raise ValueError("Insufficient stock.")
-
-    stock.qty -= qty
-
     return stock
