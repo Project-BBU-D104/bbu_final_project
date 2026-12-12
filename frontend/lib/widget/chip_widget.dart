@@ -21,7 +21,7 @@ class ChipWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(50),
         side: BorderSide(
           width: 1,
-          color: secondaryColor,
+          color: Theme.of(context).colorScheme.outline,
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
