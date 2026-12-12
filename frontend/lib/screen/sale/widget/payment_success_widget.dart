@@ -111,7 +111,7 @@ class _PaymentSuccessWidgetState extends State<PaymentSuccessWidget> {
       if (!mounted) return;
       if (path != null) {
         ToastWidget.show(
-          message: 'PDF saved to:\n$path',
+          message: '${'PDF'.tr} ${'Report saved to:'.tr}\n$path',
           type: ToastType.success,
         );
       }

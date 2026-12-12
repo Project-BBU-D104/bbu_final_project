@@ -443,7 +443,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       );
       if (mounted && path != null) {
         ToastWidget.show(
-          message: 'Excel saved to:\n$path',
+          message: '${'Excel'.tr} ${'Report saved to:'.tr}\n$path',
           type: ToastType.success,
         );
       }
@@ -460,7 +460,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       );
       if (mounted && path != null) {
         ToastWidget.show(
-          message: 'PDF saved to:\n$path',
+          message: '${'PDF'.tr} ${'Report saved to:'.tr}\n$path',
           type: ToastType.success,
         );
       }

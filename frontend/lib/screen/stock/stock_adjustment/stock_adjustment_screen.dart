@@ -50,7 +50,7 @@ class StockAdjustmentScreen extends StatelessWidget {
                     children: [
                       AppPageHeader(
                         
-                        compactActionsAlignment: Alignment.centerLeft,
+                        compactActionsAlignment: Alignment.centerRight,
                         leading: DesktopAppShell.isVisible(context)
                             ? IconButton.outlined(
                                 tooltip: 'Back'.tr,

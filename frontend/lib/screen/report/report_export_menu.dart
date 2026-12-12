@@ -113,15 +113,18 @@ class _ReportExportMenuState extends State<ReportExportMenu> {
               notes: data.notes,
             );
       if (mounted && path != null) {
+        final format = action == 'pdf' ? 'PDF' : 'Excel';
         ToastWidget.show(
-          message: '${'Report saved to:'.tr}\n$path',
+          message: '${format.tr} ${'Report saved to:'.tr}\n$path',
           type: ToastType.success,
         );
       }
     } catch (error) {
       if (mounted) {
+        final format = action == 'pdf' ? 'Export PDF'.tr : 'Export Excel'.tr;
         ToastWidget.show(
-          message: '${'Export Error'.tr}: $error',
+          title: 'Export Error'.tr,
+          message: '$format: $error',
           type: ToastType.error,
         );
       }

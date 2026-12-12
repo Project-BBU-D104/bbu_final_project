@@ -35,7 +35,7 @@ class SupplierScreen extends StatelessWidget {
                 children: [
                   AppPageHeader(
                    
-                    compactActionsAlignment: Alignment.centerLeft,
+                    compactActionsAlignment: Alignment.centerRight,
                     leading: desktop
                         ? IconButton.outlined(
                             tooltip: 'Back'.tr,

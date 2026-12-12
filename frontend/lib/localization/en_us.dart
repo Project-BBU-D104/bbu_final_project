@@ -16,6 +16,8 @@ const Map<String, String> enUS = {
   "Export Excel": "Export Excel",
   "No report data to export.": "No report data to export.",
   "Report saved to:": "Report saved to:",
+  "PDF": "PDF",
+  "Excel": "Excel",
   "Sold out": "Sold out",
   "Please correct the highlighted fields.":
       "Please correct the highlighted fields.",

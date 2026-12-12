@@ -52,7 +52,7 @@ class WarehouseScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         AppPageHeader(
-                          compactActionsAlignment: Alignment.centerLeft,
+                          compactActionsAlignment: Alignment.centerRight,
                           leading: desktop
                               ? IconButton.outlined(
                                   tooltip: 'Back'.tr,
