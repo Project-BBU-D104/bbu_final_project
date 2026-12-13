@@ -3,6 +3,7 @@ import 'package:frontend/controllers/purchase/purchase_request_controller.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/purchase_request/widget/card_purchase_request_widget.dart';
 import 'package:frontend/screen/purchase_request/widget/purchase_request_table_widget.dart';
+import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/ui/app_search_field.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
@@ -207,75 +208,30 @@ class PurchaseRequestScreen extends StatelessWidget {
                                 ),
                               Expanded(
                                 child: items.isEmpty
-                                    ? SingleChildScrollView(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 24,
-                                            vertical: 56,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: theme.cardColor,
-                                            borderRadius: BorderRadius.circular(
-                                              16,
+                                    ? Center(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppEmptyState(
+                                              message: ctr.requestList.isEmpty
+                                                  ? 'No purchase requests yet'
+                                                  : 'No matching purchase requests',
+                                              icon: Icons.assignment_outlined,
+                                              showCard: false,
                                             ),
-                                            border: Border.all(
-                                              color: theme.colorScheme.onSurface
-                                                  .withValues(alpha: 0.08),
-                                            ),
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              Icon(
-                                                Icons.assignment_outlined,
-                                                size: 40,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                              const SizedBox(height: 16),
+                                            if (ctr.requestList.isNotEmpty)
                                               Text(
-                                                (ctr.requestList.isEmpty
-                                                        ? 'No purchase requests yet'
-                                                        : 'No matching purchase requests')
+                                                'Try a different search or clear the filter.'
                                                     .tr,
                                                 textAlign: TextAlign.center,
-                                                style:
-                                                    theme.textTheme.titleMedium,
+                                                style: theme.textTheme.bodyMedium
+                                                    ?.copyWith(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
                                               ),
-                                              const SizedBox(height: 16),
-                                              if (ctr.requestList.isEmpty)
-                                                FilledButton.icon(
-                                                  key: const Key(
-                                                    'empty-add-purchase-request',
-                                                  ),
-                                                  onPressed: () =>
-                                                      ctr.addPurchaseRequest(
-                                                        context,
-                                                      ),
-                                                  icon: const Icon(
-                                                    Icons.add,
-                                                    size: 20,
-                                                  ),
-                                                  label: Text(
-                                                    'Add Purchase Request'.tr,
-                                                  ),
-                                                )
-                                              else
-                                                Text(
-                                                  'Try a different search or clear the filter.'
-                                                      .tr,
-                                                  textAlign: TextAlign.center,
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodyMedium
-                                                      ?.copyWith(
-                                                        color: theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                ),
-                                            ],
-                                          ),
+                                          ],
                                         ),
                                       )
                                     : LayoutBuilder(

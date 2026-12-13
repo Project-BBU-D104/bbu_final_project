@@ -8,6 +8,8 @@ final MaterialColor successColor =
 
 final MaterialColor darkColor =
     createMaterialColor(HexColor.fromHex("#000000"));
+final MaterialColor secondaryColor =
+    createMaterialColor(HexColor.fromHex("#0099ff"));
 
 final String logoPath = "assets/icon/logo.jpg";
 

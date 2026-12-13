@@ -118,20 +118,26 @@ class SaleListScreen extends StatelessWidget {
                     ),
                   ),
                   if (rows.isEmpty && !initialPending)
-                    SliverToBoxAdapter(
-                      child: Column(
-                        children: [
-                          AppEmptyState(
-                            message: ctr.saleList.isEmpty
-                                ? 'No Sale Found'
-                                : 'No matching sales',
-                          ),
-                          if (ctr.searchCtr.keyword.value.isNotEmpty)
-                            TextButton(
-                              onPressed: ctr.searchCtr.clear,
-                              child: Text('Clear search'.tr),
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppEmptyState(
+                              message: ctr.saleList.isEmpty
+                                  ? 'No Sale Found'
+                                  : 'No matching sales',
+                              icon: Icons.receipt_long_outlined,
+                              showCard: false,
                             ),
-                        ],
+                            if (ctr.searchCtr.keyword.value.isNotEmpty)
+                              TextButton(
+                                onPressed: ctr.searchCtr.clear,
+                                child: Text('Clear search'.tr),
+                              ),
+                          ],
+                        ),
                       ),
                     )
                   else if (rows.isNotEmpty &&

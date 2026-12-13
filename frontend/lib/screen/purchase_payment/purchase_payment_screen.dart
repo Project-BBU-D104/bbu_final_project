@@ -3,6 +3,7 @@ import 'package:frontend/controllers/purchase/purchase_payment_controller.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/purchase_payment/widget/purchase_payment_card_widget.dart';
 import 'package:frontend/screen/purchase_payment/widget/purchase_payment_table_widget.dart';
+import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/search_widget.dart';
 import 'package:get/get.dart';
@@ -204,59 +205,12 @@ class PurchasePaymentScreen extends StatelessWidget {
                               );
                             }
                             return Center(
-                              child: SingleChildScrollView(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 56,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: theme.cardColor,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.08),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.payments_outlined,
-                                        size: 40,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        (ctr.purchasePaymentList.isEmpty
-                                                ? 'No purchase payments yet'
-                                                : 'No matching purchase payments')
-                                            .tr,
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.titleMedium,
-                                      ),
-                                      const SizedBox(height: 20),
-                                      FilledButton.icon(
-                                        key: const Key(
-                                          'empty-add-purchase-payment',
-                                        ),
-                                        onPressed: () =>
-                                            ctr.addPurchasePayment(context),
-                                        style: FilledButton.styleFrom(
-                                          minimumSize: const Size(0, 48),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                        ),
-                                        icon: const Icon(Icons.add, size: 20),
-                                        label: Text('Add Purchase Payment'.tr),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              child: AppEmptyState(
+                                message: ctr.purchasePaymentList.isEmpty
+                                    ? 'No purchase payments yet'
+                                    : 'No matching purchase payments',
+                                icon: Icons.payments_outlined,
+                                showCard: false,
                               ),
                             );
                           }
