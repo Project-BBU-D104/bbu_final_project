@@ -100,7 +100,7 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             role_description="System Administrator",
             username="admin",
             email="admin@titimart.com",
-            password="123456",
+            password="12345678",
             system_configuration_id=system_configuration_id,
         )
 
@@ -120,7 +120,7 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             role_description="Cashier",
             username="cashier",
             email="cashier@titimart.com",
-            password="123456",
+            password="12345678",
             system_configuration_id=system_configuration_id,
         )
 
@@ -131,7 +131,7 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             role_description="Warehouse Stock Manager",
             username="stockmanager",
             email="stockmanager@titimart.com",
-            password="123456",
+            password="12345678",
             system_configuration_id=system_configuration_id,
         )
 
