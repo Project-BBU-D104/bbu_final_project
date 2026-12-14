@@ -108,14 +108,19 @@ class StockAdjustmentScreen extends StatelessWidget {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else if (records.isEmpty)
-                  SliverToBoxAdapter(
-                    child: AppEmptyState(
-                      icon: Icons.inventory_2_outlined,
-                      message: error.isNotEmpty && empty
-                          ? 'Unable to load stock adjustments. Please try again.'
-                          : empty
-                          ? 'No stock adjustments yet'
-                          : 'No matching stock adjustments',
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: AppEmptyState(
+                        icon: Icons.inventory_2_outlined,
+                        showCard: false,
+                        opacity: AppTokens.emptyStateOpacity,
+                        message: error.isNotEmpty && empty
+                            ? 'Unable to load stock adjustments. Please try again.'
+                            : empty
+                            ? 'No stock adjustments yet'
+                            : 'No matching stock adjustments',
+                      ),
                     ),
                   )
                 else if (table)

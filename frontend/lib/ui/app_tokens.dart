@@ -47,6 +47,9 @@ class AppTokens {
   /// Card outline and divider.
   static const double borderAlpha = 0.08;
 
+  /// Muted icon and copy opacity for plain empty states.
+  static const double emptyStateOpacity = 0.6;
+
   /// Input fill blend on the card colour.
   static const double controlAlpha = 0.025;
 

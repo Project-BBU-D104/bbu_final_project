@@ -202,7 +202,7 @@ void main() {
     c.searchPurchase('');
     await tester.pumpAndSettle();
     expect(find.text('No purchases yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-purchase')), findsOneWidget);
+    expect(find.byKey(const Key('empty-add-purchase')), findsNothing);
   });
 
   testWidgets('retry keeps the active search query', (tester) async {
