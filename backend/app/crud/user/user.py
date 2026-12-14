@@ -4,7 +4,12 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 from sqlalchemy.orm import joinedload
 from app.models.user import User
-from app.schemas.user.user import PasswordChange, ProfileUpdate, UserCreate
+from app.schemas.user.user import (
+    PasswordChange,
+    PasswordVerify,
+    ProfileUpdate,
+    UserCreate,
+)
 
 from app.security import hash_password, verify_password
 
@@ -95,12 +100,19 @@ def update_profile(session: Session, current_user: User, profile: ProfileUpdate)
     session.refresh(current_user)
     return current_user
 
-def change_password(session: Session, current_user: User, passwords: PasswordChange):
-    if not verify_password(passwords.current_password, current_user.password):
+def _reject_wrong_current_password(current_user: User, current_password: str):
+    if not verify_password(current_password, current_user.password):
         raise HTTPException(
             status_code=400,
             detail="Current password is incorrect",
         )
+
+def verify_current_password(current_user: User, passwords: PasswordVerify):
+    _reject_wrong_current_password(current_user, passwords.current_password)
+    return {"message": "Password verified."}
+
+def change_password(session: Session, current_user: User, passwords: PasswordChange):
+    _reject_wrong_current_password(current_user, passwords.current_password)
 
     current_user.password = hash_password(passwords.new_password)
     current_user.updated_at = datetime.now(timezone.utc)

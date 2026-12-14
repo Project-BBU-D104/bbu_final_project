@@ -12,4 +12,8 @@ class ProfileService {
   Future<dynamic> changePassword(Map<String, dynamic> data) async {
     return await _api.post('profile/change-password', data);
   }
+
+  Future<dynamic> verifyPassword(Map<String, dynamic> data) async {
+    return await _api.post('profile/verify-password', data);
+  }
 }

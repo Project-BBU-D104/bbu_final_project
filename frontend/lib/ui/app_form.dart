@@ -63,6 +63,7 @@ class AppFormField extends StatelessWidget {
     this.autocorrect = true,
     this.enableSuggestions = true,
     this.autofillHints,
+    this.onChanged,
     this.onFieldSubmitted,
     this.wrapErrors = false,
   });
@@ -92,6 +93,7 @@ class AppFormField extends StatelessWidget {
   final bool autocorrect;
   final bool enableSuggestions;
   final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
 
   /// Allow translated validation messages to occupy as many lines as needed.
@@ -113,6 +115,7 @@ class AppFormField extends StatelessWidget {
     autocorrect: autocorrect,
     enableSuggestions: enableSuggestions,
     autofillHints: autofillHints,
+    onChanged: onChanged,
     onFieldSubmitted: onFieldSubmitted,
     errorBuilder: wrapErrors
         ? (context, error) =>

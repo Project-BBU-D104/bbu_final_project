@@ -235,12 +235,12 @@ const Map<String, String> enUS = {
   "Do you want to delete this warehouse?":
       "Do you want to delete this warehouse?",
   "Change Password": "Change Password",
-  "Choose a new password for your account.":
-      "Choose a new password for your account.",
   "Current Password": "Current Password",
   "New Password": "New Password",
   "Confirm New Password": "Confirm New Password",
   "Current password is required": "Current password is required",
+  "Verify Current Password": "Verify Current Password",
+  "Current password verified": "Current password verified",
   "Password must be at least 8 characters":
       "Password must be at least 8 characters",
   "Passwords do not match": "Passwords do not match",

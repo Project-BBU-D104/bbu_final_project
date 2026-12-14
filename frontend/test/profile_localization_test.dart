@@ -23,7 +23,6 @@ void main() {
   for (final key in [
     ...editKeys,
     'Change Password',
-    'Choose a new password for your account.',
     'Password',
     'Current Password',
     'New Password',

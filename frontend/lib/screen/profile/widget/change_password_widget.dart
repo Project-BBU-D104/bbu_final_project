@@ -25,8 +25,26 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
     super.dispose();
   }
 
+  Future<void> _verify() async {
+    if (ctr.isSaving.value ||
+        ctr.isVerifying.value ||
+        ctr.currentPasswordVerified.value) {
+      return;
+    }
+    if (!(_keys[0].currentState?.validate() ?? false)) {
+      _focus[0].requestFocus();
+      return;
+    }
+    if (await ctr.verifyCurrentPassword() && mounted) {
+      // The new-password fields enable on the next frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus[1].requestFocus();
+      });
+    }
+  }
+
   Future<void> _submit() async {
-    if (ctr.isSaving.value) return;
+    if (ctr.isSaving.value || !ctr.currentPasswordVerified.value) return;
     if (!(ctr.passwordFormKey.currentState?.validate() ?? false)) {
       final first = _keys.indexWhere(
         (key) => key.currentState?.hasError ?? false,
@@ -47,6 +65,8 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
   @override
   Widget build(BuildContext context) => Obx(() {
     final saving = ctr.isSaving.value;
+    final verifying = ctr.isVerifying.value;
+    final verified = ctr.currentPasswordVerified.value;
     final controllers = [
       ctr.currentPasswordCtrl,
       ctr.newPasswordCtrl,
@@ -55,76 +75,138 @@ class _ChangePasswordWidgetState extends State<ChangePasswordWidget> {
     const labels = ['Current Password', 'New Password', 'Confirm New Password'];
     return ProfileFormLayout(
       title: 'Change Password',
-      subtitle: 'Choose a new password for your account.',
       formKey: ctr.passwordFormKey,
       saving: saving,
+      canSubmit: verified,
       onSubmit: _submit,
       saveLabel: 'Update Password',
       child: AutofillGroup(
-        child: AppFormSection(
-          title: 'Password',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Password must be at least 8 characters'.tr,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            for (var i = 0; i < 3; i++) ...[
-              AppFormField(
-                wrapErrors: true,
-                label: labels[i],
-                controller: controllers[i],
-                fieldKey: _keys[i],
-                focusNode: _focus[i],
-                enabled: !saving,
-                obscureText: _hidden[i],
-                trimValue: false,
-                maxLines: 1,
-                autocorrect: false,
-                enableSuggestions: false,
-                autofillHints: [
-                  i == 0 ? AutofillHints.password : AutofillHints.newPassword,
-                ],
-                textInputAction: i == 2
-                    ? TextInputAction.done
-                    : TextInputAction.next,
-                onFieldSubmitted: (_) {
-                  if (saving) return;
-                  if (i == 2) {
-                    _submit();
-                  } else {
-                    _focus[i + 1].requestFocus();
-                  }
-                },
-                suffix: IconButton(
-                  tooltip: (_hidden[i] ? 'Show password' : 'Hide password').tr,
-                  onPressed: saving
-                      ? null
-                      : () => setState(() => _hidden[i] = !_hidden[i]),
-                  icon: Icon(
-                    _hidden[i]
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
+            AppFormSection(
+              title: 'Current Password',
+              children: [
+                AppFormField(
+                  wrapErrors: true,
+                  label: labels[0],
+                  controller: controllers[0],
+                  fieldKey: _keys[0],
+                  focusNode: _focus[0],
+                  enabled: !saving && !verifying,
+                  obscureText: _hidden[0],
+                  trimValue: false,
+                  maxLines: 1,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  autofillHints: const [AutofillHints.password],
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => ctr.resetPasswordVerification(),
+                  onFieldSubmitted: (_) => _verify(),
+                  suffix: IconButton(
+                    tooltip: (_hidden[0] ? 'Show password' : 'Hide password')
+                        .tr,
+                    onPressed: saving
+                        ? null
+                        : () => setState(() => _hidden[0] = !_hidden[0]),
+                    icon: Icon(
+                      _hidden[0]
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                  validator: (value) => (value?.isEmpty ?? true)
+                      ? 'Current password is required'.tr
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: saving || verifying || verified ? null : _verify,
+                    icon: verifying
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            verified
+                                ? Icons.check_circle_outline
+                                : Icons.lock_outline,
+                          ),
+                    label: Text(
+                      (verified
+                              ? 'Current password verified'
+                              : 'Verify Current Password')
+                          .tr,
+                    ),
                   ),
                 ),
-                validator: (value) {
-                  if (i == 0) {
-                    return (value?.isEmpty ?? true)
-                        ? 'Current password is required'.tr
-                        : null;
-                  }
-                  if (i == 1) {
-                    return (value?.length ?? 0) < 8
-                        ? 'Password must be at least 8 characters'.tr
-                        : null;
-                  }
-                  return value != ctr.newPasswordCtrl.text
-                      ? 'Passwords do not match'.tr
-                      : null;
-                },
-              ),
-              if (i < 2) const SizedBox(height: AppSpacing.lg),
-            ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+            AppFormSection(
+              title: 'New Password',
+              children: [
+                for (var i = 1; i < 3; i++) ...[
+                  AppFormField(
+                    wrapErrors: true,
+                    label: labels[i],
+                    controller: controllers[i],
+                    fieldKey: _keys[i],
+                    focusNode: _focus[i],
+                    enabled: verified && !saving,
+                    obscureText: _hidden[i],
+                    trimValue: false,
+                    maxLines: 1,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    autofillHints: const [AutofillHints.newPassword],
+                    textInputAction: i == 2
+                        ? TextInputAction.done
+                        : TextInputAction.next,
+                    onChanged: i == 1
+                        ? (_) => _keys[1].currentState?.validate()
+                        : null,
+                    onFieldSubmitted: (_) {
+                      if (saving) return;
+                      if (i == 2) {
+                        _submit();
+                      } else {
+                        _focus[i + 1].requestFocus();
+                      }
+                    },
+                    suffix: IconButton(
+                      tooltip: (_hidden[i]
+                              ? 'Show password'
+                              : 'Hide password')
+                          .tr,
+                      onPressed: saving
+                          ? null
+                          : () => setState(() => _hidden[i] = !_hidden[i]),
+                      icon: Icon(
+                        _hidden[i]
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                    validator: (value) {
+                      if (i == 1) {
+                        return (value?.length ?? 0) < 8
+                            ? 'Password must be at least 8 characters'.tr
+                            : null;
+                      }
+                      return value != ctr.newPasswordCtrl.text
+                          ? 'Passwords do not match'.tr
+                          : null;
+                    },
+                  ),
+                  if (i < 2) const SizedBox(height: AppSpacing.lg),
+                ],
+              ],
+            ),
           ],
         ),
       ),

@@ -20,6 +20,8 @@ class ProfileController extends GetxController {
   final role = "".obs;
 
   final isSaving = false.obs;
+  final isVerifying = false.obs;
+  final currentPasswordVerified = false.obs;
 
   final profileFormKey = GlobalKey<FormState>();
   final passwordFormKey = GlobalKey<FormState>();
@@ -92,6 +94,7 @@ class ProfileController extends GetxController {
     currentPasswordCtrl.clear();
     newPasswordCtrl.clear();
     confirmPasswordCtrl.clear();
+    currentPasswordVerified.value = false;
     try {
       await _showAccountForm(context, const ChangePasswordWidget());
     } finally {
@@ -99,9 +102,33 @@ class ProfileController extends GetxController {
         currentPasswordCtrl.clear();
         newPasswordCtrl.clear();
         confirmPasswordCtrl.clear();
+        currentPasswordVerified.value = false;
       }
       _isFormOpen = false;
     }
+  }
+
+  Future<bool> verifyCurrentPassword() async {
+    if (isVerifying.value) return false;
+    if (currentPasswordVerified.value) return true;
+    isVerifying.value = true;
+    try {
+      await service.verifyPassword({
+        'current_password': currentPasswordCtrl.text,
+      });
+      currentPasswordVerified.value = true;
+      return true;
+    } catch (e) {
+      currentPasswordVerified.value = false;
+      ToastWidget.show(message: e.toString(), type: ToastType.error);
+      return false;
+    } finally {
+      isVerifying.value = false;
+    }
+  }
+
+  void resetPasswordVerification() {
+    currentPasswordVerified.value = false;
   }
 
   Future<void> onUpdateProfile(BuildContext context) async {
@@ -152,6 +179,7 @@ class ProfileController extends GetxController {
 
   Future<void> onChangePassword(BuildContext context) async {
     if (isSaving.value) return;
+    if (!currentPasswordVerified.value) return;
     if (!(passwordFormKey.currentState?.validate() ?? false)) return;
 
     final payload = {
@@ -166,6 +194,7 @@ class ProfileController extends GetxController {
       currentPasswordCtrl.clear();
       newPasswordCtrl.clear();
       confirmPasswordCtrl.clear();
+      currentPasswordVerified.value = false;
 
       ToastWidget.show(
         message: "Password changed successfully".tr,

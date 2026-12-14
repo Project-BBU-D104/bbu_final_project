@@ -2,8 +2,17 @@ from fastapi import APIRouter, Depends
 from fastapi_cache import FastAPICache
 from sqlmodel import Session
 
-from app.crud.user.user import change_password, update_profile
-from app.schemas.user.user import PasswordChange, ProfileRead, ProfileUpdate
+from app.crud.user.user import (
+    change_password,
+    update_profile,
+    verify_current_password,
+)
+from app.schemas.user.user import (
+    PasswordChange,
+    PasswordVerify,
+    ProfileRead,
+    ProfileUpdate,
+)
 from app.routes.users.users import CACHE_NS as USERS_CACHE_NS
 from app.security import get_current_user
 from database import get_session
@@ -20,6 +29,14 @@ async def update_my_profile(
     result = update_profile(session, current_user, profile)
     await FastAPICache.clear(namespace=USERS_CACHE_NS)
     return result
+
+
+@router.post("/verify-password/")
+async def verify_my_password(
+    passwords: PasswordVerify,
+    current_user=Depends(get_current_user),
+):
+    return verify_current_password(current_user, passwords)
 
 
 @router.post("/change-password/")

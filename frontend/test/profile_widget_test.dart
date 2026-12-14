@@ -63,11 +63,18 @@ class FakeStorageService implements IStorageService {
 class FakeProfileService implements ProfileService {
   final updateCalls = <Map<String, dynamic>>[];
   final passwordCalls = <Map<String, dynamic>>[];
+  final verifyCalls = <Map<String, dynamic>>[];
 
   @override
   Future<dynamic> updateProfile(Map<String, dynamic> data) async {
     updateCalls.add(data);
     return {'id': 5, ...data};
+  }
+
+  @override
+  Future<dynamic> verifyPassword(Map<String, dynamic> data) async {
+    verifyCalls.add(data);
+    return {'message': 'Password verified.'};
   }
 
   @override
@@ -204,6 +211,8 @@ void main() {
       await openSheet(tester, 'Change Password');
       expect(find.byType(ChangePasswordWidget), findsOneWidget);
       ctr.currentPasswordCtrl.text = 'oldpass123';
+      await ctr.verifyCurrentPassword();
+      await tester.pump();
       ctr.newPasswordCtrl.text = 'short';
       ctr.confirmPasswordCtrl.text = 'short';
       await tester.pump();
@@ -225,6 +234,8 @@ void main() {
 
     await openSheet(tester, 'Change Password');
     ctr.currentPasswordCtrl.text = 'oldpass123';
+    await ctr.verifyCurrentPassword();
+    await tester.pump();
     ctr.newPasswordCtrl.text = 'newpass123';
     ctr.confirmPasswordCtrl.text = 'newpass123';
     await tester.pump();

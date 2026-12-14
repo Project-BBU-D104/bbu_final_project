@@ -227,12 +227,12 @@ const Map<String, String> kmKH = {
       "មិនអាចលុបឃ្លាំងបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "Do you want to delete this warehouse?": "តើអ្នកចង់លុបឃ្លាំងនេះមែនទេ?",
   "Change Password": "ប្តូរពាក្យសម្ងាត់",
-  "Choose a new password for your account.":
-      "ជ្រើសរើសពាក្យសម្ងាត់ថ្មីសម្រាប់គណនីរបស់អ្នក។",
   "Current Password": "ពាក្យសម្ងាត់បច្ចុប្បន្ន",
   "New Password": "ពាក្យសម្ងាត់ថ្មី",
   "Confirm New Password": "បញ្ជាក់ពាក្យសម្ងាត់ថ្មី",
   "Current password is required": "សូមបញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្ន",
+  "Verify Current Password": "ផ្ទៀងផ្ទាត់ពាក្យសម្ងាត់បច្ចុប្បន្ន",
+  "Current password verified": "បានផ្ទៀងផ្ទាត់ពាក្យសម្ងាត់បច្ចុប្បន្ន",
   "Password must be at least 8 characters":
       "ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៨ តួអក្សរ",
   "Passwords do not match": "ពាក្យសម្ងាត់មិនដូចគ្នា",

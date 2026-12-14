@@ -8,20 +8,22 @@ class ProfileFormLayout extends StatelessWidget {
   const ProfileFormLayout({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.formKey,
     required this.saving,
     required this.child,
     required this.onSubmit,
     this.saveLabel = 'Save',
+    this.canSubmit = true,
   });
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final GlobalKey<FormState> formKey;
   final bool saving;
   final Widget child;
   final VoidCallback onSubmit;
   final String saveLabel;
+  final bool canSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +64,10 @@ class ProfileFormLayout extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(subtitle.tr, style: textTheme.bodyMedium),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(subtitle!.tr, style: textTheme.bodyMedium),
+                  ],
                   const SizedBox(height: AppSpacing.xxl),
                   child,
                   const SizedBox(height: AppSpacing.xxl),
@@ -73,7 +77,7 @@ class ProfileFormLayout extends StatelessWidget {
                     saving: saving,
                     saveLabel: saveLabel,
                     onCancel: saving ? null : () => Navigator.of(context).pop(),
-                    onSave: saving ? null : onSubmit,
+                    onSave: saving || !canSubmit ? null : onSubmit,
                   ),
                 ],
               ),

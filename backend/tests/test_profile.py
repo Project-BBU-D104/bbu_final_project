@@ -9,7 +9,7 @@ from app.models.role import Role
 from app.models.user import User
 from app.routes.profile import profile as profile_routes
 from app.routes.profile.profile import router as profile_router
-from app.schemas.user.user import PasswordChange, ProfileUpdate
+from app.schemas.user.user import PasswordChange, PasswordVerify, ProfileUpdate
 from app.security import get_current_user, hash_password, verify_password
 
 
@@ -142,6 +142,31 @@ def test_self_update_rejects_blank_name(session, cashier):
         )
 
 
+def test_verify_password_with_correct_current_password(cashier):
+    result = asyncio.run(
+        profile_routes.verify_my_password(
+            PasswordVerify(current_password="secret123"),
+            current_user=cashier,
+        )
+    )
+
+    assert result["message"] == "Password verified."
+    assert verify_password("secret123", cashier.password)
+
+
+def test_verify_password_with_wrong_current_password(cashier):
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            profile_routes.verify_my_password(
+                PasswordVerify(current_password="wrong-password"),
+                current_user=cashier,
+            )
+        )
+
+    assert error.value.status_code == 400
+    assert error.value.detail == "Current password is incorrect"
+
+
 def test_change_password_with_correct_current_password(session, cashier):
     result = asyncio.run(
         profile_routes.change_my_password(
@@ -195,6 +220,10 @@ def test_profile_routes_require_jwt_user_not_admin_role(session, cashier):
     app.include_router(profile_router)
 
     routes = {route.path: route for route in app.routes if hasattr(route, "path")}
-    for path in ("/profile/me", "/profile/change-password/"):
+    for path in (
+        "/profile/me",
+        "/profile/verify-password/",
+        "/profile/change-password/",
+    ):
         calls = [dependency.call for dependency in routes[path].dependant.dependencies]
         assert get_current_user in calls

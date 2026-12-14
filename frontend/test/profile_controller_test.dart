@@ -82,11 +82,13 @@ class FakeProfileService implements ProfileService {
   Map<String, dynamic>? updateResult;
   Map<String, dynamic>? passwordResult;
   Exception? failure;
+  Exception? verifyFailure;
   Completer<void>? updateGate;
   Completer<void>? passwordGate;
 
   final updateCalls = <Map<String, dynamic>>[];
   final passwordCalls = <Map<String, dynamic>>[];
+  final verifyCalls = <Map<String, dynamic>>[];
 
   @override
   Future<dynamic> updateProfile(Map<String, dynamic> data) async {
@@ -94,6 +96,13 @@ class FakeProfileService implements ProfileService {
     if (updateGate != null) await updateGate!.future;
     if (failure != null) throw failure!;
     return updateResult ?? {'id': 5, ...data};
+  }
+
+  @override
+  Future<dynamic> verifyPassword(Map<String, dynamic> data) async {
+    verifyCalls.add(data);
+    if (verifyFailure != null) throw verifyFailure!;
+    return {'message': 'Password verified.'};
   }
 
   @override
@@ -134,6 +143,17 @@ Future<void> openPassword(WidgetTester tester) async {
 
 Future<void> tapButton(WidgetTester tester, String label) async {
   final finder = find.widgetWithText(FilledButton, label);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> verifyPassword(WidgetTester tester) async {
+  final finder = find.widgetWithText(
+    OutlinedButton,
+    'Verify Current Password',
+  );
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
@@ -253,8 +273,10 @@ void main() {
     ctr.newPasswordCtrl.text = 'newpass123';
     ctr.confirmPasswordCtrl.text = 'newpass123';
     await tester.pump();
+    await verifyPassword(tester);
     await tapButton(tester, 'Update Password');
 
+    expect(service.verifyCalls.single, {'current_password': 'oldpass123'});
     expect(service.passwordCalls, hasLength(1));
     expect(service.passwordCalls.single, {
       'current_password': 'oldpass123',
@@ -265,11 +287,75 @@ void main() {
     await closeToasts(tester);
   });
 
+  testWidgets('password change stays locked until the current one is verified', (
+    tester,
+  ) async {
+    final service = FakeProfileService();
+    final ctr = await pumpProfile(tester, service);
+
+    await openPassword(tester);
+    ctr.currentPasswordCtrl.text = 'oldpass123';
+    ctr.newPasswordCtrl.text = 'newpass123';
+    ctr.confirmPasswordCtrl.text = 'newpass123';
+    await tester.pump();
+
+    TextField field(TextEditingController controller) => tester
+        .widgetList<TextField>(find.byType(TextField))
+        .singleWhere((f) => f.controller == controller);
+    expect(field(ctr.newPasswordCtrl).enabled, isFalse);
+    expect(field(ctr.confirmPasswordCtrl).enabled, isFalse);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Update Password'),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await verifyPassword(tester);
+
+    expect(field(ctr.newPasswordCtrl).enabled, isTrue);
+    expect(field(ctr.confirmPasswordCtrl).enabled, isTrue);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Update Password'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    expect(service.verifyCalls, hasLength(1));
+    expect(service.passwordCalls, isEmpty);
+  });
+
+  testWidgets('new password length hint shows only while too short', (
+    tester,
+  ) async {
+    final ctr = await pumpProfile(tester, FakeProfileService());
+
+    await openPassword(tester);
+    expect(find.text('Password must be at least 8 characters'), findsNothing);
+    ctr.currentPasswordCtrl.text = 'oldpass123';
+    await verifyPassword(tester);
+    final field = find.byWidgetPredicate(
+      (w) => w is TextField && w.controller == ctr.newPasswordCtrl,
+    );
+
+    await tester.enterText(field, '1234567');
+    await tester.pump();
+    expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+
+    await tester.enterText(field, '12345678');
+    await tester.pump();
+    expect(find.text('Password must be at least 8 characters'), findsNothing);
+  });
+
   testWidgets('wrong current password does not log the user out', (
     tester,
   ) async {
     final service = FakeProfileService()
-      ..failure = Exception('Current password is incorrect');
+      ..verifyFailure = Exception('Current password is incorrect');
     final ctr = await pumpProfile(tester, service);
 
     await openPassword(tester);
@@ -277,8 +363,11 @@ void main() {
     ctr.newPasswordCtrl.text = 'newpass123';
     ctr.confirmPasswordCtrl.text = 'newpass123';
     await tester.pump();
-    await tapButton(tester, 'Update Password');
+    await verifyPassword(tester);
 
+    expect(service.verifyCalls, hasLength(1));
+    expect(service.passwordCalls, isEmpty);
+    expect(ctr.currentPasswordVerified.value, isFalse);
     expect(storageFake.removeCalls, 0);
     expect(storageFake.stored['token'], 'tok');
     expect(ctr.isSaving.value, isFalse);
@@ -467,7 +556,7 @@ void main() {
       TextField field(int i) => tester
           .widgetList<TextField>(find.byType(TextField))
           .singleWhere((f) => f.controller == controllers[i]);
-      for (var i = 0; i < 3; i++) {
+      Future<void> toggle(int i) async {
         controllers[i].text = 'secret$i';
         expect(field(i).obscureText, isTrue);
         final button = find.descendant(
@@ -486,6 +575,11 @@ void main() {
           expect(field(j).obscureText, isTrue);
         }
       }
+
+      await toggle(0);
+      await verifyPassword(tester);
+      await toggle(1);
+      await toggle(2);
       await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Cancel'));
       await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
       await tester.pumpAndSettle();
@@ -504,6 +598,7 @@ void main() {
       final ctr = await pumpProfile(tester, service);
       await openPassword(tester);
       ctr.currentPasswordCtrl.text = ' oldpass123 ';
+      await verifyPassword(tester);
       ctr.newPasswordCtrl.text = '  abcdef  ';
       ctr.confirmPasswordCtrl.text = 'abcdef';
       await tapButton(tester, 'Update Password');
@@ -531,12 +626,14 @@ void main() {
       await openPassword(tester);
       ctr.newPasswordCtrl.text = '1234567';
       ctr.confirmPasswordCtrl.text = '1234567';
-      await tapButton(tester, 'Update Password');
+      await verifyPassword(tester);
       expect(find.text('Current password is required'), findsOneWidget);
+      expect(service.verifyCalls, isEmpty);
       expect(service.passwordCalls, isEmpty);
       ctr.currentPasswordCtrl.text = 'old';
       ctr.newPasswordCtrl.text = '12345678';
       ctr.confirmPasswordCtrl.text = '12345678';
+      await verifyPassword(tester);
       await tapButton(tester, 'Update Password');
       expect(service.passwordCalls.single['new_password'], '12345678');
       await closeToasts(tester);
@@ -595,6 +692,7 @@ void main() {
     ctr.currentPasswordCtrl.text = 'oldpass123';
     ctr.newPasswordCtrl.text = 'newpass123';
     ctr.confirmPasswordCtrl.text = 'newpass123';
+    await verifyPassword(tester);
     await tapButton(tester, 'Update Password');
     expect(ctr.currentPasswordCtrl.text, 'oldpass123');
     expect(ctr.newPasswordCtrl.text, 'newpass123');
@@ -626,6 +724,7 @@ void main() {
     ctr.currentPasswordCtrl.text = 'oldpass123';
     ctr.newPasswordCtrl.text = 'newpass123';
     ctr.confirmPasswordCtrl.text = 'newpass123';
+    await ctr.verifyCurrentPassword();
     final context = tester.element(find.byType(ChangePasswordWidget));
     final first = ctr.onChangePassword(context);
     final second = ctr.onChangePassword(context);

@@ -83,6 +83,11 @@ void main() {
                   ctr.openEditProfile(host);
                 }
                 await tester.pumpAndSettle();
+                if (password) {
+                  ctr.currentPasswordCtrl.text = 'oldpass123';
+                  await ctr.verifyCurrentPassword();
+                  await tester.pumpAndSettle();
+                }
                 expect(tester.takeException(), isNull);
                 for (final field in find.byType(AppFormField).evaluate()) {
                   final rect = tester.getRect(find.byWidget(field.widget));
@@ -105,7 +110,7 @@ void main() {
                   expect(find.byTooltip('Show password'.tr), findsNWidgets(3));
                   expect(
                     find.text('Password must be at least 8 characters'.tr),
-                    findsOneWidget,
+                    findsNothing,
                   );
                 }
                 expect(find.byTooltip('Close'.tr), findsOneWidget);
@@ -114,7 +119,7 @@ void main() {
                   findsOneWidget,
                 );
                 for (final type in [FilledButton, OutlinedButton]) {
-                  final target = find.byType(type);
+                  final target = find.byType(type).first;
                   await tester.ensureVisible(target);
                   await tester.pumpAndSettle();
                   final rect = tester.getRect(target);
@@ -138,6 +143,7 @@ void main() {
                   await tester.pumpAndSettle();
                   ctr.nameCtrl.clear();
                   ctr.emailCtrl.text = 'invalid';
+                  ctr.currentPasswordCtrl.clear();
                   ctr.newPasswordCtrl.text = '1234567';
                   ctr.confirmPasswordCtrl.text = 'different';
                   await tester.ensureVisible(find.byType(FilledButton));
