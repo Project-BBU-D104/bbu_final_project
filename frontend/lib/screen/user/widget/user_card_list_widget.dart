@@ -52,7 +52,14 @@ class UserCardListWidget extends StatelessWidget {
 
                     const SizedBox(height: 4),
 
-                    Text(user["email"]?.toString() ?? "-"),
+                    Tooltip(
+                      message: user["email"]?.toString() ?? "-",
+                      child: Text(
+                        user["email"]?.toString() ?? "-",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
 
                     const SizedBox(height: 4),
 
