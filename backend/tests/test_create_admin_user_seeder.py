@@ -28,7 +28,7 @@ def seed_user(session, system_configuration_id, **kwargs):
         role_name="Admin",
         role_description="System Administrator",
         username="admin",
-        email="admin",
+        email="admin@titimart.com",
         password="123456",
         system_configuration_id=system_configuration_id,
         **kwargs,
@@ -54,7 +54,9 @@ def test_create_default_user_activates_new_user(session, seed):
 
     seed_user(session, configuration.id)
 
-    user = session.exec(select(User).where(User.email == "admin")).first()
+    user = session.exec(
+        select(User).where(User.email == "admin@titimart.com")
+    ).first()
     assert user.is_active is True
 
 
@@ -63,7 +65,9 @@ def test_create_default_user_assigns_system_configuration(session, seed):
 
     seed_user(session, configuration.id)
 
-    user = session.exec(select(User).where(User.email == "admin")).first()
+    user = session.exec(
+        select(User).where(User.email == "admin@titimart.com")
+    ).first()
     assert user.system_configuration_id == configuration.id
 
 
@@ -89,3 +93,30 @@ def test_create_default_user_assigns_configuration_to_existing_user(session, see
 
     session.refresh(existing)
     assert existing.system_configuration_id == configuration.id
+    assert existing.email == "admin@titimart.com"
+
+
+def test_create_default_user_upgrades_placeholder_email_without_duplicate(
+    session, seed
+):
+    role = Role(name="Admin", description="System Administrator", is_active=True)
+    session.add(role)
+    session.commit()
+    session.refresh(role)
+
+    existing = User(
+        name="admin",
+        email="admin",
+        password="already-hashed",
+        role_id=role.id,
+    )
+    session.add(existing)
+    session.commit()
+
+    configuration = make_configuration(session, seed, "Main shop", 10)
+
+    seed_user(session, configuration.id)
+
+    users = session.exec(select(User).where(User.name == "admin")).all()
+    assert len(users) == 1
+    assert users[0].email == "admin@titimart.com"
