@@ -26,8 +26,8 @@ class ImageUploadController extends GetxController {
       );
     }
 
-    final result = await FilePicker.platform.pickFiles(type: FileType.image);
-    return result?.xFiles.single;
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    return files.isEmpty ? null : files.single.xFile;
   }
 
   void clearImage() {

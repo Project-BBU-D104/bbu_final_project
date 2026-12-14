@@ -3,7 +3,6 @@ import 'package:flutter/services.dart' show rootBundle, FontLoader;
 import 'package:flutter/painting.dart' as flutter;
 import 'dart:ui' as ui;
 
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
@@ -404,29 +403,16 @@ class ExportService {
     required String dialogTitle,
     required String extension,
   }) async {
-    // Mobile: saveFile writes the bytes itself and returns the saved path.
-    if (Platform.isAndroid || Platform.isIOS) {
-      return FilePicker.platform.saveFile(
-        dialogTitle: dialogTitle,
-        fileName: fileName,
-        type: FileType.custom,
-        allowedExtensions: [extension],
-        bytes: bytes,
-      );
-    }
-
-    // Desktop: saveFile only returns the chosen path, so write it here.
-    final path = await FilePicker.platform.saveFile(
+    final uri = await FilePicker.saveFile(
       dialogTitle: dialogTitle,
       fileName: fileName,
-      type: FileType.custom,
-      allowedExtensions: [extension],
-      lockParentWindow: true,
+      mimeType: extension == 'pdf'
+          ? 'application/pdf'
+          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      bytes: bytes,
     );
-    if (path == null) return null;
-
-    await File(path).writeAsBytes(bytes, flush: true);
-    return path;
+    if (uri == null) return null;
+    return uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
   }
 
   // ==========================================
