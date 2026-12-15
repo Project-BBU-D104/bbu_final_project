@@ -24,19 +24,18 @@ void main() {
     return c;
   }
 
-  testWidgets(
-    'desktop suppliers has one page title and right aligned primary action',
-    (tester) async {
-      await open(tester);
-      expect(find.text('Suppliers'), findsOneWidget);
-      final title = tester.getRect(find.text('Suppliers'));
-      final add = tester.getRect(
-        find.widgetWithText(FilledButton, 'Add Supplier'),
-      );
-      expect(add.left, greaterThan(title.right + 400));
-      expect(find.byType(AppBar), findsNothing);
-    },
-  );
+  testWidgets('desktop suppliers has one title and add beside search', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Suppliers'), findsOneWidget);
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Supplier'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    expect(find.text('Manage supplier contacts and locations.'), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+  });
 
   testWidgets('supplier table fills its panel and groups secondary actions', (
     tester,
@@ -63,7 +62,7 @@ void main() {
     tester,
   ) async {
     final c = await open(tester);
-    await tester.tap(find.text('Add Supplier'));
+    await tester.tap(find.byTooltip('Add Supplier'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     final rect = tester.getRect(find.byType(Dialog));

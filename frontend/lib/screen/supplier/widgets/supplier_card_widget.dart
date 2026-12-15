@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/supplier_controller.dart';
 import 'package:frontend/global.dart';
-import 'supplier_contact_link.dart';
 import 'package:frontend/models/supplier_model.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_tokens.dart';
@@ -32,7 +31,7 @@ class SupplierCardWidget extends StatelessWidget {
                   message: item.name,
                   child: Text(
                     item.name.isEmpty ? '-' : item.name,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleLarge,
                   ),
@@ -44,9 +43,6 @@ class SupplierCardWidget extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
-          SupplierContactLink(value: item.phone, onTap: callPhone),
-          SupplierContactLink(value: item.email, onTap: openEmail),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

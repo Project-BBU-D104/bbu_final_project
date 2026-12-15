@@ -17,26 +17,19 @@ void main() {
     Get.put<SupplierController>(controller);
   }
 
-  testWidgets('mobile supplier actions align left below the description', (
-    tester,
-  ) async {
+  testWidgets('mobile add action sits beside the search field', (tester) async {
     await seed();
     await pumpSupplierHost(
       tester,
       home: SupplierScreen(),
       size: const Size(375, 812),
     );
-    final subtitle = tester.getRect(
-      find.text('Manage supplier contacts and locations.'),
-    );
-    final refresh = tester.getRect(find.byTooltip('Refresh'));
-    final add = tester.getRect(
-      find.widgetWithText(FilledButton, 'Add Supplier'),
-    );
-    expect(refresh.left, closeTo(subtitle.left, 0.1));
-    expect(refresh.top, greaterThan(subtitle.bottom));
-    expect(add.left, greaterThan(refresh.right));
-    expect(add.center.dy, closeTo(refresh.center.dy, 0.1));
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Supplier'));
+    expect(find.text('Manage supplier contacts and locations.'), findsNothing);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
     expect(tester.takeException(), isNull);
   });
 

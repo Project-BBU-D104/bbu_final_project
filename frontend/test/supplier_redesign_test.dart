@@ -88,18 +88,13 @@ void main() {
       size: const Size(900, 900),
     );
     expect(find.byType(SupplierCardWidget), findsNWidgets(2));
-    expect(
-      find.widgetWithText(SupplierContactLink, '012345678'),
-      findsNWidgets(2),
-    );
-    expect(
-      find.widgetWithText(SupplierContactLink, 'supplier@example.com'),
-      findsNWidgets(2),
-    );
+    expect(find.byType(SupplierContactLink), findsNothing);
+    expect(find.text('012345678'), findsNothing);
+    expect(find.text('supplier@example.com'), findsNothing);
     expect(find.byIcon(Icons.phone_outlined), findsNothing);
     expect(find.byIcon(Icons.email_outlined), findsNothing);
     expect(find.byType(SupplierTableWidget), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Add Supplier'), findsOneWidget);
+    expect(find.byTooltip('Add Supplier'), findsOneWidget);
     await pumpSupplierHost(
       tester,
       home: SupplierScreen(),
