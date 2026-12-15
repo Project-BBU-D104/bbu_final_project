@@ -24,7 +24,12 @@ void main() {
     await pumpUnitHost(tester, home: UnitScreen(), size: const Size(900, 900));
     expect(find.byType(UnitCardWidget), findsNWidgets(2));
     expect(find.byType(UnitTableWidget), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Add Unit'), findsOneWidget);
+    expect(find.byTooltip('Add Unit'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Add Unit'), findsNothing);
+    expect(find.text('Manage product units.'), findsNothing);
+    expect(find.text('kg'), findsNothing);
+    expect(find.text('Everyday goods'), findsNothing);
     await pumpUnitHost(tester, home: UnitScreen(), size: const Size(1440, 900));
     expect(find.byType(UnitTableWidget), findsOneWidget);
   });
@@ -45,7 +50,7 @@ void main() {
     c.searchUnit('');
     await tester.pumpAndSettle();
     expect(find.text('No units yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-unit')), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
   });
 
   testWidgets('missing fields render placeholders', (tester) async {
