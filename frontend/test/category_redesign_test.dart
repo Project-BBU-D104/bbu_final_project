@@ -7,6 +7,7 @@ import 'package:frontend/screen/category/widget/card_category_widget.dart';
 import 'package:frontend/screen/category/widget/edit_category_widget.dart';
 import 'package:frontend/screen/category/widget/table_category_widget.dart';
 import 'package:frontend/themes/app_theme.dart';
+import 'package:frontend/utils/date_formatter.dart';
 import 'package:get/get.dart';
 import 'category_test_support.dart';
 
@@ -47,13 +48,36 @@ void main() {
     );
     expect(find.byType(CategoryCardWidget), findsNWidgets(2));
     expect(find.byType(CategoryTableWidget), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Add Category'), findsOneWidget);
+    expect(find.byTooltip('Add Category'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Add Category'), findsNothing);
+    expect(find.text('Manage product categories.'), findsNothing);
+    expect(find.text('Everyday goods'), findsNothing);
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Category'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
     await pumpCategoryHost(
       tester,
       home: CategoryScreen(),
       size: const Size(1440, 900),
     );
     expect(find.byType(CategoryTableWidget), findsOneWidget);
+  });
+
+  testWidgets('desktop category header shows only the title', (tester) async {
+    await seed();
+    await pumpCategoryHost(
+      tester,
+      home: CategoryScreen(),
+      size: const Size(1440, 900),
+    );
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Add Category'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Manage product categories.'), findsNothing);
   });
 
   testWidgets('loading error empty and no-match states are distinct', (
@@ -72,19 +96,22 @@ void main() {
     c.searchCategory('');
     await tester.pumpAndSettle();
     expect(find.text('No categories yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-category')), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
   });
 
-  testWidgets('missing description and date render placeholders', (
-    tester,
-  ) async {
+  testWidgets('list cards hide description and created date', (tester) async {
     final c = await seed();
     c.categoryList.assignAll([
-      categoryJson(1, 'Alpha', description: '', createdAt: null),
+      categoryJson(1, 'Alpha', description: 'Secondary description'),
     ]);
     c.searchCategory('');
     await pumpCategoryHost(tester, home: CategoryScreen());
-    expect(find.text('-'), findsWidgets);
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Secondary description'), findsNothing);
+    expect(
+      find.text(DateFormatter.formatDate(DateTime.parse('2026-01-02T00:00:00'))),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 

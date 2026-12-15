@@ -6,6 +6,7 @@ import 'package:frontend/screen/unit/unit_screen.dart';
 import 'package:frontend/screen/unit/widget/edit_unit_widget.dart';
 import 'package:frontend/screen/unit/widget/unit_card_widget.dart';
 import 'package:frontend/screen/unit/widget/unit_table_widget.dart';
+import 'package:frontend/utils/date_formatter.dart';
 import 'package:get/get.dart';
 import 'unit_test_support.dart';
 
@@ -53,15 +54,21 @@ void main() {
     expect(find.byTooltip('Refresh'), findsNothing);
   });
 
-  testWidgets('missing fields render placeholders', (tester) async {
+  testWidgets('list cards hide description and created date', (tester) async {
     final c = await seed();
     c.unitList.assignAll([
-      unitJson(1, 'Alpha', description: '', createdAt: null, updatedAt: null),
+      unitJson(1, 'Alpha', description: 'Secondary description'),
       {...unitJson(2, 'NoId'), 'id': 'not-an-int'},
     ]);
     c.searchUnit('');
     await pumpUnitHost(tester, home: UnitScreen());
-    expect(find.text('-'), findsWidgets);
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('NoId'), findsOneWidget);
+    expect(find.text('Secondary description'), findsNothing);
+    expect(
+      find.text(DateFormatter.formatDate(DateTime.parse('2026-01-02T00:00:00'))),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 

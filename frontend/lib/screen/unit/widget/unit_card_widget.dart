@@ -3,7 +3,6 @@ import 'package:frontend/controllers/unit_controller.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_status_badge.dart';
 import 'package:frontend/ui/app_tokens.dart';
-import 'package:frontend/utils/date_formatter.dart';
 import 'package:get/get.dart';
 
 class UnitCardWidget extends StatelessWidget {
@@ -18,7 +17,6 @@ class UnitCardWidget extends StatelessWidget {
     final name = (item['name'] ?? '').toString().trim();
     final active = item['status'] == true;
     final status = active ? 'Active' : 'Inactive';
-    final createdAt = DateTime.tryParse((item['created_at'] ?? '').toString());
     return AppListCard(
       onTap: unitId == null
           ? null
@@ -28,7 +26,7 @@ class UnitCardWidget extends StatelessWidget {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: Tooltip(
@@ -88,19 +86,6 @@ class UnitCardWidget extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ],
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  createdAt == null
-                      ? '-'
-                      : DateFormatter.formatDate(createdAt),
-                  textAlign: TextAlign.right,
-                ),
               ),
             ],
           ),
