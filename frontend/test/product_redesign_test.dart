@@ -1,3 +1,4 @@
+import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,7 @@ import 'package:frontend/screen/product/widget/product_table_widget.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/utils/currency_formatter.dart';
+import 'package:frontend/utils/date_formatter.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/search_widget.dart';
 import 'package:get/get.dart';
@@ -178,7 +180,9 @@ void main() {
     expect(find.byType(ProductCardWidget), findsWidgets);
     expect(find.byType(SearchWidget), findsOneWidget);
     expect(find.byType(FilterWidget), findsNWidgets(2));
-    expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
+    expect(find.byTooltip('Add Product'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Add Product'), findsNothing);
     expect(tester.takeException(), isNull);
 
     // Desktop under the shell: persistent sidebar plus table presentation.
@@ -193,7 +197,9 @@ void main() {
     expect(find.byType(ProductTableWidget), findsWidgets);
     expect(find.byType(SearchWidget), findsOneWidget);
     expect(find.byType(FilterWidget), findsNWidgets(2));
-    expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
+    expect(find.byTooltip('Add Product'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Add Product'), findsNothing);
     expect(tester.takeException(), isNull);
 
     // Narrow, Khmer, 200% text scaling: controls stay reachable, no overflow.
@@ -208,49 +214,122 @@ void main() {
     );
     expect(find.byType(SearchWidget), findsOneWidget);
     expect(find.byType(FilterWidget), findsNWidgets(2));
-    expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
+    expect(find.byTooltip('Add Product'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('missing created date renders safely', (tester) async {
-    List<Map<String, dynamic>> scenario() {
-      final water = productFixture(1, 'Water')..remove('created_at');
-      final milk = productFixture(2, 'Milk')..['created_at'] = 'not-a-date';
-      final coffee = productFixture(3, 'Coffee')
-        ..['currency'] = {'symbol': '៛', 'code': 'KHR'}
-        ..['created_at'] = null;
-      final tea = productFixture(4, 'Tea')..['currency'] = null;
-      return [water, milk, coffee, tea];
-    }
-
+  testWidgets('search and add share a row without refresh or item count', (
+    tester,
+  ) async {
     await pumpProductScreen(
       tester,
-      service: FakeProductService(scenario()),
+      service: FakeProductService(twoProducts()),
       size: const Size(390, 844),
     );
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Product'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Add Product'), findsNothing);
+    expect(
+      find.text('Manage products, barcodes, prices, and stock.'),
+      findsNothing,
+    );
+    expect(find.text('2 Products'), findsNothing);
     expect(tester.takeException(), isNull);
-    expect(find.text('-'), findsWidgets);
-    expect(find.byType(AppCachedImage), findsWidgets);
-    // Prices equal CurrencyFormatter output for USD, KHR, and null currency.
-    expect(
-      find.text(CurrencyFormatter.format(1.5, {'symbol': r'$', 'code': 'USD'})),
-      findsOneWidget,
-    );
-    expect(
-      find.text(CurrencyFormatter.format(4.5, {'symbol': '៛', 'code': 'KHR'})),
-      findsOneWidget,
-    );
-    expect(find.text(CurrencyFormatter.format(6.0, null)), findsOneWidget);
+  });
 
-    // The table presentation handles the same data safely.
+  testWidgets('desktop product header shows only the title', (tester) async {
+    await pumpProductScreen(
+      tester,
+      service: FakeProductService(twoProducts()),
+      size: const Size(1440, 900),
+      shell: true,
+    );
+    expect(find.text('Products'), findsOneWidget);
+    expect(find.byType(AppPageHeader), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Add Product'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(
+      find.text('Manage products, barcodes, prices, and stock.'),
+      findsNothing,
+    );
+    expect(find.text('2 Products'), findsNothing);
+  });
+
+  testWidgets('loading error empty and no-match states are distinct', (
+    tester,
+  ) async {
+    seedProductLookups();
+    final controller = await pumpProductScreen(
+      tester,
+      service: FakeProductService(twoProducts()),
+    );
+    controller.loadError.value = 'network down';
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load products'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Water'), findsOneWidget);
+
+    controller.loadError.value = '';
+    controller.searchProduct('missing');
+    await tester.pumpAndSettle();
+    expect(find.text('No products found'), findsOneWidget);
+
+    controller.searchProduct('');
+    controller.products.clear();
+    await tester.pumpAndSettle();
+    expect(find.text('No products available'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+  });
+
+  testWidgets('list cards show the image and name and hide secondary content', (
+    tester,
+  ) async {
+    final preview = productFixture(1, 'Water')
+      ..['description'] = 'Water description'
+      ..['created_at'] = '2025-01-02T08:00:00';
+    await pumpProductScreen(
+      tester,
+      service: FakeProductService([preview, productFixture(2, 'Milk')]),
+      size: const Size(390, 844),
+    );
+    expect(find.text('Water'), findsOneWidget);
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Water description'), findsNothing);
+    expect(find.text('Barcode: 111'), findsNothing);
+    expect(find.byType(AppCachedImage), findsNWidgets(2));
+    expect(
+      find.text(DateFormatter.formatDate(DateTime.parse('2025-01-02T08:00:00'))),
+      findsNothing,
+    );
+    final title = tester.widget<Text>(find.text('Water'));
+    expect(title.maxLines, 1);
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(find.byTooltip('Water'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // The desktop table still handles missing and malformed dates safely.
     Get.reset();
     await pumpProductScreen(
       tester,
-      service: FakeProductService(scenario()),
+      service: FakeProductService([
+        productFixture(1, 'Water')..remove('created_at'),
+        productFixture(2, 'Milk')..['created_at'] = 'not-a-date',
+      ]),
       size: const Size(1440, 900),
     );
     expect(tester.takeException(), isNull);
     expect(find.text('-'), findsWidgets);
+    expect(find.byType(AppCachedImage), findsWidgets);
+    expect(
+      find.text(CurrencyFormatter.format(1.5, {'symbol': r'$', 'code': 'USD'})),
+      findsOneWidget,
+    );
   });
 
   testWidgets('refresh failure retains products and retry', (tester) async {
@@ -354,7 +433,8 @@ void main() {
       onDetail: (arguments) => detailArgs = arguments,
     );
 
-    expect(find.widgetWithText(FilledButton, 'Add Product'), findsOneWidget);
+    expect(find.byTooltip('Add Product'), findsOneWidget);
+    expect(find.text('Add Product'), findsNothing);
     expect(find.byTooltip('Scan Barcode'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'wa');

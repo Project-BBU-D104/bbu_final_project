@@ -134,7 +134,7 @@ class _CustomerPickerState extends State<_CustomerPicker> {
             TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Search Customers'.tr,
+                labelText: 'Search Customers'.tr,
                 prefixIcon: const Icon(Icons.search),
               ),
             ),

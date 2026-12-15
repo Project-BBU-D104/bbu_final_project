@@ -49,7 +49,7 @@ void main() {
     expect(image.url, 'https://example.com/coffee.jpg');
   });
 
-  testWidgets('product card renders its photo through AppCachedImage', (
+  testWidgets('product card renders its image with only its name', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -70,7 +70,9 @@ void main() {
       ),
     );
 
+    expect(find.text('Coffee'), findsOneWidget);
     final image = tester.widget<AppCachedImage>(find.byType(AppCachedImage));
     expect(image.url, 'https://example.com/coffee.jpg');
+    expect(find.text('Barcode: 123'), findsNothing);
   });
 }

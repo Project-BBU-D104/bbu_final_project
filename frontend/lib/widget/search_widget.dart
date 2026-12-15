@@ -107,7 +107,6 @@ class _SearchWidgetState extends State<SearchWidget> {
       child: TextField(
         controller: _textController,
         decoration: InputDecoration(
-          hintText: widget.title.tr,
           labelText: widget.title.tr,
           prefixIcon: const Icon(Icons.search),
           suffixIcon: Row(

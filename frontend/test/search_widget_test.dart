@@ -38,6 +38,22 @@ void main() {
     );
   });
 
+  testWidgets('focused search shows only the floating label', (tester) async {
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        home: Scaffold(body: AppSearchField(title: 'Search Product')),
+      ),
+    );
+
+    final input = tester.widget<TextField>(find.byType(TextField));
+    expect(input.decoration!.labelText, 'Search Product');
+    expect(input.decoration!.hintText, isNull);
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Search Product'), findsOneWidget);
+  });
+
   testWidgets('scoped scanner trims results and tolerates disposal', (
     tester,
   ) async {

@@ -10,6 +10,7 @@ class AppTokens {
   static const double saleProductTileMaxExtent = 240;
   static const double saleProductTileAspectRatio = 0.78;
   static const double saleProductThumbnailSize = 64;
+  static const double productCardThumbnailSize = 56;
   static const double saleGridMinTileWidth = 120;
   static const double saleGridImageHeight = 96;
   static const int saleGridMaxColumns = 4;

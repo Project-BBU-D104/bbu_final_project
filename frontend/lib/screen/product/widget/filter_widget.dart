@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/ui/app_tokens.dart';
 
 class FilterWidget extends StatelessWidget {
   final IconData icon;
@@ -25,10 +26,12 @@ class FilterWidget extends StatelessWidget {
       label: label,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTokens.radiusControl),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          constraints: const BoxConstraints(
+            minHeight: AppTokens.controlHeight,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
             color: isSelected
                 ? colors.primary.withValues(alpha: 0.12)
@@ -36,13 +39,13 @@ class FilterWidget extends StatelessWidget {
             border: Border.all(
               color: isSelected ? colors.primary : theme.dividerColor,
             ),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTokens.radiusControl),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 label,
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -50,7 +53,7 @@ class FilterWidget extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Icon(Icons.expand_more, size: 18, color: foreground),
             ],
           ),
