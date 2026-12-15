@@ -59,6 +59,11 @@ class AppTokens {
   /// Widest the page content may grow.
   static const double contentMaxWidth = 1240;
 
+  /// Login card width and logo size.
+  static const double authCardMaxWidth = 440;
+  static const double authLogoSize = 56;
+  static const double languageDialogMaxWidth = 320;
+
   /// Page gutter below 600px.
   static const double gutterCompact = 16;
 
