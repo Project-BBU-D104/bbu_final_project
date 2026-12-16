@@ -71,7 +71,6 @@ class _EditProfileWidgetState extends State<EditProfileWidget> {
     );
     return ProfileFormLayout(
       title: 'Edit Profile',
-      subtitle: 'Update your personal and contact information.',
       formKey: ctr.profileFormKey,
       saving: saving,
       onSubmit: _submit,

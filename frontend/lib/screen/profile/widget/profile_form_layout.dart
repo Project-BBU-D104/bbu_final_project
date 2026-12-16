@@ -8,7 +8,6 @@ class ProfileFormLayout extends StatelessWidget {
   const ProfileFormLayout({
     super.key,
     required this.title,
-    this.subtitle,
     required this.formKey,
     required this.saving,
     required this.child,
@@ -17,7 +16,6 @@ class ProfileFormLayout extends StatelessWidget {
     this.canSubmit = true,
   });
   final String title;
-  final String? subtitle;
   final GlobalKey<FormState> formKey;
   final bool saving;
   final Widget child;
@@ -64,10 +62,6 @@ class ProfileFormLayout extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(subtitle!.tr, style: textTheme.bodyMedium),
-                  ],
                   const SizedBox(height: AppSpacing.xxl),
                   child,
                   const SizedBox(height: AppSpacing.xxl),

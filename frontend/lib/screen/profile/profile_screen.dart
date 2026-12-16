@@ -17,28 +17,20 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: HomeTabLayout(
       title: 'Profile',
-      subtitle: 'Manage your account and make this workspace yours.',
       child: LayoutBuilder(
         builder: (context, constraints) {
           final summary = CardProfileWidget();
           final access = HomeSectionCard(
             title: 'Account access',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Sign out of this workspace on this device.'.tr),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.logout),
-                  onPressed: ctr.onLogoutPress,
-                  label: Text('Logout'.tr),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.all(16),
-                  ),
-                ),
-              ],
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.logout),
+              onPressed: ctr.onLogoutPress,
+              label: Text('Logout'.tr),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.all(16),
+              ),
             ),
           );
           final details = Column(

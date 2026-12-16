@@ -239,8 +239,6 @@ const Map<String, String> kmKH = {
   "Update Password": "ធ្វើបច្ចុប្បន្នភាពពាក្យសម្ងាត់",
   "Password changed successfully": "បានប្តូរពាក្យសម្ងាត់ដោយជោគជ័យ",
   "Edit Profile": "កែប្រែប្រវត្តិរូប",
-  "Update your personal and contact information.":
-      "ធ្វើបច្ចុប្បន្នភាពព័ត៌មានផ្ទាល់ខ្លួន និងព័ត៌មានទំនាក់ទំនងរបស់អ្នក។",
   "Photo URL": "តំណរូបថត",
   "Name is required": "សូមបញ្ចូលឈ្មោះ",
   "Enter a valid email": "សូមបញ្ចូលអ៊ីមែលត្រឹមត្រូវ",
@@ -312,16 +310,12 @@ const Map<String, String> kmKH = {
       "ពិនិត្យមើលការលក់ ការទិញ និងស្ថានភាពសារពើភណ្ឌ។",
   "A clear view of your inventory and sales.":
       "ទិដ្ឋភាពច្បាស់លាស់នៃសារពើភណ្ឌ និងការលក់របស់អ្នក។",
-  "Manage your account and make this workspace yours.":
-      "គ្រប់គ្រងគណនី និងកំណត់កន្លែងធ្វើការរបស់អ្នក។",
   "Clear search": "សម្អាតការស្វែងរក",
   "No matching results": "រកមិនឃើញលទ្ធផលដែលត្រូវគ្នា",
   "Try a different search or clear the filter.":
       "សាកល្បងពាក្យស្វែងរកផ្សេង ឬសម្អាតតម្រង។",
   "Personal information": "ព័ត៌មានផ្ទាល់ខ្លួន",
   "Account access": "ការចូលប្រើគណនី",
-  "Sign out of this workspace on this device.":
-      "ចាកចេញពីកន្លែងធ្វើការនេះនៅលើឧបករណ៍នេះ។",
   "Failed to load dashboard": "មិនអាចផ្ទុកផ្ទាំងគ្រប់គ្រងបានទេ",
   "Check your connection and try again.":
       "ពិនិត្យការតភ្ជាប់របស់អ្នក ហើយព្យាយាមម្តងទៀត។",

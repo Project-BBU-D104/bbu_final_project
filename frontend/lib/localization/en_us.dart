@@ -247,8 +247,6 @@ const Map<String, String> enUS = {
   "Update Password": "Update Password",
   "Password changed successfully": "Password changed successfully",
   "Edit Profile": "Edit Profile",
-  "Update your personal and contact information.":
-      "Update your personal and contact information.",
   "Photo URL": "Photo URL",
   "Name is required": "Name is required",
   "Enter a valid email": "Enter a valid email",
@@ -319,16 +317,12 @@ const Map<String, String> enUS = {
       "Explore sales, purchases, and inventory performance.",
   "A clear view of your inventory and sales.":
       "A clear view of your inventory and sales.",
-  "Manage your account and make this workspace yours.":
-      "Manage your account and make this workspace yours.",
   "Clear search": "Clear search",
   "No matching results": "No matching results",
   "Try a different search or clear the filter.":
       "Try a different search or clear the filter.",
   "Personal information": "Personal information",
   "Account access": "Account access",
-  "Sign out of this workspace on this device.":
-      "Sign out of this workspace on this device.",
   "Failed to load dashboard": "Failed to load dashboard",
   "Check your connection and try again.":
       "Check your connection and try again.",

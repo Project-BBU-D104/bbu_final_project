@@ -4,7 +4,6 @@ import 'package:frontend/localization/km_kh.dart';
 
 const editKeys = [
   'Edit Profile',
-  'Update your personal and contact information.',
   'Personal information',
   'Contact details',
   'Full Name',
