@@ -17,56 +17,24 @@ class WarehouseCardWidget extends StatelessWidget {
     final c = Get.find<WarehouseController>();
     final theme = Theme.of(context);
     final name = warehouseValue(warehouse['name']);
-
-    Widget detail(IconData icon, String label, dynamic value) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: theme.colorScheme.onSurfaceVariant),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label.tr,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(warehouseValue(value)),
-            ],
-          ),
-        ),
-      ],
-    );
-
     return AppListCard(
       onTap: () => c.gotoWarehouseDetail(warehouse),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Tooltip(
-                  message: name,
-                  child: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
+          Expanded(
+            child: Tooltip(
+              message: name,
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              WarehouseRowActions(warehouse: warehouse),
-            ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          detail(Icons.tag, 'Reference No', warehouse['reference_no']),
-          const SizedBox(height: AppSpacing.md),
-          detail(Icons.location_on_outlined, 'Location', warehouse['location']),
+          const SizedBox(width: AppSpacing.sm),
+          WarehouseRowActions(warehouse: warehouse),
         ],
       ),
     );

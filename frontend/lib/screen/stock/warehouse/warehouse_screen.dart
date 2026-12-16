@@ -19,18 +19,7 @@ class WarehouseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final desktop = DesktopAppShell.isVisible(context);
     return Scaffold(
-      appBar: desktop
-          ? null
-          : PreferredSize(
-              preferredSize: const Size.fromHeight(kToolbarHeight),
-              child: Obx(
-                () => CustomAppBar(
-                  title: 'Warehouses',
-                  showRefresh: true,
-                  onRefresh: ctr.isLoading.value ? null : ctr.onRefresh,
-                ),
-              ),
-            ),
+      appBar: desktop ? null : CustomAppBar(title: 'Warehouses'),
       body: AppPage(
         child: LayoutBuilder(
           builder: (context, constraints) => Obx(() {
@@ -51,55 +40,40 @@ class WarehouseScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        AppPageHeader(
-                          compactActionsAlignment: Alignment.centerRight,
-                          leading: desktop
-                              ? IconButton.outlined(
-                                  tooltip: 'Back'.tr,
-                                  onPressed: () => Get.back(),
-                                  icon: const Icon(Icons.arrow_back),
-                                )
-                              : null,
-                          actions: Wrap(
-                            spacing: AppSpacing.md,
-                            runSpacing: AppSpacing.md,
-                            children: [
-                              if (desktop)
-                                IconButton.outlined(
-                                  tooltip: 'Refresh'.tr,
-                                  onPressed: loading ? null : ctr.onRefresh,
-                                  icon: const Icon(Icons.refresh),
-                                ),
-                              FilledButton.icon(
-                                onPressed: busy
-                                    ? null
-                                    : () => ctr.addWarehouse(context),
-                                icon: const Icon(Icons.add),
-                                label: Text('Add Warehouse'.tr),
-                              ),
-                            ],
+                        if (desktop) ...[
+                          AppPageHeader(
+                            title: 'Warehouses',
+                            leading: IconButton.outlined(
+                              tooltip: 'Back'.tr,
+                              onPressed: () => Get.back(),
+                              icon: const Icon(Icons.arrow_back, size: 20),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                        Wrap(
-                          spacing: AppSpacing.lg,
-                          runSpacing: AppSpacing.md,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          alignment: WrapAlignment.spaceBetween,
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
+                        Row(
                           children: [
-                            SizedBox(
-                              width:
-                                  constraints.maxWidth < AppTokens.bpSearchField
-                                  ? constraints.maxWidth
-                                  : AppTokens.bpSearchField,
-                              child: Obx(
-                                () => AppSearchField(
-                                  key: ValueKey(_searchReset.value),
-                                  title: 'Search Warehouses',
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: AppTokens.bpSearchField,
+                                ),
+                                child: Obx(
+                                  () => AppSearchField(
+                                    key: ValueKey(_searchReset.value),
+                                    title: 'Search Warehouses',
+                                  ),
                                 ),
                               ),
                             ),
-                            Text('${items.length} ${'Warehouses'.tr}'),
+                            const SizedBox(width: AppSpacing.md),
+                            IconButton.filled(
+                              tooltip: 'Add Warehouse'.tr,
+                              onPressed: busy
+                                  ? null
+                                  : () => ctr.addWarehouse(context),
+                              icon: const Icon(Icons.add),
+                            ),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.lg),

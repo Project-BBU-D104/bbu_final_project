@@ -55,6 +55,13 @@ void main() {
         home: entry.value(),
         size: const Size(375, 812),
       );
+      if (entry.key == AppRoutes.warehouse) {
+        expect(find.byType(AppPageHeader), findsNothing);
+        expect(find.byTooltip('Refresh'), findsNothing);
+        expect(find.byTooltip('Add Warehouse'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        return;
+      }
       final header = find.byType(AppPageHeader);
       final refresh = tester.getRect(find.byTooltip('Refresh'));
       final add = tester.getRect(
