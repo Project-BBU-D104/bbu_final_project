@@ -39,6 +39,13 @@ class AppTokens {
   /// Buttons, inputs, icon boxes.
   static const double radiusControl = 12;
 
+  /// Dashboard compact chart and donut sizes.
+  static const double dashboardChartHeight = 200;
+  static const double dashboardDonutHeight = 180;
+
+  /// Tinted icon badge fill on cards.
+  static const double iconBadgeAlpha = 0.14;
+
   /// Status pills.
   static const double radiusPill = 10;
 

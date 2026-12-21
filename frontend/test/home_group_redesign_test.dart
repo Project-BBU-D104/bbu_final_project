@@ -412,7 +412,7 @@ void main() {
       await pumpHomeGroupTab(tester, const DashboardScreen());
       expect(find.text('12,345.67'), findsOneWidget);
       expect(find.textContaining('\$'), findsNothing);
-      await tester.tap(find.text('Refresh'));
+      await tester.tap(find.byTooltip('Refresh'));
       await tester.pump();
       expect(dashboard.refreshes, 1);
       dashboard.errorMessage.value = 'private backend stack trace';

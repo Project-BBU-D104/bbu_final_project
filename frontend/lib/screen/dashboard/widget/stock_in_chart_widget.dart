@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
@@ -34,16 +35,17 @@ class StockInChartWidget extends StatelessWidget {
     final theme = Theme.of(context);
     return HomeSectionCard(
       title: 'Monthly Sales',
+      compact: true,
       child: data.isEmpty
           ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 64),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
               child: Text('No sales data yet'.tr, textAlign: TextAlign.center),
             )
           : Semantics(
               label:
                   '${'Monthly Sales'.tr}: ${data.map((item) => '${_label(item)}: ${item['amount'] ?? 0}').join(', ')}',
               child: SizedBox(
-                height: 300,
+                height: AppTokens.dashboardChartHeight,
                 child: SfCartesianChart(
                   plotAreaBorderWidth: 0,
                   primaryXAxis: CategoryAxis(
@@ -68,7 +70,7 @@ class StockInChartWidget extends StatelessWidget {
                           ? 0
                           : 300,
                       borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(6),
+                        top: Radius.circular(AppTokens.radiusPill),
                       ),
                       xValueMapper: (item, _) => _label(item),
                       yValueMapper: (item, _) =>

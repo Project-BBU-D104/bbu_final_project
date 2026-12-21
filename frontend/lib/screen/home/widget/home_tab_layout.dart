@@ -7,13 +7,14 @@ class HomeTabLayout extends StatelessWidget {
   const HomeTabLayout({
     super.key,
     this.title,
-     this.subtitle,
+    this.subtitle,
     required this.child,
     this.action,
     this.leading,
     this.pinnedChild,
     this.alignContentStart = false,
     this.translateTitle = true,
+    this.inlineAction = false,
   });
   final String? title;
   final String? subtitle;
@@ -23,6 +24,7 @@ class HomeTabLayout extends StatelessWidget {
   final Widget? pinnedChild;
   final bool alignContentStart;
   final bool translateTitle;
+  final bool inlineAction;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -64,6 +66,7 @@ class HomeTabLayout extends StatelessWidget {
                       leading: leading,
                       actions: action,
                       translateTitle: translateTitle,
+                      inlineCompactActions: inlineAction,
                     ),
                   ),
                 ),
@@ -129,6 +132,7 @@ class HomeTabLayout extends StatelessWidget {
                         leading: leading,
                         actions: action,
                         translateTitle: translateTitle,
+                        inlineCompactActions: inlineAction,
                       ),
                       const SizedBox(height: 28),
                     ],
@@ -149,10 +153,12 @@ class HomeSectionCard extends StatelessWidget {
     super.key,
     this.title,
     this.action,
+    this.compact = false,
     required this.child,
   });
   final String? title;
   final Widget? action;
+  final bool compact;
   final Widget child;
 
   @override
@@ -174,7 +180,7 @@ class HomeSectionCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xxl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -186,16 +192,18 @@ class HomeSectionCard extends StatelessWidget {
                       header: true,
                       child: Text(
                         title!.tr,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style:
+                            (compact
+                                    ? theme.textTheme.titleMedium
+                                    : theme.textTheme.titleLarge)
+                                ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
                   if (action != null) action!,
                 ],
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: compact ? AppSpacing.md : AppSpacing.xl),
             ],
             child,
           ],

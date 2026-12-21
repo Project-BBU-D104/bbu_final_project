@@ -56,6 +56,7 @@ class AppPageHeader extends StatelessWidget {
     this.actions,
     this.compactActionsAlignment = Alignment.centerRight,
     this.translateTitle = true,
+    this.inlineCompactActions = false,
   });
 
   final String? title;
@@ -71,6 +72,9 @@ class AppPageHeader extends StatelessWidget {
   final AlignmentGeometry compactActionsAlignment;
 
   final bool translateTitle;
+
+  /// Keeps compact actions beside the title instead of below it.
+  final bool inlineCompactActions;
 
   @override
   Widget build(BuildContext context) {
@@ -131,6 +135,16 @@ class AppPageHeader extends StatelessWidget {
             children: [
               Expanded(child: titleBlock),
               const SizedBox(width: AppSpacing.xxl),
+              actionsBlock,
+            ],
+          );
+        }
+        if (inlineCompactActions) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: titleBlock),
+              const SizedBox(width: AppSpacing.md),
               actionsBlock,
             ],
           );
