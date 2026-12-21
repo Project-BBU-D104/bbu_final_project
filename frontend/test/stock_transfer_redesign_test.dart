@@ -13,6 +13,10 @@ import 'package:frontend/screen/stock/stock_transfer/stock_transfer_screen.dart'
 import 'package:frontend/screen/stock/stock_transfer/widget/stock_transfer_card_widget.dart';
 import 'package:frontend/screen/stock/stock_transfer/widget/stock_transfer_table_widget.dart';
 import 'package:frontend/screen/stock/stock_transfer/widget/stock_transfer_detail_card_widget.dart';
+import 'package:frontend/screen/stock/stock_transfer/widget/edit_stock_transfer_widget.dart';
+import 'package:frontend/ui/app_empty_state.dart';
+import 'package:frontend/ui/app_page.dart';
+import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/utils/date_formatter.dart';
@@ -115,9 +119,159 @@ void main() {
         find.text('Unable to load stock transfers. Please try again.'),
         findsOneWidget,
       );
+      expect(find.text('Retry'), findsOneWidget);
       expect(find.text('TR-1'), findsOneWidget);
     },
   );
+  testWidgets('mobile list uses simplified toolbar and cards', (tester) async {
+    s.records = [transferJson(1)];
+    await c.onRefresh();
+    await host(tester);
+    expect(find.byType(CustomAppBar), findsOneWidget);
+    final appBar = tester.widget<CustomAppBar>(find.byType(CustomAppBar));
+    expect(appBar.title, 'Stock Transfer');
+    expect(appBar.showRefresh, isFalse);
+    expect(find.byType(AppPageHeader), findsNothing);
+    expect(find.byType(StockTransferCardWidget), findsOneWidget);
+    expect(find.byType(StockTransferTableWidget), findsNothing);
+    expect(find.byTooltip('Add Stock Transfer'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('Add Stock Transfer'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.text('1 Stock Transfer'), findsNothing);
+    expect(
+      find.text('Manage stock movements between warehouses.'),
+      findsNothing,
+    );
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Stock Transfer'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    final cardRow = tester.widget<Row>(
+      find
+          .descendant(
+            of: find.byType(StockTransferCardWidget).first,
+            matching: find.byType(Row),
+          )
+          .first,
+    );
+    expect(cardRow.crossAxisAlignment, CrossAxisAlignment.center);
+    expect(find.byTooltip('TR-1'), findsOneWidget);
+    final title = tester.widget<Text>(find.text('TR-1'));
+    expect(title.maxLines, 1);
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('desktop list header shows only the title and back action', (
+    tester,
+  ) async {
+    s.records = [transferJson(1)];
+    await c.onRefresh();
+    await host(tester, width: 1440, shell: true);
+    final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+    expect(header.title, 'Stock Transfer');
+    expect(header.subtitle, isNull);
+    expect(header.actions, isNull);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Add Stock Transfer'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('1 Stock Transfer'), findsNothing);
+    expect(
+      find.text('Manage stock movements between warehouses.'),
+      findsNothing,
+    );
+    expect(find.byType(StockTransferTableWidget), findsOneWidget);
+  });
+  testWidgets('list cards show summary and hide description and dates', (
+    tester,
+  ) async {
+    s.records = [
+      {
+        ...transferJson(1),
+        'description': 'Secondary description',
+        'subtitle': 'Card subtitle',
+        'created_at': '2026-01-02T00:00:00',
+      },
+    ];
+    await c.onRefresh();
+    await host(tester);
+    expect(find.text('TR-1'), findsOneWidget);
+    expect(
+      find.text(
+        'From warehouse: Source · To warehouse: Destination · Total quantity: 3',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Secondary description'), findsNothing);
+    expect(find.text('Card subtitle'), findsNothing);
+    expect(find.textContaining('Product lines'), findsNothing);
+    expect(find.textContaining('Transfer date'), findsNothing);
+    expect(
+      find.text(
+        DateFormatter.formatDate(DateTime.parse('2026-01-02T00:00:00')),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('list overflow menu exposes edit and delete actions', (
+    tester,
+  ) async {
+    s.records = [transferJson(1)];
+    await c.onRefresh();
+    await host(tester);
+    await tester.tap(find.byTooltip('Actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Do you want to delete this stock transfer?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditStockTransferWidget), findsOneWidget);
+  });
+  testWidgets('mobile list card is keyboard accessible', (tester) async {
+    s.records = [transferJson(1)];
+    await c.onRefresh();
+    await host(tester);
+    Focus.of(tester.element(find.text('TR-1'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, AppRoutes.stockTransferDetail);
+  });
+  testWidgets('transfer list controls are labeled, sized, and themed', (
+    tester,
+  ) async {
+    s.records = [transferJson(1)];
+    await c.onRefresh();
+    final semantics = tester.ensureSemantics();
+    await host(tester, dark: true);
+    final card = tester.widget<Card>(find.byType(Card).first);
+    final theme = Theme.of(tester.element(find.byType(StockTransferScreen)));
+    expect(card.color, theme.cardColor);
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+  });
+  testWidgets('empty state uses shared empty state widget', (tester) async {
+    s.records = [];
+    await c.onRefresh();
+    await host(tester);
+    expect(find.byType(AppEmptyState), findsOneWidget);
+    expect(find.byIcon(Icons.compare_arrows), findsOneWidget);
+  });
   testWidgets('initial loading and load failure are visible with retry', (
     tester,
   ) async {
@@ -314,7 +468,7 @@ void main() {
           Get.back();
           await tester.pumpAndSettle();
           await tester.scrollUntilVisible(
-            find.text('Add Stock Transfer'.tr),
+            find.byTooltip('Add Stock Transfer'.tr),
             -200,
             scrollable: find
                 .descendant(
@@ -323,7 +477,7 @@ void main() {
                 )
                 .first,
           );
-          await tester.tap(find.text('Add Stock Transfer'.tr));
+          await tester.tap(find.byTooltip('Add Stock Transfer'.tr));
           await tester.pumpAndSettle();
           expect(find.byType(StockTransferFormWidget), findsOneWidget);
           await tester.tap(find.text('Cancel'.tr));

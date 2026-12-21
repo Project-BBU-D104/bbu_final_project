@@ -15,123 +15,118 @@ class StockTransferScreen extends StatelessWidget {
   final ctr = Get.find<ProductTransferController>();
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: DesktopAppShell.isVisible(context)
-        ? null
-        : PreferredSize(
-            preferredSize: const Size.fromHeight(kToolbarHeight),
-            child: Obx(
-              () => CustomAppBar(
-                title: 'Stock Transfer',
-                showRefresh: true,
-                onRefresh: ctr.isLoading.value ? null : ctr.onRefresh,
-              ),
-            ),
-          ),
-    body: AppPage(
-      child: LayoutBuilder(
-        builder: (context, content) => Obx(() {
-          final items = ctr.searchStockTransferList.toList();
-          final loading = ctr.isLoading.value;
-          final error = ctr.loadError.value;
-          final table =
-              content.maxWidth >= AppTokens.bpTable &&
-              MediaQuery.textScalerOf(context).scale(16) <=
-                  AppTokens.tableMaxScaledBodySize;
-          return RefreshIndicator(
-            onRefresh: ctr.onRefresh,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppPageHeader(
-                         
-                        compactActionsAlignment: Alignment.centerLeft,
-                        leading: DesktopAppShell.isVisible(context)
-                            ? IconButton.outlined(
-                                tooltip: 'Back'.tr,
-                                onPressed: () => Get.back(),
-                                icon: const Icon(Icons.arrow_back),
-                              )
-                            : null,
-                        actions: Wrap(
-                          spacing: AppSpacing.md,
-                          runSpacing: AppSpacing.md,
+  Widget build(BuildContext context) {
+    final desktop = DesktopAppShell.isVisible(context);
+    return Scaffold(
+      appBar: desktop ? null : CustomAppBar(title: 'Stock Transfer'),
+      body: AppPage(
+        child: LayoutBuilder(
+          builder: (context, content) => Obx(() {
+            final items = ctr.searchStockTransferList.toList();
+            final loading = ctr.isLoading.value;
+            final error = ctr.loadError.value;
+            final table =
+                content.maxWidth >= AppTokens.bpTable &&
+                MediaQuery.textScalerOf(context).scale(16) <=
+                    AppTokens.tableMaxScaledBodySize;
+            final busy = ctr.isSaving.value || ctr.isOpeningEdit.value;
+            return RefreshIndicator(
+              onRefresh: ctr.onRefresh,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (desktop) ...[
+                          AppPageHeader(
+                            title: 'Stock Transfer',
+                            leading: IconButton.outlined(
+                              tooltip: 'Back'.tr,
+                              onPressed: () => Get.back(),
+                              icon: const Icon(Icons.arrow_back),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
+                        Row(
                           children: [
-                            if (DesktopAppShell.isVisible(context))
-                              IconButton.outlined(
-                                tooltip: 'Refresh'.tr,
-                                onPressed: loading ? null : ctr.onRefresh,
-                                icon: const Icon(Icons.refresh),
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: AppTokens.bpSearchField,
+                                ),
+                                child: const AppSearchField(
+                                  title: 'Search Stock Transfer',
+                                ),
                               ),
-                            FilledButton.icon(
-                              onPressed: ctr.isSaving.value
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            IconButton.filled(
+                              tooltip: 'Add Stock Transfer'.tr,
+                              onPressed: busy
                                   ? null
                                   : () => ctr.addStockTransfer(context),
                               icon: const Icon(Icons.add),
-                              label: Text('Add Stock Transfer'.tr),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        if (loading && ctr.stockTransfer.isNotEmpty)
+                          const LinearProgressIndicator(),
+                        if (error.isNotEmpty)
+                          Wrap(
+                            spacing: AppSpacing.md,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(error.tr),
+                              TextButton(
+                                onPressed: loading ? null : ctr.onRefresh,
+                                child: Text('Retry'.tr),
+                              ),
+                            ],
+                          ),
+                        if (ctr.formError.isNotEmpty)
+                          Text(ctr.formError.value.tr),
+                      ],
+                    ),
+                  ),
+                  if (loading && ctr.stockTransfer.isEmpty)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (items.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: AppEmptyState(
+                          icon: Icons.compare_arrows,
+                          message: error.isNotEmpty
+                              ? ''
+                              : ctr.stockTransfer.isEmpty
+                              ? 'No stock transfers yet'
+                              : 'No matching stock transfers',
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      const AppSearchField(title: 'Search Stock Transfer'),
-                      const SizedBox(height: AppSpacing.md),
-                      Text('${items.length} ${'Stock Transfer'.tr}'),
-                      const SizedBox(height: AppSpacing.lg),
-                      if (loading && ctr.stockTransfer.isNotEmpty)
-                        const LinearProgressIndicator(),
-                      if (error.isNotEmpty)
-                        Wrap(
-                          spacing: AppSpacing.md,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(error.tr),
-                            TextButton(
-                              onPressed: loading ? null : ctr.onRefresh,
-                              child: Text('Retry'.tr),
-                            ),
-                          ],
-                        ),
-                      if (ctr.formError.isNotEmpty)
-                        Text(ctr.formError.value.tr),
-                    ],
-                  ),
-                ),
-                if (loading && ctr.stockTransfer.isEmpty)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (items.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: AppEmptyState(
-                      message: error.isNotEmpty
-                          ? ''
-                          : ctr.stockTransfer.isEmpty
-                          ? 'No stock transfers yet'
-                          : 'No matching stock transfers',
+                    )
+                  else if (table)
+                    SliverToBoxAdapter(
+                      child: StockTransferTableWidget(stockTransfers: items),
+                    )
+                  else
+                    SliverList.builder(
+                      itemCount: items.length,
+                      itemBuilder: (_, index) =>
+                          StockTransferCardWidget(stockTransfer: items[index]),
                     ),
-                  )
-                else if (table)
-                  SliverToBoxAdapter(
-                    child: StockTransferTableWidget(stockTransfers: items),
-                  )
-                else
-                  SliverList.builder(
-                    itemCount: items.length,
-                    itemBuilder: (_, index) =>
-                        StockTransferCardWidget(stockTransfer: items[index]),
-                  ),
-              ],
-            ),
-          );
-        }),
+                ],
+              ),
+            );
+          }),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

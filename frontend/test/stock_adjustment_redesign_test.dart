@@ -4,10 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/controllers/stock_adjustment_controller.dart';
 import 'package:frontend/screen/stock/stock_adjustment/stock_adjustment_screen.dart';
+import 'package:frontend/screen/stock/stock_adjustment/widget/edit_stock_adjustment_type_widget.dart';
 import 'package:frontend/screen/stock/stock_adjustment/widget/stock_adjustment_detail_widget.dart';
 import 'package:frontend/screen/stock/stock_adjustment/widget/stock_adjustment_card_widget.dart';
 import 'package:frontend/screen/stock/stock_adjustment/widget/stock_adjustment_table_widget.dart';
 import 'package:frontend/ui/app_empty_state.dart';
+import 'package:frontend/ui/app_page.dart';
+import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 import 'stock_adjustment_test_support.dart';
 
@@ -51,7 +56,8 @@ void main() {
         find.text('Unable to load stock adjustments. Please try again.'),
         findsOneWidget,
       );
-      expect(find.text('Rice'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('ADJ-1'), findsOneWidget);
       s.failGet = false;
       s.items = [];
       await c.onRefresh();
@@ -81,7 +87,167 @@ void main() {
       }
     }
   }
-  testWidgets('large text forces cards and direction has signed quantity', (
+  testWidgets('mobile list uses simplified toolbar and cards', (tester) async {
+    await pumpAdjustmentHost(tester, home: StockAdjustmentScreen());
+    expect(find.byType(CustomAppBar), findsOneWidget);
+    final appBar = tester.widget<CustomAppBar>(find.byType(CustomAppBar));
+    expect(appBar.title, 'Stock Adjustment');
+    expect(appBar.showRefresh, isFalse);
+    expect(find.byType(AppPageHeader), findsNothing);
+    expect(find.byType(StockAdjustmentCardWidget), findsOneWidget);
+    expect(find.byType(StockAdjustmentTableWidget), findsNothing);
+    expect(find.byTooltip('Add Stock Adjustment'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('Add Stock Adjustment'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.text('1 Stock adjustments'), findsNothing);
+    expect(
+      find.text('Review stock corrections and their quantities.'),
+      findsNothing,
+    );
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Stock Adjustment'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    final cardRow = tester.widget<Row>(
+      find
+          .descendant(
+            of: find.byType(StockAdjustmentCardWidget).first,
+            matching: find.byType(Row),
+          )
+          .first,
+    );
+    expect(cardRow.crossAxisAlignment, CrossAxisAlignment.center);
+    expect(find.byTooltip('ADJ-1'), findsOneWidget);
+    final name = tester.widget<Text>(find.text('ADJ-1'));
+    expect(name.maxLines, 1);
+    expect(name.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('desktop list header shows only the title and back action', (
+    tester,
+  ) async {
+    await pumpAdjustmentHost(
+      tester,
+      home: StockAdjustmentScreen(),
+      size: const Size(1440, 900),
+    );
+    final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+    expect(header.title, 'Stock Adjustment');
+    expect(header.subtitle, isNull);
+    expect(header.actions, isNull);
+    expect(find.text('Stock Adjustment'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Add Stock Adjustment'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('1 Stock adjustments'), findsNothing);
+    expect(
+      find.text('Review stock corrections and their quantities.'),
+      findsNothing,
+    );
+    expect(find.byType(StockAdjustmentTableWidget), findsOneWidget);
+  });
+  testWidgets('list cards show adjustment summary and hide reason and date', (
+    tester,
+  ) async {
+    s.items = [
+      {
+        ...adjustmentJson(1),
+        'reason': 'Damaged stock',
+        'created_at': '2026-01-02T00:00:00',
+      },
+    ];
+    await c.onRefresh();
+    await pumpAdjustmentHost(tester, home: StockAdjustmentScreen());
+    expect(find.text('ADJ-1'), findsOneWidget);
+    expect(find.text('Rice'), findsOneWidget);
+    expect(find.text('Warehouse: Main · Quantity: 3'), findsOneWidget);
+    expect(find.text('+3'), findsOneWidget);
+    expect(find.text('Damaged stock'), findsNothing);
+    expect(find.textContaining('Previous Stock'), findsNothing);
+    expect(find.textContaining('New Quantity'), findsNothing);
+    expect(
+      find.text(
+        DateFormatter.formatDate(DateTime.parse('2026-01-02T00:00:00')),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('list cards style increase and decrease badges with semantics', (
+    tester,
+  ) async {
+    s.items = [
+      adjustmentJson(1, qty: 1),
+      adjustmentJson(2, type: 'decrease', qty: 5),
+    ];
+    await c.onRefresh();
+    final semantics = tester.ensureSemantics();
+    await pumpAdjustmentHost(tester, home: StockAdjustmentScreen());
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('-5'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'Increase \+1')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'Decrease -5')), findsOneWidget);
+    final theme = Theme.of(tester.element(find.byType(StockAdjustmentScreen)));
+    Color badgeColor(String text) {
+      final container = tester.widget<Container>(
+        find
+            .ancestor(of: find.text(text), matching: find.byType(Container))
+            .first,
+      );
+      return (container.decoration as BoxDecoration).color!;
+    }
+
+    expect(badgeColor('+1'), AppTokens.successMarkLightBackground);
+    expect(badgeColor('-5'), theme.colorScheme.errorContainer);
+    expect(
+      tester.widget<Text>(find.text('ADJ-1')).style?.fontWeight,
+      FontWeight.w700,
+    );
+    expect(
+      tester.widget<Text>(find.text('Rice').first).style?.fontWeight,
+      FontWeight.w500,
+    );
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+  testWidgets('list overflow menu exposes edit and delete actions', (
+    tester,
+  ) async {
+    bindAdjustmentOptions();
+    await pumpAdjustmentHost(tester, home: StockAdjustmentScreen());
+    await tester.tap(find.byTooltip('Actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditStockAdjustmentTypeWidget), findsOneWidget);
+  });
+  testWidgets('mobile list card is keyboard accessible', (tester) async {
+    await pumpAdjustmentHost(tester, home: StockAdjustmentScreen());
+    Focus.of(tester.element(find.text('ADJ-1'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, AppRoutes.stockAdjustmentDetail);
+  });
+  testWidgets('adjustment list controls are labeled, sized, and themed', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpAdjustmentHost(tester, home: StockAdjustmentScreen(), dark: true);
+    final card = tester.widget<Card>(find.byType(Card).first);
+    final theme = Theme.of(tester.element(find.byType(StockAdjustmentScreen)));
+    expect(card.color, theme.cardColor);
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+  });
+  testWidgets('large text forces cards and hides table-only movement', (
     tester,
   ) async {
     await pumpAdjustmentHost(
@@ -92,7 +258,10 @@ void main() {
     );
     expect(find.byType(StockAdjustmentCardWidget), findsOneWidget);
     expect(find.byType(StockAdjustmentTableWidget), findsNothing);
-    expect(find.text('Increase +3'), findsOneWidget);
+    expect(find.text('ADJ-1'), findsOneWidget);
+    expect(find.text('Rice'), findsOneWidget);
+    expect(find.text('Warehouse: Main · Quantity: 3'), findsOneWidget);
+    expect(find.text('+3'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   for (final width in [799.0, 800.0]) {

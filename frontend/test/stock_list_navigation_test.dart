@@ -62,6 +62,20 @@ void main() {
         expect(tester.takeException(), isNull);
         return;
       }
+      if (entry.key == AppRoutes.stockAdjustment) {
+        expect(find.byType(AppPageHeader), findsNothing);
+        expect(find.byTooltip('Refresh'), findsNothing);
+        expect(find.byTooltip('Add Stock Adjustment'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        return;
+      }
+      if (entry.key == AppRoutes.stockTransfer) {
+        expect(find.byType(AppPageHeader), findsNothing);
+        expect(find.byTooltip('Refresh'), findsNothing);
+        expect(find.byTooltip('Add Stock Transfer'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        return;
+      }
       final header = find.byType(AppPageHeader);
       final refresh = tester.getRect(find.byTooltip('Refresh'));
       final add = tester.getRect(

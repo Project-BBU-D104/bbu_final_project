@@ -14,133 +14,125 @@ class StockAdjustmentScreen extends StatelessWidget {
   StockAdjustmentScreen({super.key});
   final ctr = Get.find<StockAdjustmentController>();
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: DesktopAppShell.isVisible(context)
-        ? null
-        : PreferredSize(
-            preferredSize: const Size.fromHeight(kToolbarHeight),
-            child: Obx(
-              () => CustomAppBar(
-                title: 'Stock Adjustment',
-                showRefresh: true,
-                onRefresh: ctr.isLoading.value ? null : ctr.onRefresh,
-              ),
-            ),
-          ),
-    body: AppPage(
-      child: LayoutBuilder(
-        builder: (context, content) => Obx(() {
-          final loading = ctr.isLoading.value;
-          final error = ctr.loadError.value;
-          final formError = ctr.formError.value;
-          final records = ctr.searchStockAdjustmentList.toList();
-          final empty = ctr.stockAdjustmentList.isEmpty;
-          final table =
-              content.maxWidth >= AppTokens.bpTable &&
-              MediaQuery.textScalerOf(context).scale(16) <=
-                  AppTokens.tableMaxScaledBodySize;
-          return RefreshIndicator(
-            onRefresh: ctr.onRefresh,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppPageHeader(
-                        
-                        compactActionsAlignment: Alignment.centerRight,
-                        leading: DesktopAppShell.isVisible(context)
-                            ? IconButton.outlined(
-                                tooltip: 'Back'.tr,
-                                onPressed: () => Get.back(),
-                                icon: const Icon(Icons.arrow_back),
-                              )
-                            : null,
-                        actions: Wrap(
-                          spacing: AppSpacing.md,
-                          runSpacing: AppSpacing.md,
+  Widget build(BuildContext context) {
+    final desktop = DesktopAppShell.isVisible(context);
+    return Scaffold(
+      appBar: desktop ? null : CustomAppBar(title: 'Stock Adjustment'),
+      body: AppPage(
+        child: LayoutBuilder(
+          builder: (context, content) => Obx(() {
+            final loading = ctr.isLoading.value;
+            final error = ctr.loadError.value;
+            final formError = ctr.formError.value;
+            final records = ctr.searchStockAdjustmentList.toList();
+            final empty = ctr.stockAdjustmentList.isEmpty;
+            final table =
+                content.maxWidth >= AppTokens.bpTable &&
+                MediaQuery.textScalerOf(context).scale(16) <=
+                    AppTokens.tableMaxScaledBodySize;
+            final busy = ctr.isSaving.value || ctr.isOpeningEdit.value;
+            return RefreshIndicator(
+              onRefresh: ctr.onRefresh,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (desktop) ...[
+                          AppPageHeader(
+                            title: 'Stock Adjustment',
+                            leading: IconButton.outlined(
+                              tooltip: 'Back'.tr,
+                              onPressed: () => Get.back(),
+                              icon: const Icon(Icons.arrow_back),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
+                        Row(
                           children: [
-                            if (DesktopAppShell.isVisible(context))
-                              IconButton.outlined(
-                                tooltip: 'Refresh'.tr,
-                                onPressed: loading ? null : ctr.onRefresh,
-                                icon: const Icon(Icons.refresh),
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: AppTokens.bpSearchField,
+                                ),
+                                child: const AppSearchField(
+                                  title: 'Search Stock Adjustment',
+                                ),
                               ),
-                            FilledButton.icon(
-                              onPressed:
-                                  ctr.isSaving.value || ctr.isOpeningEdit.value
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            IconButton.filled(
+                              tooltip: 'Add Stock Adjustment'.tr,
+                              onPressed: busy
                                   ? null
                                   : () => ctr.addStockAdjustment(context),
                               icon: const Icon(Icons.add),
-                              label: Text('Add Stock Adjustment'.tr),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      const AppSearchField(title: 'Search Stock Adjustment'),
-                      const SizedBox(height: AppSpacing.md),
-                      Text('${records.length} ${'Stock adjustments'.tr}'),
-                      const SizedBox(height: AppSpacing.lg),
-                      if (loading) const LinearProgressIndicator(),
-                      if (error.isNotEmpty)
-                        Wrap(
-                          spacing: AppSpacing.md,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(error.tr),
-                            TextButton(
-                              onPressed: loading ? null : ctr.onRefresh,
-                              child: Text('Retry'.tr),
-                            ),
-                          ],
+                        const SizedBox(height: AppSpacing.lg),
+                        if (loading) const LinearProgressIndicator(),
+                        if (error.isNotEmpty)
+                          Wrap(
+                            spacing: AppSpacing.md,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(error.tr),
+                              TextButton(
+                                onPressed: loading ? null : ctr.onRefresh,
+                                child: Text('Retry'.tr),
+                              ),
+                            ],
+                          ),
+                        if (formError.isNotEmpty)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(formError.tr),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (empty && loading)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (records.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: AppEmptyState(
+                          icon: Icons.inventory_2_outlined,
+                          message: error.isNotEmpty
+                              ? ''
+                              : empty
+                              ? 'No stock adjustments yet'
+                              : 'No matching stock adjustments',
                         ),
-                      if (formError.isNotEmpty)
-                        Semantics(liveRegion: true, child: Text(formError.tr)),
-                    ],
-                  ),
-                ),
-                if (empty && loading)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (records.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: AppEmptyState(
-                        icon: Icons.inventory_2_outlined,
-                        showCard: false,
-                        opacity: AppTokens.emptyStateOpacity,
-                        message: error.isNotEmpty && empty
-                            ? 'Unable to load stock adjustments. Please try again.'
-                            : empty
-                            ? 'No stock adjustments yet'
-                            : 'No matching stock adjustments',
+                      ),
+                    )
+                  else if (table)
+                    SliverToBoxAdapter(
+                      child: StockAdjustmentTableWidget(
+                        stockAdjustments: records,
+                      ),
+                    )
+                  else
+                    SliverList.builder(
+                      itemCount: records.length,
+                      itemBuilder: (_, index) => StockAdjustmentCardWidget(
+                        stockAdjustment: records[index],
                       ),
                     ),
-                  )
-                else if (table)
-                  SliverToBoxAdapter(
-                    child: StockAdjustmentTableWidget(
-                      stockAdjustments: records,
-                    ),
-                  )
-                else
-                  SliverList.builder(
-                    itemCount: records.length,
-                    itemBuilder: (_, index) => StockAdjustmentCardWidget(
-                      stockAdjustment: records[index],
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }),
+                ],
+              ),
+            );
+          }),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

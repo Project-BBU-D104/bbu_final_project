@@ -28,74 +28,80 @@ class StockTransferCardWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Get.find<ProductTransferController>();
+    final theme = Theme.of(context);
     final id = stockTransfer['id'];
-    final errorColor = Theme.of(context).colorScheme.error;
+    final errorColor = theme.colorScheme.error;
+    final reference = (stockTransfer['reference_no']?.toString() ?? '').trim();
+    final title = reference.isEmpty ? '-' : reference;
     return AppListCard(
       onTap: () => c.gotoStockTransferDetail(stockTransfer),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  stockTransfer['reference_no']?.toString() ?? '-',
-                  style: Theme.of(context).textTheme.titleMedium,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: title,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
-              ),
-              Obx(
-                () => PopupMenuButton<String>(
-                  tooltip: 'Actions'.tr,
-                  enabled: !c.isSaving.value &&
-                      !c.isOpeningEdit.value &&
-                      id is int,
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (action) {
-                    if (id is! int) return;
-                    if (action == 'edit') {
-                      c.editStockTransfer(context, stockTransfer);
-                    } else if (action == 'delete') {
-                      c.onDeleteStockTransfer(context, id);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Row(
-                        children: [
-                          const Icon(Icons.edit_outlined),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text('Edit'.tr),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, color: errorColor),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text('Delete'.tr, style: TextStyle(color: errorColor)),
-                        ],
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${'From warehouse'.tr}: ${transferWarehouse(stockTransfer, 'from_warehouse')} · ${'To warehouse'.tr}: ${transferWarehouse(stockTransfer, 'to_warehouse')} · ${'Total quantity'.tr}: ${transferTotal(stockTransfer)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            '${'From warehouse'.tr}: ${transferWarehouse(stockTransfer, 'from_warehouse')}',
+          const SizedBox(width: AppSpacing.sm),
+          Obx(
+            () => PopupMenuButton<String>(
+              tooltip: 'Actions'.tr,
+              enabled: !c.isSaving.value && !c.isOpeningEdit.value && id is int,
+              icon: const Icon(Icons.more_vert),
+              onSelected: (action) {
+                if (id is! int) return;
+                if (action == 'edit') {
+                  c.editStockTransfer(context, stockTransfer);
+                } else if (action == 'delete') {
+                  c.onDeleteStockTransfer(context, id);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.edit_outlined),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text('Edit'.tr),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, color: errorColor),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text('Delete'.tr, style: TextStyle(color: errorColor)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          Text(
-            '${'To warehouse'.tr}: ${transferWarehouse(stockTransfer, 'to_warehouse')}',
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            '${'Product lines'.tr}: ${transferRows(stockTransfer).length} · ${'Total quantity'.tr}: ${transferTotal(stockTransfer)}',
-          ),
-          Text('${'Transfer date'.tr}: ${transferDate(stockTransfer)}'),
         ],
       ),
     );
