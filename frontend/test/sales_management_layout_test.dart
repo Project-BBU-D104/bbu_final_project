@@ -12,6 +12,7 @@ import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/locator.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
+import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_table.dart';
 import 'package:frontend/ui/app_list_card.dart';
@@ -164,8 +165,11 @@ void main() {
                     of: find.byType(CustomAppBar),
                     matching: find.byTooltip('Refresh'.tr),
                   ),
-                  findsOneWidget,
+                  payment ? findsOneWidget : findsNothing,
                 );
+                if (!payment) {
+                  expect(find.byTooltip('New Sale'.tr), findsOneWidget);
+                }
               }
               expect(tester.takeException(), isNull);
             },
@@ -174,4 +178,121 @@ void main() {
       }
     }
   }
+
+  testWidgets('mobile sale list uses title-only app bar and search/add row', (
+    tester,
+  ) async {
+    SaleListController.invalidateCache();
+    Get.put(
+      SaleListController(
+        service: ManagementSaleService()
+          ..rows = [
+            {'id': 1, 'invoice_no': 'SALE-1', 'total_amount': '12.50'},
+          ],
+      ),
+    );
+    await pumpSalesPage(
+      tester,
+      SaleListScreen(),
+      desktopShell: true,
+      route: '/sale-list',
+    );
+    await tester.pumpAndSettle();
+
+    final appBar = tester.widget<CustomAppBar>(find.byType(CustomAppBar));
+    expect(appBar.title, 'Sale List');
+    expect(appBar.actions, isNull);
+    expect(appBar.showRefresh, isFalse);
+    expect(find.byTooltip('Refresh'.tr), findsNothing);
+    expect(find.byTooltip('New Sale'.tr), findsOneWidget);
+    expect(find.text('New Sale'.tr), findsNothing);
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('New Sale'.tr));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'desktop sale list header is title-only and add shares search row',
+    (tester) async {
+      SaleListController.invalidateCache();
+      Get.put(
+        SaleListController(
+          service: ManagementSaleService()
+            ..rows = [
+              {'id': 1, 'invoice_no': 'SALE-1', 'total_amount': '12.50'},
+            ],
+        ),
+      );
+      await pumpSalesPage(
+        tester,
+        SaleListScreen(),
+        size: const Size(1440, 900),
+        desktopShell: true,
+        route: '/sale-list',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CustomAppBar), findsNothing);
+      final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+      expect(header.title, 'Sale List');
+      expect(header.subtitle, isNull);
+      expect(header.actions, isNull);
+      expect(header.leading, isNotNull);
+      expect(find.byTooltip('Back'.tr), findsOneWidget);
+      expect(find.byTooltip('Refresh'.tr), findsNothing);
+      expect(find.byTooltip('New Sale'.tr), findsOneWidget);
+      expect(find.text('New Sale'.tr), findsNothing);
+      final search = tester.getRect(find.byType(TextField));
+      final add = tester.getRect(find.byTooltip('New Sale'.tr));
+      expect(add.left, greaterThan(search.right));
+      expect(add.center.dy, closeTo(search.center.dy, 0.1));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('sale list empty, no-match and error states use shared kit', (
+    tester,
+  ) async {
+    final saleListController = Get.put(
+      SaleListController(
+        service: ManagementSaleService()
+          ..rows = [
+            {'id': 1, 'invoice_no': 'SALE-1', 'total_amount': '12.50'},
+          ],
+      ),
+    );
+    await saleListController.onGetSaleList();
+    saleListController.searchCtr.keyword.value = 'missing';
+    await pumpSalesPage(
+      tester,
+      SaleListScreen(),
+      desktopShell: true,
+      route: '/sale-list',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppEmptyState), findsOneWidget);
+    expect(find.text('No matching sales'), findsOneWidget);
+    expect(find.text('Clear search'), findsNothing);
+
+    saleListController.searchCtr.clear();
+    saleListController.saleList.clear();
+    await tester.pump();
+    expect(find.text('No sales yet'), findsOneWidget);
+
+    saleListController.saleList.assignAll([
+      {'id': 1, 'invoice_no': 'SALE-1', 'total_amount': '12.50'},
+    ]);
+    saleListController.loadError.value =
+        'Unable to load sales. Please try again.';
+    await tester.pump();
+    expect(
+      find.text('Unable to load sales. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

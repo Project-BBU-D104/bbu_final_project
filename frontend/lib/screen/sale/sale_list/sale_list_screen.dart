@@ -22,36 +22,11 @@ class SaleListScreen extends StatelessWidget {
     final desktop = DesktopAppShell.isVisible(context);
     final shortViewport =
         MediaQuery.sizeOf(context).height < AppTokens.bpSaleShellMinHeight;
-    final newSale = FilledButton.icon(
-      onPressed: ctr.onNewSale,
-      icon: const Icon(Icons.add),
-      label: Text('New Sale'.tr),
-    );
-    final refresh = IconButton.outlined(
-      tooltip: 'Refresh'.tr,
-      onPressed: ctr.onRefresh,
-      icon: const Icon(Icons.refresh),
-    );
-
     return Scaffold(
       appBar: desktop
           ? null
-          : CustomAppBar(
-              title: 'Sale List',
-              onBack: () => _back(context),
-              actions: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                  child: IconButton(
-                    tooltip: 'Refresh'.tr,
-                    onPressed: ctr.onRefresh,
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ),
-              ],
-            ),
+          : CustomAppBar(title: 'Sale List', onBack: () => _back(context)),
       body: AppPage(
-        verticalGutter: desktop ? null : AppSpacing.md,
         child: LayoutBuilder(
           builder: (context, bounds) => RefreshIndicator(
             onRefresh: ctr.onRefresh,
@@ -74,27 +49,37 @@ class SaleListScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (desktop)
+                        if (desktop) ...[
                           AppPageHeader(
                             title: 'Sale List',
-                            compactActionsAlignment: Alignment.centerLeft,
                             leading: IconButton.outlined(
                               tooltip: 'Back'.tr,
                               onPressed: () => _back(context),
-                              icon: const Icon(Icons.arrow_back),
+                              icon: const Icon(Icons.arrow_back, size: 20),
                             ),
-                            actions: Wrap(
-                              spacing: AppSpacing.md,
-                              runSpacing: AppSpacing.md,
-                              children: [newSale, refresh],
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
+                        Row(
+                          children: [
+                            Flexible(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: AppTokens.bpSearchField,
+                                ),
+                                child: AppSearchField(
+                                  title: 'Search Sale',
+                                  searchController: ctr.searchCtr,
+                                ),
+                              ),
                             ),
-                          )
-                        else
-                          newSale,
-                        const SizedBox(height: AppSpacing.lg),
-                        AppSearchField(
-                          title: 'Search Sale',
-                          searchController: ctr.searchCtr,
+                            const SizedBox(width: AppSpacing.md),
+                            IconButton.filled(
+                              tooltip: 'New Sale'.tr,
+                              onPressed: ctr.onNewSale,
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         if (error.isNotEmpty)
@@ -120,23 +105,12 @@ class SaleListScreen extends StatelessWidget {
                   if (rows.isEmpty && !initialPending)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppEmptyState(
-                              message: ctr.saleList.isEmpty
-                                  ? 'No Sale Found'
-                                  : 'No matching sales',
-                              icon: Icons.receipt_long_outlined,
-                              showCard: false,
-                            ),
-                            if (ctr.searchCtr.keyword.value.isNotEmpty)
-                              TextButton(
-                                onPressed: ctr.searchCtr.clear,
-                                child: Text('Clear search'.tr),
-                              ),
-                          ],
+                      child: SingleChildScrollView(
+                        child: AppEmptyState(
+                          message: ctr.saleList.isEmpty
+                              ? 'No sales yet'
+                              : 'No matching sales',
+                          icon: Icons.receipt_long_outlined,
                         ),
                       ),
                     )

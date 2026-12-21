@@ -280,7 +280,7 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
-      await expectReachable(tester, find.text('New Sale'.tr));
+      await expectReachable(tester, find.byTooltip('New Sale'.tr));
       final search = find.byType(TextField);
       await expectReachable(tester, search);
       await tester.enterText(search, invoice);
