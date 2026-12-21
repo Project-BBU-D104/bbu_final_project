@@ -75,10 +75,12 @@ void main() {
 
     await tester.pumpWidget(GetMaterialApp(home: UserScreen()));
     await tester.pump();
-    expect(find.text('Add User'), findsOneWidget);
+    expect(find.byTooltip('Add User'), findsOneWidget);
+    expect(find.text('Add User'), findsNothing);
 
     await tester.pumpWidget(GetMaterialApp(home: RoleScreen()));
     await tester.pump();
-    expect(find.text('Add Role'), findsOneWidget);
+    expect(find.byTooltip('Add Role'), findsOneWidget);
+    expect(find.text('Add Role'), findsNothing);
   });
 }

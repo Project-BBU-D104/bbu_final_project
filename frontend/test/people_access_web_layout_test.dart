@@ -14,6 +14,7 @@ import 'package:frontend/screen/user/widget/user_card_list_widget.dart';
 import 'package:frontend/screen/user/widget/user_detail_card_widget.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/themes/app_theme.dart';
+import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
 
@@ -119,7 +120,10 @@ void main() {
     );
     Get.put(RoleController(service: FakeWebRoleService()));
     await tester.pumpWidget(
-      GetMaterialApp(theme: AppTheme.light(), home: Scaffold(body: UserFormWidget())),
+      GetMaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(body: UserFormWidget()),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -135,7 +139,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     Get.put(RoleController(service: service ?? FakeWebRoleService()));
     await tester.pumpWidget(
-      GetMaterialApp(theme: AppTheme.light(), home: Scaffold(body: RoleFormWidget())),
+      GetMaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(body: RoleFormWidget()),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -201,16 +208,18 @@ void main() {
     expect(find.byType(UserDetailCardWidget), findsOneWidget);
   });
 
-  testWidgets('desktop user list actions are 48px with no AppBar', (
+  testWidgets('desktop user list header is title-only with icon add', (
     tester,
   ) async {
     await openUsers(tester);
     expect(find.byType(AppBar), findsNothing);
-    expect(
-      tester.getSize(find.widgetWithText(FilledButton, 'Add User')).height,
-      48,
-    );
-    expect(tester.getSize(find.byTooltip('Refresh')).height, 48);
+    final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+    expect(header.title, 'Users');
+    expect(header.subtitle, isNull);
+    expect(header.actions, isNull);
+    expect(find.widgetWithText(FilledButton, 'Add User'), findsNothing);
+    expect(find.byTooltip('Add User'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
   });
 
   testWidgets('user list falls back to cards at large text scale', (
