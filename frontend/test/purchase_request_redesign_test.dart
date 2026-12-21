@@ -6,6 +6,8 @@ import 'package:frontend/screen/purchase_request/purchase_request_screen.dart';
 import 'package:frontend/screen/purchase_request/widget/card_purchase_request_detail_widget.dart';
 import 'package:frontend/screen/purchase_request/widget/card_purchase_request_widget.dart';
 import 'package:frontend/screen/purchase_request/widget/purchase_request_table_widget.dart';
+import 'package:frontend/ui/app_page.dart';
+import 'package:frontend/ui/app_search_field.dart';
 import 'package:get/get.dart';
 import 'purchase_request_test_support.dart';
 
@@ -118,30 +120,84 @@ void main() {
     );
     expect(find.byType(CardPurchaseRequestWidget), findsNWidgets(2));
     expect(find.byType(PurchaseRequestTableWidget), findsNothing);
+    expect(find.byTooltip('Add Purchase Request'), findsOneWidget);
+    expect(find.text('Add Purchase Request'), findsNothing);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Refresh'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            RegExp(r'^\d+\s+Purchase Requests$').hasMatch(widget.data ?? ''),
+      ),
+      findsNothing,
+    );
+    final searchCenter = tester.getCenter(find.byType(AppSearchField));
+    final addCenter = tester.getCenter(find.byTooltip('Add Purchase Request'));
+    expect((searchCenter.dy - addCenter.dy).abs(), lessThan(1));
+    expect(searchCenter.dx, lessThan(addCenter.dx));
     await pumpPurchaseRequestHost(
       tester,
       home: PurchaseRequestScreen(),
       size: const Size(1440, 900),
     );
     expect(find.byType(PurchaseRequestTableWidget), findsOneWidget);
+    expect(find.byTooltip('Add Purchase Request'), findsOneWidget);
+    expect(find.text('Add Purchase Request'), findsNothing);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Refresh'), findsNothing);
+    final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+    expect(header.title, 'Purchase Requests');
+    expect(header.subtitle, isNull);
+    expect(header.actions, isNull);
+    expect(header.leading, isNotNull);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.text('Purchase Requests'), findsOneWidget);
+    final desktopSearch = tester.getRect(find.byType(AppSearchField));
+    final desktopAdd = tester.getRect(
+      find.byTooltip('Add Purchase Request'),
+    );
+    expect((desktopSearch.center.dy - desktopAdd.center.dy).abs(), lessThan(1));
+    expect(desktopSearch.right, lessThanOrEqualTo(desktopAdd.left));
+    final headerRect = tester.getRect(find.byType(AppPageHeader));
+    expect(desktopSearch.top, greaterThanOrEqualTo(headerRect.bottom));
   });
 
   testWidgets('loading, error, empty and no-match states are distinct', (
     tester,
   ) async {
     final c = await seedPurchaseRequestController();
-    c.loadError.value = 'Unable to load purchase requests. Please try again.';
     await pumpPurchaseRequestHost(tester, home: PurchaseRequestScreen());
+    c.isLoading.value = true;
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    c.isLoading.value = false;
+    c.loadError.value = 'Unable to load purchase requests. Please try again.';
+    await tester.pump();
+    expect(
+      find.text('Unable to load purchase requests. Please try again.'),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
     c.loadError.value = '';
     c.searchRequests('missing');
     await tester.pumpAndSettle();
     expect(find.text('No matching purchase requests'), findsOneWidget);
+    expect(
+      find.text('Try a different search or clear the filter.'),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.assignment_outlined), findsOneWidget);
     c.requestList.clear();
     c.searchRequests('');
     await tester.pumpAndSettle();
     expect(find.text('No purchase requests yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-purchase-request')), findsOneWidget);
+    expect(find.byIcon(Icons.assignment_outlined), findsOneWidget);
+    c.isLoading.value = true;
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    c.isLoading.value = false;
+    await tester.pump();
   });
 
   testWidgets('long Khmer content reflows in both themes', (tester) async {

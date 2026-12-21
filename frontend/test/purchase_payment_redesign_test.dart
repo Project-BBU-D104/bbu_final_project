@@ -6,6 +6,8 @@ import 'package:frontend/screen/purchase_payment/purchase_payment_screen.dart';
 import 'package:frontend/screen/purchase_payment/widget/purchase_payment_card_widget.dart';
 import 'package:frontend/screen/purchase_payment/widget/purchase_payment_detail_widget.dart';
 import 'package:frontend/screen/purchase_payment/widget/purchase_payment_table_widget.dart';
+import 'package:frontend/ui/app_page.dart';
+import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 import 'purchase_payment_test_support.dart';
 
@@ -105,6 +107,84 @@ void main() {
     expect(find.byType(PurchasePaymentTableWidget), findsOneWidget);
   });
 
+  testWidgets('mobile list uses icon-only add beside search without refresh', (
+    tester,
+  ) async {
+    await seedPurchasePaymentController();
+    await pumpPurchasePaymentHost(tester, home: PurchasePaymentScreen());
+    expect(find.byType(CustomAppBar), findsOneWidget);
+    expect(
+      tester.widget<CustomAppBar>(find.byType(CustomAppBar)).showRefresh,
+      isFalse,
+    );
+    expect(find.byType(AppPageHeader), findsNothing);
+    expect(find.byTooltip('Add Purchase Payment'), findsOneWidget);
+    expect(find.text('Add Purchase Payment'), findsNothing);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('Refresh'), findsNothing);
+    expect(find.text('2 Purchase Payments'), findsNothing);
+    expect(
+      find.textContaining(RegExp(r'\d+\s+Purchase Payments')),
+      findsNothing,
+    );
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Purchase Payment'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+  });
+
+  testWidgets('desktop header is title-only and add shares the search row', (
+    tester,
+  ) async {
+    await seedPurchasePaymentController();
+    await pumpPurchasePaymentHost(
+      tester,
+      home: PurchasePaymentScreen(),
+      size: const Size(1440, 900),
+    );
+    expect(find.byType(AppBar), findsNothing);
+    final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+    expect(header.title, 'Purchase Payments');
+    expect(header.subtitle, isNull);
+    expect(header.actions, isNull);
+    expect(header.leading, isNotNull);
+    expect(find.text('Purchase Payments'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Add Purchase Payment'), findsOneWidget);
+    expect(find.text('Add Purchase Payment'), findsNothing);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.text('Refresh'), findsNothing);
+    expect(find.text('2 Purchase Payments'), findsNothing);
+    expect(
+      find.textContaining(RegExp(r'\d+\s+Purchase Payments')),
+      findsNothing,
+    );
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Purchase Payment'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+  });
+
+  testWidgets('loading spinner and refresh progress are shown', (tester) async {
+    final c = await seedPurchasePaymentController();
+    final initial = [...c.purchasePaymentList];
+    await pumpPurchasePaymentHost(tester, home: PurchasePaymentScreen());
+    c.purchasePaymentList.clear();
+    c.isLoading.value = true;
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    c.purchasePaymentList.addAll(initial);
+    c.searchPayments('');
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(PurchasePaymentCardWidget), findsNWidgets(2));
+    c.isLoading.value = false;
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('loading, error, empty and no-match states are distinct', (
     tester,
   ) async {
@@ -113,15 +193,25 @@ void main() {
     c.loadError.value = 'Unable to load purchase payments. Please try again.';
     await tester.pumpAndSettle();
     expect(find.text('Retry'), findsOneWidget);
+    c.purchasePaymentList.clear();
+    c.searchPayments('');
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('No purchase payments yet'), findsNothing);
     c.loadError.value = '';
+    c.purchasePaymentList.addAll([
+      purchasePaymentJson(11),
+      purchasePaymentJson(12, paymentNo: 'PP-2'),
+    ]);
     c.searchPayments('missing');
     await tester.pumpAndSettle();
     expect(find.text('No matching purchase payments'), findsOneWidget);
+    expect(find.byIcon(Icons.payments_outlined), findsOneWidget);
     c.purchasePaymentList.clear();
     c.searchPayments('');
     await tester.pumpAndSettle();
     expect(find.text('No purchase payments yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-purchase-payment')), findsOneWidget);
+    expect(find.byIcon(Icons.payments_outlined), findsOneWidget);
   });
 
   testWidgets('refresh failure keeps rows visible with a retry banner', (

@@ -4,7 +4,9 @@ import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/purchase_request/widget/card_purchase_request_widget.dart';
 import 'package:frontend/screen/purchase_request/widget/purchase_request_table_widget.dart';
 import 'package:frontend/ui/app_empty_state.dart';
+import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_search_field.dart';
+import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -14,269 +16,125 @@ class PurchaseRequestScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final desktop = DesktopAppShell.isVisible(context);
     return Scaffold(
-      appBar: desktop
-          ? null
-          : CustomAppBar(
-              title: 'Purchase Requests',
-              showRefresh: true,
-              onRefresh: ctr.onRefresh,
-            ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final gutter = constraints.maxWidth < 600 ? 16.0 : 32.0;
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1240),
-                child: Padding(
-                  padding: EdgeInsets.all(gutter),
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 24,
-                              runSpacing: 16,
-                              children: [
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: constraints.maxWidth < 600
-                                        ? constraints.maxWidth - gutter * 2
-                                        : 580,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (desktop) ...[
-                                        Row(
-                                          children: [
-                                            IconButton.outlined(
-                                              tooltip: 'Back'.tr,
-                                              onPressed: () => Get.back(),
-                                              icon: const Icon(
-                                                Icons.arrow_back,
-                                                size: 20,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Flexible(
-                                              child: Semantics(
-                                                header: true,
-                                                child: Text(
-                                                  'Purchase Requests'.tr,
-                                                  style: theme
-                                                      .textTheme
-                                                      .headlineMedium
-                                                      ?.copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        letterSpacing: -0.5,
-                                                      ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                      ],
-                                     
-                                    ],
-                                  ),
-                                ),
-                                Wrap(
-                                  spacing: 12,
-                                  runSpacing: 12,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (desktop)
-                                      IconButton.outlined(
-                                        tooltip: 'Refresh'.tr,
-                                        onPressed: ctr.onRefresh,
-                                        style: IconButton.styleFrom(
-                                          minimumSize: const Size(48, 48),
-                                          side: BorderSide(
-                                            color: theme.colorScheme.onSurface
-                                                .withValues(alpha: 0.12),
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                        ),
-                                        icon: const Icon(
-                                          Icons.refresh,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    FilledButton.icon(
-                                      onPressed: () =>
-                                          ctr.addPurchaseRequest(context),
-                                      style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 48),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                      ),
-                                      icon: const Icon(Icons.add, size: 20),
-                                      label: Text('Add Purchase Request'.tr),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 28),
-                            LayoutBuilder(
-                              builder: (context, content) => Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 20,
-                                runSpacing: 12,
-                                children: [
-                                  SizedBox(
-                                    width: content.maxWidth < 420
-                                        ? content.maxWidth
-                                        : 420,
-                                    child: const AppSearchField(
-                                      title: 'Search Purchase Requests',
-                                    ),
-                                  ),
-                                  Obx(
-                                    () => Text(
-                                      '${ctr.searchRequestList.length} ${'Purchase Requests'.tr}',
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                          ],
+      appBar: desktop ? null : CustomAppBar(title: 'Purchase Requests'),
+      body: AppPage(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (desktop) ...[
+                    AppPageHeader(
+                      title: 'Purchase Requests',
+                      leading: IconButton.outlined(
+                        tooltip: 'Back'.tr,
+                        onPressed: () => Get.back(),
+                        icon: const Icon(Icons.arrow_back, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
+                  ],
+                  Row(
+                    children: [
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: AppTokens.bpSearchField,
+                          ),
+                          child: const AppSearchField(
+                            title: 'Search Purchase Requests',
+                          ),
                         ),
                       ),
-                      SliverFillRemaining(
-                        child: Obx(() {
-                          final loading = ctr.isLoading.value;
-                          final error = ctr.loadError.value;
-                          final items = ctr.searchRequestList.toList();
-                          if (loading && ctr.requestList.isEmpty) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (loading)
-                                const LinearProgressIndicator(minHeight: 2),
-                              if (error.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: Wrap(
-                                    spacing: 12,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      Text(error),
-                                      TextButton(
-                                        onPressed: loading
-                                            ? null
-                                            : ctr.onRefresh,
-                                        child: Text('Retry'.tr),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              Expanded(
-                                child: items.isEmpty
-                                    ? Center(
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            AppEmptyState(
-                                              message: ctr.requestList.isEmpty
-                                                  ? 'No purchase requests yet'
-                                                  : 'No matching purchase requests',
-                                              icon: Icons.assignment_outlined,
-                                              showCard: false,
-                                            ),
-                                            if (ctr.requestList.isNotEmpty)
-                                              Text(
-                                                'Try a different search or clear the filter.'
-                                                    .tr,
-                                                textAlign: TextAlign.center,
-                                                style: theme.textTheme.bodyMedium
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                              ),
-                                          ],
-                                        ),
-                                      )
-                                    : LayoutBuilder(
-                                        builder: (context, content) {
-                                          final table =
-                                              content.maxWidth >= 800 &&
-                                              MediaQuery.textScalerOf(
-                                                    context,
-                                                  ).scale(16) <=
-                                                  20.8;
-                                          return RefreshIndicator(
-                                            onRefresh: ctr.onRefresh,
-                                            child: table
-                                                ? SingleChildScrollView(
-                                                    physics:
-                                                        const AlwaysScrollableScrollPhysics(),
-                                                    child:
-                                                        PurchaseRequestTableWidget(
-                                                          requests: items,
-                                                        ),
-                                                  )
-                                                : ListView.builder(
-                                                    physics:
-                                                        const AlwaysScrollableScrollPhysics(),
-                                                    itemCount: items.length,
-                                                    itemBuilder: (_, i) =>
-                                                        CardPurchaseRequestWidget(
-                                                          purchaseRequest:
-                                                              items[i],
-                                                        ),
-                                                  ),
-                                          );
-                                        },
-                                      ),
-                              ),
-                            ],
-                          );
-                        }),
+                      const SizedBox(width: AppSpacing.md),
+                      IconButton.filled(
+                        tooltip: 'Add Purchase Request'.tr,
+                        onPressed: () => ctr.addPurchaseRequest(context),
+                        icon: const Icon(Icons.add),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
               ),
-            );
-          },
+            ),
+            SliverFillRemaining(
+              child: Obx(() {
+                final loading = ctr.isLoading.value;
+                final error = ctr.loadError.value;
+                final items = ctr.searchRequestList.toList();
+                if (loading && ctr.requestList.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (loading) const LinearProgressIndicator(minHeight: 2),
+                    if (error.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                        child: Wrap(
+                          spacing: AppSpacing.md,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(error),
+                            TextButton(
+                              onPressed: loading ? null : ctr.onRefresh,
+                              child: Text('Retry'.tr),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Expanded(
+                      child: items.isEmpty
+                          ? SingleChildScrollView(
+                              child: AppEmptyState(
+                                message: error.isNotEmpty
+                                    ? ''
+                                    : (ctr.requestList.isEmpty
+                                          ? 'No purchase requests yet'
+                                          : 'No matching purchase requests'),
+                                icon: Icons.assignment_outlined,
+                              ),
+                            )
+                          : LayoutBuilder(
+                              builder: (context, content) {
+                                final table =
+                                    content.maxWidth >= AppTokens.bpTable &&
+                                    MediaQuery.textScalerOf(context).scale(16) <
+                                        AppTokens.tableMaxScaledBodySize;
+                                return RefreshIndicator(
+                                  onRefresh: ctr.onRefresh,
+                                  child: table
+                                      ? SingleChildScrollView(
+                                          physics:
+                                              const AlwaysScrollableScrollPhysics(),
+                                          child:
+                                              PurchaseRequestTableWidget(
+                                                requests: items,
+                                              ),
+                                        )
+                                      : ListView.builder(
+                                          physics:
+                                              const AlwaysScrollableScrollPhysics(),
+                                          itemCount: items.length,
+                                          itemBuilder: (_, i) =>
+                                              CardPurchaseRequestWidget(
+                                                purchaseRequest: items[i],
+                                              ),
+                                        ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ],
         ),
       ),
     );

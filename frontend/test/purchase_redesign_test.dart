@@ -7,6 +7,9 @@ import 'package:frontend/screen/purchases/widget/purchase_card_widget.dart';
 import 'package:frontend/screen/purchases/widget/purchase_detail_widget.dart';
 import 'package:frontend/screen/purchases/widget/purchase_table_widget.dart';
 import 'package:frontend/themes/app_theme.dart';
+import 'package:frontend/ui/app_empty_state.dart';
+import 'package:frontend/ui/app_page.dart';
+import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 import 'purchase_test_support.dart';
 
@@ -186,6 +189,65 @@ void main() {
     expect(find.byType(PurchaseTableWidget), findsOneWidget);
   });
 
+  testWidgets('mobile list uses title-only app bar with search and add row', (
+    tester,
+  ) async {
+    await seedPurchase();
+    await pumpPurchaseHost(tester, home: PurchasesScreen());
+    final appBar = tester.widget<CustomAppBar>(find.byType(CustomAppBar));
+    expect(appBar.title, 'Purchases');
+    expect(appBar.showRefresh, isFalse);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byTooltip('Add Purchase'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PurchasesScreen),
+        matching: find.text('Add Purchase'),
+      ),
+      findsNothing,
+    );
+    expect(find.textContaining(RegExp(r'\d+ Purchases')), findsNothing);
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Purchase'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('desktop header is title-only with search and add on one row', (
+    tester,
+  ) async {
+    await seedPurchase();
+    await pumpPurchaseHost(
+      tester,
+      home: PurchasesScreen(),
+      size: const Size(1440, 900),
+    );
+    expect(find.byType(AppBar), findsNothing);
+    final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+    expect(header.title, 'Purchases');
+    expect(header.subtitle, isNull);
+    expect(header.actions, isNull);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.text('Purchases'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.byTooltip('Add Purchase'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PurchasesScreen),
+        matching: find.text('Add Purchase'),
+      ),
+      findsNothing,
+    );
+    expect(find.textContaining(RegExp(r'\d+ Purchases')), findsNothing);
+    final search = tester.getRect(find.byType(TextField));
+    final add = tester.getRect(find.byTooltip('Add Purchase'));
+    expect(add.left, greaterThan(search.right));
+    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('loading, error, empty and no-match states are distinct', (
     tester,
   ) async {
@@ -198,11 +260,13 @@ void main() {
     c.searchPurchase('missing');
     await tester.pumpAndSettle();
     expect(find.text('No matching purchases'), findsOneWidget);
+    expect(find.byType(AppEmptyState), findsOneWidget);
     c.purchaseList.clear();
     c.searchPurchase('');
     await tester.pumpAndSettle();
     expect(find.text('No purchases yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-purchase')), findsNothing);
+    expect(find.byIcon(Icons.shopping_bag_outlined), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
   });
 
   testWidgets('retry keeps the active search query', (tester) async {
