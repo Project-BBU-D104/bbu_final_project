@@ -55,20 +55,12 @@ Widget app() {
     getPages: [
       GetPage(name: '/', page: () => ManageScreen()),
       GetPage(
-        name: AppRoutes.customer,
-        page: () => const Scaffold(body: Text('customer page')),
+        name: AppRoutes.saleList,
+        page: () => const Scaffold(body: Text('sale list page')),
       ),
       GetPage(
-        name: AppRoutes.salePayment,
-        page: () => const Scaffold(body: Text('sale payment page')),
-      ),
-      GetPage(
-        name: AppRoutes.warehouseStock,
-        page: () => const Scaffold(body: Text('warehouse stock page')),
-      ),
-      GetPage(
-        name: AppRoutes.auditLogs,
-        page: () => const Scaffold(body: Text('audit logs page')),
+        name: AppRoutes.warehouse,
+        page: () => const Scaffold(body: Text('warehouse page')),
       ),
     ],
   );
@@ -101,100 +93,68 @@ void main() {
     Get.reset();
   });
 
-  test(
-    'cashier can access Customer and Sale Payment but not Warehouse Stock or Audit Logs',
-    () {
-      fake.role = 'cashier';
-      final controller = ManageController();
+  // Customer, Sale Payment, Warehouse Stock and Audit Logs are intentionally
+  // hidden from the Manage menu for every role.
+  const hiddenTiles = [
+    'Customer',
+    'Sale Payment',
+    'Warehouse Stock',
+    'Audit Logs',
+  ];
 
-      final titles = visibleItemTitles(controller);
-
-      expect(titles, contains('Customer'));
-      expect(titles, contains('Sale Payment'));
-      expect(titles, isNot(contains('Warehouse Stock')));
-      expect(titles, isNot(contains('Audit Logs')));
-      expect(
-        controller.accessibleSections.map((section) => section['title']),
-        isNot(contains('History Management')),
-      );
-    },
-  );
-
-  test(
-    'stock manager can access Warehouse Stock but not Customer, Sale Payment, or Audit Logs',
-    () {
-      fake.role = 'stock manager';
-      final controller = ManageController();
-
-      final titles = visibleItemTitles(controller);
-
-      expect(titles, contains('Warehouse Stock'));
-      expect(titles, isNot(contains('Customer')));
-      expect(titles, isNot(contains('Sale Payment')));
-      expect(titles, isNot(contains('Audit Logs')));
-    },
-  );
-
-  for (final role in ['admin', 'owner']) {
-    test('$role can access all four restored tiles and History Management', () {
+  for (final role in ['cashier', 'stock manager', 'admin', 'owner']) {
+    test('$role does not see the hidden tiles', () {
       fake.role = role;
       final controller = ManageController();
 
       final titles = visibleItemTitles(controller);
 
-      expect(titles, contains('Customer'));
-      expect(titles, contains('Sale Payment'));
-      expect(titles, contains('Warehouse Stock'));
-      expect(titles, contains('Audit Logs'));
+      for (final title in hiddenTiles) {
+        expect(titles, isNot(contains(title)));
+      }
       expect(
         controller.accessibleSections.map((section) => section['title']),
-        contains('History Management'),
+        isNot(contains('History Management')),
       );
     });
   }
 
-  testWidgets('cashier taps Customer and Sale Payment tiles to navigate', (
-    tester,
-  ) async {
+  test('cashier sees sale tiles but not stock tiles', () {
+    fake.role = 'cashier';
+    final controller = ManageController();
+
+    final titles = visibleItemTitles(controller);
+
+    expect(titles, contains('Sale List'));
+    expect(titles, contains('Sale'));
+    expect(titles, isNot(contains('Warehouse')));
+    expect(titles, isNot(contains('Stock Adjustment')));
+  });
+
+  test('stock manager sees stock tiles but not sale tiles', () {
+    fake.role = 'stock manager';
+    final controller = ManageController();
+
+    final titles = visibleItemTitles(controller);
+
+    expect(titles, contains('Warehouse'));
+    expect(titles, contains('Stock Adjustment'));
+    expect(titles, isNot(contains('Sale List')));
+  });
+
+  testWidgets('cashier taps Sale List tile to navigate', (tester) async {
     fake.role = 'cashier';
     await tester.pumpWidget(app());
 
-    await tapTile(tester, 'Customer');
-    expect(Get.currentRoute, AppRoutes.customer);
-
-    Get.back();
-    await tester.pumpAndSettle();
-
-    await tapTile(tester, 'Sale Payment');
-    expect(Get.currentRoute, AppRoutes.salePayment);
+    await tapTile(tester, 'Sale List');
+    expect(Get.currentRoute, AppRoutes.saleList);
   });
 
-  testWidgets('cashier does not see denied tiles', (tester) async {
-    fake.role = 'cashier';
-    await tester.pumpWidget(app());
-
-    expect(find.text('Customer'), findsOneWidget);
-    expect(find.text('Sale Payment'), findsOneWidget);
-    expect(find.text('Warehouse Stock'), findsNothing);
-    expect(find.text('Audit Logs'), findsNothing);
-    expect(find.text('History Management'), findsNothing);
-  });
-
-  testWidgets('stock manager taps Warehouse Stock tile to navigate', (
-    tester,
-  ) async {
+  testWidgets('stock manager taps Warehouse tile to navigate', (tester) async {
     fake.role = 'stock manager';
     await tester.pumpWidget(app());
 
-    await tapTile(tester, 'Warehouse Stock');
-    expect(Get.currentRoute, AppRoutes.warehouseStock);
-  });
-
-  testWidgets('admin taps Audit Logs tile to navigate', (tester) async {
-    fake.role = 'admin';
-    await tester.pumpWidget(app());
-
-    await tapTile(tester, 'Audit Logs');
-    expect(Get.currentRoute, AppRoutes.auditLogs);
+    await tapTile(tester, 'Warehouse');
+    expect(Get.currentRoute, AppRoutes.warehouse);
   });
 }
