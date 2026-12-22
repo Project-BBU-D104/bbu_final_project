@@ -109,8 +109,8 @@ class _AppSidebar extends StatelessWidget {
       (label: 'Home', icon: Icons.home_outlined, selected: Icons.home),
       (
         label: 'Dashboard',
-        icon: Icons.dashboard_outlined,
-        selected: Icons.dashboard,
+        icon: Icons.insights_outlined,
+        selected: Icons.insights,
       ),
       (
         label: 'Manage',
