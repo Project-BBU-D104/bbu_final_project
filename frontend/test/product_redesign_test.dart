@@ -302,6 +302,8 @@ void main() {
     expect(find.text('Milk'), findsOneWidget);
     expect(find.text('Water description'), findsNothing);
     expect(find.text('Barcode: 111'), findsNothing);
+    expect(find.text('Stock: 2'), findsOneWidget);
+    expect(find.text('Stock: 4'), findsOneWidget);
     expect(find.byType(AppCachedImage), findsNWidgets(2));
     expect(
       find.text(DateFormatter.formatDate(DateTime.parse('2025-01-02T08:00:00'))),
@@ -599,6 +601,50 @@ void main() {
       expect(tester.widget<Text>(khmerName).maxLines, isNull);
     });
 
+    testWidgets('detail shows total stock and stock by warehouse', (
+      tester,
+    ) async {
+      final product = productFixture(1, 'Water')
+        ..['stock_qty'] = 7
+        ..['stock_by_warehouse'] = [
+          {'warehouse_id': 1, 'warehouse_name': 'Main', 'qty': 5},
+          {'warehouse_id': 2, 'warehouse_name': 'Branch', 'qty': 2},
+          {'warehouse_id': 3, 'warehouse_name': 'Reserve', 'qty': 0},
+        ];
+      await pumpProductScreen(
+        tester,
+        service: _RecordingProductService([product]),
+        size: const Size(390, 844),
+        realDetail: true,
+      );
+      await tester.tap(find.text('Water'));
+      await tester.pumpAndSettle();
+
+      final detail = find.byType(ProductCardDetailWidget);
+      expect(
+        find.descendant(
+          of: detail,
+          matching: find.text('Stock by Warehouse'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Total stock: 7'), findsOneWidget);
+      expect(find.text('Main'), findsOneWidget);
+      expect(find.text('Branch'), findsOneWidget);
+      expect(find.text('Reserve'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: detail,
+          matching: find.text('No warehouse stock available'),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('detail tolerates absent optional fields', (tester) async {
       final product = productFixture(1, 'Water')
         ..['unit'] = null
@@ -606,7 +652,8 @@ void main() {
         ..['currency'] = null
         ..['photo'] = null
         ..['description'] = null
-        ..['created_at'] = null;
+        ..['created_at'] = null
+        ..['stock_by_warehouse'] = null;
 
       await pumpProductScreen(
         tester,
@@ -635,6 +682,14 @@ void main() {
       expect(
         find.descendant(of: detail, matching: find.text('Description')),
         findsNothing,
+      );
+      expect(find.text('Total stock: 2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: detail,
+          matching: find.text('No warehouse stock available'),
+        ),
+        findsOneWidget,
       );
       expect(
         find.descendant(of: detail, matching: find.byType(AppCachedImage)),

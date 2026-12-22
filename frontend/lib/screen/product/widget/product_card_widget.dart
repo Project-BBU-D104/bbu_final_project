@@ -17,6 +17,10 @@ class ProductCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final name = (product['name'] ?? '').toString().trim();
+    final stock = num.tryParse((product['stock_qty'] ?? '').toString());
+    final stockQty = stock != null && stock.isFinite
+        ? stock.toInt().toString()
+        : '0';
     return Semantics(
       button: true,
       label: name,
@@ -54,14 +58,26 @@ class ProductCardWidget extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Tooltip(
-                  message: name,
-                  child: Text(
-                    name.isEmpty ? '-' : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Tooltip(
+                      message: name,
+                      child: Text(
+                        name.isEmpty ? '-' : name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Stock: @qty'.trParams({'qty': stockQty}),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

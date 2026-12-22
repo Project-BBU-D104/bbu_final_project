@@ -106,26 +106,53 @@ class ProductCardDetailWidget extends StatelessWidget {
             product['currency'] as Map<String, dynamic>?,
           );
 
-          Widget info(String label, String? value) => Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label.tr,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+          Widget info(String label, String? value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label.tr,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  (value ?? '').trim().isEmpty ? '-' : value!,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                (value ?? '').trim().isEmpty ? '-' : value!,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w500,
                 ),
-              ],
-            ),
+              ),
+            ],
+          );
+
+          final standardText =
+              MediaQuery.textScalerOf(context).scale(16) <=
+              AppTokens.tableMaxScaledBodySize;
+          Widget pair(Widget first, [Widget? second]) => LayoutBuilder(
+            builder: (context, constraints) {
+              if (second != null &&
+                  standardText &&
+                  constraints.maxWidth >= AppTokens.bpFormPair) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: first),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(child: second),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  first,
+                  if (second != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    second,
+                  ],
+                ],
+              );
+            },
           );
 
           final imageSection = Container(
@@ -150,13 +177,67 @@ class ProductCardDetailWidget extends StatelessWidget {
           final infoSection = HomeSectionCard(
             title: 'Product Information',
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                info('Product Name', name),
-                info('Barcode', barcode),
-                info('Sale Price', price),
-                info('Unit', _field(product['unit'])),
+                pair(info('Product Name', name), info('Barcode', barcode)),
+                const SizedBox(height: AppSpacing.lg),
+                pair(
+                  info('Sale Price', price),
+                  info('Unit', _field(product['unit'])),
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 info('Category', _field(product['category'])),
+              ],
+            ),
+          );
+
+          final rawWarehouses = product['stock_by_warehouse'];
+          final warehouses = rawWarehouses is List
+              ? rawWarehouses.whereType<Map>().toList()
+              : const <Map>[];
+          final stockSection = HomeSectionCard(
+            title: 'Stock by Warehouse',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Total stock: @qty'.trParams({
+                    'qty': _qty(product['stock_qty']),
+                  }),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (warehouses.isEmpty)
+                  Text(
+                    'No warehouse stock available'.tr,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (var i = 0; i < warehouses.length; i++) ...[
+                    if (i > 0) const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _field(warehouses[i]['warehouse_name']),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Text(
+                          _qty(warehouses[i]['qty']),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
               ],
             ),
           );
@@ -213,6 +294,8 @@ class ProductCardDetailWidget extends StatelessWidget {
                                 child: Column(
                                   children: [
                                     infoSection,
+                                    const SizedBox(height: AppSpacing.xxl),
+                                    stockSection,
                                     if (description.isNotEmpty) ...[
                                       const SizedBox(height: 24),
                                       descriptionSection,
@@ -228,6 +311,8 @@ class ProductCardDetailWidget extends StatelessWidget {
                               imageSection,
                               const SizedBox(height: 24),
                               infoSection,
+                              const SizedBox(height: AppSpacing.xxl),
+                              stockSection,
                               if (description.isNotEmpty) ...[
                                 const SizedBox(height: 24),
                                 descriptionSection,
@@ -250,6 +335,11 @@ class ProductCardDetailWidget extends StatelessWidget {
               ),
       ),
     );
+  }
+
+  static String _qty(dynamic value) {
+    final parsed = num.tryParse(value?.toString() ?? '');
+    return parsed != null && parsed.isFinite ? '${parsed.toInt()}' : '0';
   }
 
   /// Optional lookup fields arrive as embedded maps or plain values.

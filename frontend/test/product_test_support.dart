@@ -81,6 +81,9 @@ Map<String, dynamic> productFixture(
   'cost_price': (id * 0.75).toStringAsFixed(2),
   'sale_price': (id * 1.5).toStringAsFixed(2),
   'stock_qty': id * 2,
+  'stock_by_warehouse': [
+    {'warehouse_id': 1, 'warehouse_name': 'Main', 'qty': id * 2},
+  ],
   'currency': {'id': 1, 'symbol': r'$', 'code': 'USD', 'name': 'US Dollar'},
   'category': {'id': 1, 'name': category},
   'unit': {'id': 1, 'name': 'Pcs'},

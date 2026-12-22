@@ -188,3 +188,70 @@ def test_cached_product_payload_keeps_warehouse(session, seed):
     assert read.warehouse.id == seed["warehouse_a"].id
 
 
+def test_product_read_lists_stock_by_warehouse(session, seed):
+    from app.crud.product.product import get_all_product
+    from app.models.warehouse import Warehouse
+
+    a, b = seed["warehouse_a"].id, seed["warehouse_b"].id
+    annex = Warehouse(name="Annex", reference_no="WH-3", location="C", note="")
+    session.add(annex)
+    session.commit()
+    session.refresh(annex)
+
+    product = create_product(session, make_product(seed, warehouse_id=a))
+    stocks_of(session, product.id)[0].qty = 7
+    session.add(WarehouseStock(product_id=product.id, warehouse_id=b, qty=3))
+    session.add(WarehouseStock(product_id=product.id, warehouse_id=annex.id, qty=0))
+    session.commit()
+
+    read = ProductRead.model_validate(get_product(session, product.id))
+    all_rows = ProductRead.model_validate(get_all_product(session)[0])
+
+    assert read.stock_qty == 10
+    expected = [
+        {"warehouse_id": annex.id, "warehouse_name": "Annex", "qty": 0},
+        {"warehouse_id": b, "warehouse_name": "Branch", "qty": 3},
+        {"warehouse_id": a, "warehouse_name": "Main", "qty": 7},
+    ]
+    assert [row.model_dump() for row in read.stock_by_warehouse] == expected
+    assert [row.model_dump() for row in all_rows.stock_by_warehouse] == expected
+
+
+def test_cached_product_payload_keeps_stock_by_warehouse(session, seed):
+    from app.core.cache import ORMJsonCoder
+    from app.crud.product.product import get_all_product
+
+    a, b = seed["warehouse_a"].id, seed["warehouse_b"].id
+    product = create_product(session, make_product(seed, warehouse_id=a))
+    stocks_of(session, product.id)[0].qty = 5
+    session.add(WarehouseStock(product_id=product.id, warehouse_id=b, qty=0))
+    session.commit()
+
+    decoded = ORMJsonCoder.decode(ORMJsonCoder.encode(get_all_product(session)))
+    read = ProductRead.model_validate(decoded[0])
+
+    assert read.stock_qty == 5
+    assert [row.model_dump() for row in read.stock_by_warehouse] == [
+        {"warehouse_id": b, "warehouse_name": "Branch", "qty": 0},
+        {"warehouse_id": a, "warehouse_name": "Main", "qty": 5},
+    ]
+
+
+def test_create_and_update_responses_include_stock_by_warehouse(session, seed):
+    a = seed["warehouse_a"].id
+    created = create_product(session, make_product(seed))
+    created_read = ProductRead.model_validate(created)
+    updated = update_product(
+        session,
+        created.id,
+        ProductUpdate(warehouse_id=a),
+    )
+
+    updated_read = ProductRead.model_validate(updated)
+
+    assert created_read.stock_by_warehouse == []
+    assert [row.model_dump() for row in updated_read.stock_by_warehouse] == [
+        {"warehouse_id": a, "warehouse_name": "Main", "qty": 0},
+    ]
+
+

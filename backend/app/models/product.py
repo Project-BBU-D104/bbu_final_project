@@ -65,3 +65,16 @@ class Product(SQLModel, table=True):
     def stock_qty(self) -> int:
         """Total quantity on hand across all warehouses."""
         return sum(stock.qty for stock in self.warehouse_stock or [])
+
+    @property
+    def stock_by_warehouse(self) -> list[dict]:
+        """Quantity on hand in each warehouse, including zero-qty rows."""
+        rows = [
+            {
+                "warehouse_id": stock.warehouse_id,
+                "warehouse_name": stock.warehouse.name if stock.warehouse else "",
+                "qty": stock.qty,
+            }
+            for stock in self.warehouse_stock or []
+        ]
+        return sorted(rows, key=lambda row: (row["warehouse_name"], row["warehouse_id"]))
