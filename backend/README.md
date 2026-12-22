@@ -62,7 +62,7 @@ This will start the server at `http://localhost:8000`
 ```
 backend/
 ├── main.py              # Main application entry point
-├── requiment.txt        # Python dependencies
+├── requirements.txt     # Python dependencies
 └── README.md            # This file
 ```
 
@@ -81,7 +81,7 @@ If you encounter issues with the virtual environment, try recreating it:
 rm -r .venv  # or rmdir /s .venv on Windows
 python -m venv .venv
 .venv\Scripts\activate
-pip install -r requiment.txt
+pip install -r requirements.txt
 ```
 
 ### Port Already in Use
@@ -110,16 +110,19 @@ Run after `alembic upgrade head`:
 
 ### Activate virtual environment first!!!
 
-For Admin user
-
-```powershell
-python -m app.seeders.create_admin_user
-```
+Run the default-data seeder **first** — the admin seeder needs the system
+configuration it creates.
 
 For Data
 
 ```powershell
 python -m app.seeders.create_default_data
+```
+
+For Admin user
+
+```powershell
+python -m app.seeders.create_admin_user
 ```
 
 
