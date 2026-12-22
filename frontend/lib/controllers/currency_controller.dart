@@ -9,8 +9,10 @@ import 'package:get/get.dart';
 import 'package:frontend/controllers/search_controller.dart';
 
 class CurrencyController extends GetxController{
-  
-  final CurrencyService service = CurrencyService();
+  CurrencyController({CurrencyService? service})
+    : service = service ?? CurrencyService();
+
+  final CurrencyService service;
 
   var isLoading = false.obs;
 

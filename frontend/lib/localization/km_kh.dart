@@ -250,6 +250,7 @@ const Map<String, String> kmKH = {
   "Actions": "សកម្មភាព",
   "Active": "សកម្ម",
   "Inactive": "អសកម្ម",
+  "Default": "លំនាំដើម",
   "Cancel": "បោះបង់",
   "true": "ពិត",
   "false": "មិនពិត",

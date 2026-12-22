@@ -258,6 +258,7 @@ const Map<String, String> enUS = {
   "Actions": "Actions",
   "Active": "Active",
   "Inactive": "Inactive",
+  "Default": "Default",
   "Cancel": "Cancel",
   "true": "true",
   "false": "false",
