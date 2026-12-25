@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
 class CategoryRevenueWidget extends StatelessWidget {
-  const CategoryRevenueWidget({super.key, required this.data});
+  const CategoryRevenueWidget({
+    super.key,
+    required this.data,
+    this.currency = const {},
+  });
   final List<Map<String, dynamic>> data;
+  final Map<String, dynamic> currency;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +29,10 @@ class CategoryRevenueWidget extends StatelessWidget {
         double.tryParse(item['amount']?.toString() ?? '') ?? 0;
     final total = data.fold<double>(0, (sum, item) => sum + amountOf(item));
     final compact = NumberFormat.compact();
+    final activeCurrency = currency.isEmpty ? null : currency;
+    String compactAmount(double amount) => activeCurrency == null
+        ? compact.format(amount)
+        : CurrencyFormatter.formatCompact(amount, activeCurrency);
     return HomeSectionCard(
       title: 'Revenue by Category',
       compact: true,
@@ -36,7 +46,7 @@ class CategoryRevenueWidget extends StatelessWidget {
             )
           : Semantics(
               label:
-                  '${'Revenue by Category'.tr}: ${data.map((item) => '${item['category']}: ${item['amount'] ?? 0}').join(', ')}',
+                  '${'Revenue by Category'.tr}: ${data.map((item) => '${item['category']}: ${compactAmount(amountOf(item))}').join(', ')}',
               child: Column(
                 children: [
                   SizedBox(
@@ -77,7 +87,7 @@ class CategoryRevenueWidget extends StatelessWidget {
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
-                                    compact.format(total),
+                                    compactAmount(total),
                                     maxLines: 1,
                                     style: theme.textTheme.titleMedium
                                         ?.copyWith(fontWeight: FontWeight.bold),
@@ -121,7 +131,7 @@ class CategoryRevenueWidget extends StatelessWidget {
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Text(
-                            compact.format(amountOf(data[i])),
+                            compactAmount(amountOf(data[i])),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),

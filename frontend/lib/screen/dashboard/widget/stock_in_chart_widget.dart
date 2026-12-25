@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
 class StockInChartWidget extends StatelessWidget {
-  const StockInChartWidget({super.key, required this.data});
+  const StockInChartWidget({
+    super.key,
+    required this.data,
+    this.currency = const {},
+  });
   final List<Map<String, dynamic>> data;
+  final Map<String, dynamic> currency;
   static const _months = [
     'Jan',
     'Feb',
@@ -33,6 +39,11 @@ class StockInChartWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final activeCurrency = currency.isEmpty ? null : currency;
+    final symbol = currency['symbol']?.toString() ?? '';
+    final axisFormat = symbol.isEmpty
+        ? NumberFormat.compact()
+        : NumberFormat.compactCurrency(symbol: symbol);
     return HomeSectionCard(
       title: 'Monthly Sales',
       compact: true,
@@ -43,7 +54,7 @@ class StockInChartWidget extends StatelessWidget {
             )
           : Semantics(
               label:
-                  '${'Monthly Sales'.tr}: ${data.map((item) => '${_label(item)}: ${item['amount'] ?? 0}').join(', ')}',
+                  '${'Monthly Sales'.tr}: ${data.map((item) => '${_label(item)}: ${CurrencyFormatter.formatCompact(double.tryParse(item['amount']?.toString() ?? '') ?? 0, activeCurrency)}').join(', ')}',
               child: SizedBox(
                 height: AppTokens.dashboardChartHeight,
                 child: SfCartesianChart(
@@ -54,7 +65,7 @@ class StockInChartWidget extends StatelessWidget {
                   ),
                   primaryYAxis: NumericAxis(
                     labelStyle: theme.textTheme.bodySmall,
-                    numberFormat: NumberFormat.compact(),
+                    numberFormat: axisFormat,
                     majorGridLines: MajorGridLines(color: theme.dividerColor),
                   ),
                   tooltipBehavior: TooltipBehavior(

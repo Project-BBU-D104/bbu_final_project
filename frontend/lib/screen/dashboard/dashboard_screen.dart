@@ -7,6 +7,7 @@ import 'package:frontend/screen/dashboard/widget/stock_in_chart_widget.dart';
 import 'package:frontend/screen/dashboard/widget/top_proudct_widget.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -19,6 +20,7 @@ class DashboardScreen extends StatelessWidget {
     return SafeArea(
       child: Obx(() {
         final kpi = ctr.kpiData;
+        final currency = ctr.currency;
         final hasData =
             kpi.isNotEmpty ||
             ctr.monthlySaleList.isNotEmpty ||
@@ -82,19 +84,26 @@ class DashboardScreen extends StatelessWidget {
                 if (hasData ||
                     (!ctr.isLoading.value &&
                         ctr.errorMessage.value.isEmpty)) ...[
-                  _KpiCards(kpi: kpi),
+                  _KpiCards(kpi: kpi, currency: currency),
                   const SizedBox(height: AppSpacing.lg),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final wide =
                           constraints.maxWidth >= AppTokens.bpTwoColumn;
                       final children = <Widget>[
-                        StockInChartWidget(data: ctr.monthlySaleList.toList()),
+                        StockInChartWidget(
+                          data: ctr.monthlySaleList.toList(),
+                          currency: currency,
+                        ),
                         CategoryRevenueWidget(
                           data: ctr.revenueByCategory.toList(),
+                          currency: currency,
                         ),
                         LowStockWidget(products: ctr.lowstockProducts.toList()),
-                        TopProudctWidget(products: ctr.topProducts.toList()),
+                        TopProudctWidget(
+                          products: ctr.topProducts.toList(),
+                          currency: currency,
+                        ),
                       ];
                       return Wrap(
                         spacing: AppSpacing.lg,
@@ -122,19 +131,22 @@ class DashboardScreen extends StatelessWidget {
 }
 
 class _KpiCards extends StatelessWidget {
-  const _KpiCards({required this.kpi});
+  const _KpiCards({required this.kpi, required this.currency});
   final Map<String, dynamic> kpi;
+  final Map<String, dynamic> currency;
 
   @override
   Widget build(BuildContext context) {
     final lowStock =
         num.tryParse(kpi['low_stock_alerts']?.toString() ?? '') ?? 0;
+    final stockValueAmount =
+        num.tryParse(kpi['total_stock_value']?.toString() ?? '') ?? 0;
     final stockValue = CardKpiWidget(
       icon: Icons.account_balance_wallet_outlined,
       title: 'Total stock value',
-      value: NumberFormat(
-        '#,##0.00',
-      ).format(num.tryParse(kpi['total_stock_value']?.toString() ?? '') ?? 0),
+      value: currency.isEmpty
+          ? NumberFormat('#,##0.00').format(stockValueAmount)
+          : CurrencyFormatter.format(stockValueAmount.toDouble(), currency),
       featured: true,
     );
     final lowStockCard = CardKpiWidget(

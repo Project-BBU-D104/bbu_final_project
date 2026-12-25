@@ -412,6 +412,14 @@ void main() {
       await pumpHomeGroupTab(tester, const DashboardScreen());
       expect(find.text('12,345.67'), findsOneWidget);
       expect(find.textContaining('\$'), findsNothing);
+      dashboard.kpiData.addAll({
+        'currency_code': 'KHR',
+        'currency_symbol': '៛',
+      });
+      await tester.pump();
+      expect(find.text('៛12,346'), findsOneWidget);
+      expect(find.textContaining('៛'), findsWidgets);
+      expect(find.textContaining('\$'), findsNothing);
       await tester.tap(find.byTooltip('Refresh'));
       await tester.pump();
       expect(dashboard.refreshes, 1);

@@ -16,6 +16,13 @@ class DashboardController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxString errorMessage = ''.obs;
 
+  Map<String, dynamic> get currency {
+    final code = kpiData['currency_code']?.toString().trim() ?? '';
+    final symbol = kpiData['currency_symbol']?.toString().trim() ?? '';
+    if (code.isEmpty || symbol.isEmpty) return const {};
+    return {'code': code, 'symbol': symbol};
+  }
+
   @override
   void onInit() {
     super.onInit();

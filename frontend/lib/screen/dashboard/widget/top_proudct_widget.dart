@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/currency_formatter.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 class TopProudctWidget extends StatelessWidget {
-  const TopProudctWidget({super.key, required this.products});
+  const TopProudctWidget({
+    super.key,
+    required this.products,
+    this.currency = const {},
+  });
   final List<Map<String, dynamic>> products;
+  final Map<String, dynamic> currency;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final money = NumberFormat('#,##0.00');
+    String formatAmount(dynamic value) {
+      final amount = num.tryParse(value?.toString() ?? '') ?? 0;
+      return currency.isEmpty
+          ? money.format(amount)
+          : CurrencyFormatter.format(amount.toDouble(), currency);
+    }
     return HomeSectionCard(
       title: 'Top Products',
       compact: true,
@@ -47,13 +59,7 @@ class TopProudctWidget extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            money.format(
-                              num.tryParse(
-                                    products[i]['total_revenue']?.toString() ??
-                                        '',
-                                  ) ??
-                                  0,
-                            ),
+                            formatAmount(products[i]['total_revenue']),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

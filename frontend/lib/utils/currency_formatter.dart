@@ -22,6 +22,14 @@ class CurrencyFormatter {
       decimalDigits: decimalDigits,
     ).format(amount);
   }
+
+  static String formatCompact(num amount, Map<String, dynamic>? currency) {
+    final symbol = currency?['symbol']?.toString() ?? '';
+    if (currency == null || symbol.isEmpty) {
+      return NumberFormat.compact().format(amount);
+    }
+    return NumberFormat.compactCurrency(symbol: symbol).format(amount);
+  }
 }
 class ExportMoney {
   const ExportMoney(this.amount, this.symbol, this.code);
