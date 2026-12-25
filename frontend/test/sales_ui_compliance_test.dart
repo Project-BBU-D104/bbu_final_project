@@ -587,7 +587,7 @@ SaleController seedCart({String? productName}) {
   });
   cart.addProduct(product);
   cart.customers.add({'id': 1, 'name': longMobileValue});
-  cart.selectedCustomer.value = cart.customers.first;
+  cart.selectCustomer(cart.customers.first);
   cart.paymentTypes.add({'id': 1, 'name': 'Cash'});
   cart.selectedPaymentType.value = cart.paymentTypes.first;
   return cart;

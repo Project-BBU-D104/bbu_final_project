@@ -121,6 +121,8 @@ void main() {
       );
       await ctr.loadCustomers();
       await ctr.loadPaymentTypes();
+      expect(ctr.selectedCustomer.value, isNull);
+      ctr.selectCustomer(ctr.customers.first);
       customers.rows = [
         {'id': 1, 'name': 'New'},
       ];
@@ -147,6 +149,150 @@ void main() {
       expect(ctr.selectedPaymentType.value, isNull);
     },
   );
+  test('walk-in mode allows checkout without a customer', () {
+    final ctr = SaleController();
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    expect(ctr.customerMode.value, SaleCustomerMode.walkIn);
+    expect(ctr.selectedCustomer.value, isNull);
+    expect(ctr.canCheckout, isTrue);
+  });
+  test('reseller mode requires a selected customer', () {
+    final ctr = SaleController();
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    ctr.selectResellerMode();
+    expect(ctr.selectedCustomer.value, isNull);
+    expect(ctr.canCheckout, isFalse);
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
+    expect(ctr.canCheckout, isTrue);
+  });
+  test('switching to walk-in clears the reseller selection', () {
+    final ctr = SaleController();
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
+    expect(ctr.customerMode.value, SaleCustomerMode.reseller);
+    ctr.selectWalkInMode();
+    expect(ctr.customerMode.value, SaleCustomerMode.walkIn);
+    expect(ctr.selectedCustomer.value, isNull);
+    ctr.selectResellerMode();
+    expect(ctr.customerMode.value, SaleCustomerMode.reseller);
+    expect(ctr.selectedCustomer.value, isNull);
+  });
+  test(
+    'customer reload keeps only real customers and preserves selection',
+    () async {
+      final customers = SaleTestCustomerService()
+        ..rows = [
+          {'id': 1, 'name': 'Old'},
+          {'id': 9, 'name': 'Walk-in', 'is_walk_in': true},
+        ];
+      final ctr = SaleController(customerService: customers);
+      await ctr.loadCustomers();
+      expect(ctr.customers.map((row) => row['id']), [1]);
+      expect(ctr.selectedCustomer.value, isNull);
+      ctr.selectCustomer(ctr.customers.first);
+      customers.rows = [
+        {'id': 1, 'name': 'New'},
+        {'id': 3, 'name': 'Other'},
+      ];
+      await ctr.loadCustomers();
+      expect(ctr.customerMode.value, SaleCustomerMode.reseller);
+      expect(ctr.selectedCustomer.value?['name'], 'New');
+      expect(
+        identical(ctr.selectedCustomer.value, ctr.customers.first),
+        isTrue,
+      );
+      customers.rows = [
+        {'id': 3, 'name': 'Other'},
+      ];
+      await ctr.loadCustomers();
+      expect(ctr.selectedCustomer.value, isNull);
+      expect(ctr.customerMode.value, SaleCustomerMode.reseller);
+    },
+  );
+  testWidgets('customer load failure does not block walk-in checkout', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final customers = SaleTestCustomerService()
+      ..readError = Exception('offline');
+    final sales = SaleTestSaleService();
+    final ctr = SaleController(service: sales, customerService: customers);
+    seedSaleCurrency(ctr);
+    await ctr.loadCustomers();
+    expect(ctr.customerLoadError.value, isNotEmpty);
+    expect(ctr.customerMode.value, SaleCustomerMode.walkIn);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    expect(ctr.canCheckout, isTrue);
+    await pumpSalesPage(
+      tester,
+      const Scaffold(),
+      getPages: [
+        GetPage(name: '/payment-success', page: () => const Scaffold()),
+      ],
+    );
+    final action = ctr.onPayment();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    await action;
+    expect(sales.createCalls, hasLength(1));
+    expect(sales.createCalls.single.containsKey('customer_id'), isFalse);
+    expect(ctr.selectedCustomer.value, isNull);
+  });
+  testWidgets('walk-in checkout omits customer_id and uses walk-in receipt', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final sales = SaleTestSaleService();
+    final ctr = SaleController(service: sales);
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    expect(ctr.canCheckout, isTrue);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: const Scaffold(),
+        getPages: [
+          GetPage(
+            name: '/payment-success',
+            page: () => const Scaffold(body: Text('Receipt')),
+          ),
+        ],
+      ),
+    );
+    final action = ctr.onPayment();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Walk-in Customer'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    await action;
+    expect(sales.createCalls, hasLength(1));
+    expect(sales.createCalls.single.containsKey('customer_id'), isFalse);
+    expect((Get.arguments as Map)['customer'], 'Walk-in Customer');
+    expect(ctr.customerMode.value, SaleCustomerMode.walkIn);
+    expect(Get.currentRoute, '/payment-success');
+  });
+  testWidgets('reseller mode without a customer blocks checkout', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final sales = SaleTestSaleService();
+    final ctr = SaleController(service: sales);
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    ctr.selectResellerMode();
+    expect(ctr.canCheckout, isFalse);
+    await pumpSalesPage(tester, const Scaffold());
+    await ctr.onPayment();
+    await tester.pumpAndSettle();
+    expect(sales.createCalls, isEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
   test('optional barcode enrichment failure still shows products', () async {
     final sales = SaleTestSaleService()
       ..categories = [
@@ -216,7 +362,7 @@ void main() {
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await tester.pumpWidget(
       GetMaterialApp(
@@ -251,6 +397,8 @@ void main() {
     expect((Get.arguments as Map)['customer'], 'Dara');
     expect((Get.arguments as Map)['total'], 10.0);
     expect((Get.arguments as Map)['transaction_id'], request['reference_no']);
+    expect(ctr.customerMode.value, SaleCustomerMode.walkIn);
+    expect(ctr.selectedCustomer.value, isNull);
   });
   testWidgets('checkout records sale and payment in one request', (
     tester,
@@ -262,7 +410,7 @@ void main() {
       QuietCheckoutController(sales, payments),
     );
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     ctr.paymentTypes.add(ctr.selectedPaymentType.value!);
     await pumpSalesPage(
@@ -292,7 +440,7 @@ void main() {
     final ctr = SaleController(service: sales);
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await pumpSalesPage(tester, const Scaffold());
     final action = ctr.onPayment();
@@ -315,7 +463,7 @@ void main() {
     final ctr = SaleController(service: sales);
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await pumpSalesPage(tester, const Scaffold());
     final action = ctr.onPayment();
@@ -340,7 +488,7 @@ void main() {
     final ctr = SaleController(service: sales, salePaymentService: payments);
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await pumpSalesPage(tester, const Scaffold(body: Text('Checkout')));
     final payment = ctr.onPayment();
@@ -365,7 +513,7 @@ void main() {
     final ctr = SaleController(service: sales, salePaymentService: payments);
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await pumpSalesPage(tester, const Scaffold(body: Text('Checkout')));
     final first = ctr.onPayment();

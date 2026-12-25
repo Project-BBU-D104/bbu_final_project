@@ -102,6 +102,14 @@ class AppTheme {
           shape: controlShape,
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(
+            Size(0, AppTokens.controlHeight),
+          ),
+          shape: controlShape,
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Color.alphaBlend(

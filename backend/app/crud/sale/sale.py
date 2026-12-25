@@ -9,11 +9,13 @@ from app.models.sale_items import SaleItems
 from app.models.sale_payment import SalePayment
 from app.models.warehouse_stock import WarehouseStock
 from app.models.user import User
+from app.models.customer import Customer
 from app.models.currency import Currency
 from app.models.system_configuration import SystemConfiguration
 from app.models.warehouse import Warehouse
 from fastapi import HTTPException
 from app.schemas.sale.sale_item import SaleItemCreate
+from app.crud.customer.customer import ensure_walk_in_customer
 
 
 def sale_warehouse_id(session: Session, user_id: int) -> int:
@@ -180,6 +182,13 @@ def _set_sale_totals(db_sale: Sale) -> None:
         else "unpaid"
     )
 
+
+def _require_walk_in_paid(session: Session, db_sale: Sale) -> None:
+    customer = session.get(Customer, db_sale.customer_id)
+    if customer and customer.is_walk_in and db_sale.due_amount > 0:
+        raise HTTPException(status_code=400, detail="Walk-in sales must be fully paid.")
+
+
 def generate_invoice_no(session: Session) -> str:
     """Return the next sale invoice number: SALE-YYYYMMDD-NNN.
 
@@ -205,12 +214,19 @@ def generate_invoice_no(session: Session) -> str:
     return f"{prefix}{next_number:03d}"
 
 
-def _add_sale(session: Session, sale: SaleCreate, settlement_currency: Currency | None = None, warehouse_id: int | None = None) -> Sale:
+def _add_sale(session: Session, sale: SaleCreate, settlement_currency: Currency | None = None, warehouse_id: int | None = None, require_walk_in_paid: bool = True) -> Sale:
     warehouse_id = warehouse_id if warehouse_id is not None else sale_warehouse_id(session, sale.user_id)
+    if sale.customer_id is None:
+        customer = ensure_walk_in_customer(session)
+    else:
+        customer = session.get(Customer, sale.customer_id)
+        if customer is None:
+            raise HTTPException(status_code=404, detail="Customer not found.")
     sale_data = sale.model_dump(
         exclude={"sale_items", "reference_no", "expected_currency_id", "expected_warehouse_id", "expected_total"},
         exclude_none=True,
     )
+    sale_data["customer_id"] = customer.id
     invoice_no = (sale_data.get("invoice_no") or "").strip()
     sale_data["invoice_no"] = invoice_no or generate_invoice_no(session)
     db_sale = Sale.model_validate(sale_data)
@@ -223,6 +239,8 @@ def _add_sale(session: Session, sale: SaleCreate, settlement_currency: Currency 
     items, db_sale.subtotal = _build_sale_items(session, db_sale.id, sale.sale_items, warehouse_id, settlement_currency)
     db_sale.sale_items.extend(items)
     _set_sale_totals(db_sale)
+    if require_walk_in_paid:
+        _require_walk_in_paid(session, db_sale)
     return db_sale
 
 
@@ -240,7 +258,7 @@ def create_sale(session: Session, sale: SaleCreate):
 def create_sale_checkout(session: Session, checkout: SaleCheckoutCreate):
     """Save a fully paid sale, its payment, and stock changes atomically."""
     try:
-        db_sale = _add_sale(session, checkout)
+        db_sale = _add_sale(session, checkout, require_walk_in_paid=False)
         if db_sale.total_amount <= 0:
             raise HTTPException(status_code=400, detail="Sale total must be positive.")
         session.add(SalePayment(
@@ -255,6 +273,7 @@ def create_sale_checkout(session: Session, checkout: SaleCheckoutCreate):
         ))
         db_sale.paid_amount = db_sale.total_amount
         _set_sale_totals(db_sale)
+        _require_walk_in_paid(session, db_sale)
         session.add(db_sale)
         result = {
             "id": db_sale.id,
@@ -277,7 +296,7 @@ def create_converted_sale_checkout(session: Session, checkout: ConvertedSaleChec
         warehouse_id = sale_warehouse_id(session, checkout.user_id)
         if warehouse_id != checkout.expected_warehouse_id:
             raise HTTPException(status_code=409, detail="The sale warehouse changed. Refresh and review the sale.")
-        db_sale = _add_sale(session, checkout, target, warehouse_id)
+        db_sale = _add_sale(session, checkout, target, warehouse_id, require_walk_in_paid=False)
         if db_sale.total_amount != checkout.expected_total:
             raise HTTPException(status_code=409, detail="Prices or exchange rates changed. Refresh and review the total.")
         if db_sale.total_amount <= 0:
@@ -290,6 +309,7 @@ def create_converted_sale_checkout(session: Session, checkout: ConvertedSaleChec
         ))
         db_sale.paid_amount = db_sale.total_amount
         _set_sale_totals(db_sale)
+        _require_walk_in_paid(session, db_sale)
         session.add(db_sale)
         result = {"id": db_sale.id, "subtotal": db_sale.subtotal,
                   "total_amount": db_sale.total_amount,
@@ -357,6 +377,7 @@ def update_sale(session: Session, sale_id: int, sale: SaleUpdate):
             db_sale.sale_items = items
 
         _set_sale_totals(db_sale)
+        _require_walk_in_paid(session, db_sale)
 
         db_sale.updated_at = sale.updated_at or datetime.now(timezone.utc)
         session.add(db_sale)

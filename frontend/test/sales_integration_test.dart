@@ -121,7 +121,7 @@ void main() {
     ctr.addProduct(saleProductJson(1, 'Water'));
     ctr.customers.add({'id': 1, 'name': 'Dara'});
     ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
-    ctr.selectedCustomer.value = ctr.customers.first;
+    ctr.selectCustomer(ctr.customers.first);
     ctr.selectedPaymentType.value = ctr.paymentTypes.first;
     await _pumpWriteShell(tester, CurrentSaleWidget(), '/current-sale');
     await tester.tap(find.widgetWithText(FilledButton, 'Payment'));
@@ -281,7 +281,7 @@ void main() {
     final ctr = SaleController(service: sales);
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await pumpSalesPage(tester, const Scaffold());
     final checkout = ctr.onPayment();
@@ -314,7 +314,7 @@ void main() {
     final ctr = SaleController(service: sales);
     seedSaleCurrency(ctr);
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await tester.pumpWidget(
       GetMaterialApp(

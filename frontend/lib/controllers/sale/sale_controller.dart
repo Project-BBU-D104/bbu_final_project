@@ -20,6 +20,8 @@ import 'package:frontend/utils/sale_currency_calculator.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
 
+enum SaleCustomerMode { walkIn, reseller }
+
 class SaleController extends GetxController {
   SaleController({
     SaleService? service,
@@ -55,6 +57,7 @@ class SaleController extends GetxController {
   final currencies = <Map<String, dynamic>>[].obs;
   final currency = Rxn<Map<String, dynamic>>();
   final saleWarehouseId = RxnInt();
+  final customerMode = SaleCustomerMode.walkIn.obs;
   final selectedCustomer = Rxn<Map<String, dynamic>>();
   final selectedPaymentType = Rxn<Map<String, dynamic>>();
   final cart = <int, Map<String, dynamic>>{}.obs;
@@ -81,7 +84,8 @@ class SaleController extends GetxController {
   bool get canCheckout =>
       !checkoutBusy &&
       cart.isNotEmpty &&
-      selectedCustomer.value != null &&
+      (customerMode.value == SaleCustomerMode.walkIn ||
+          selectedCustomer.value != null) &&
       selectedPaymentType.value != null &&
       saleWarehouseId.value != null &&
       !needsPriceRefresh.value &&
@@ -266,14 +270,16 @@ class SaleController extends GetxController {
       isCustomersLoading.value = true;
       final response = await customerService.getCustomers();
       if (response is! List) throw const FormatException('Expected list');
-      {
-        customers.value = List<Map<String, dynamic>>.from(response);
-        selectedCustomer.value =
-            customers.firstWhereOrNull(
-              (row) => row['id'] == selectedCustomer.value?['id'],
-            ) ??
-            customers.firstOrNull;
-      }
+      final rows = List<Map<String, dynamic>>.from(
+        response,
+      ).where((row) => row['is_walk_in'] != true).toList();
+      customers.value = rows;
+      final selectedId = selectedCustomer.value?['id'];
+      selectedCustomer.value = selectedId == null
+          ? null
+          : rows.firstWhereOrNull(
+              (row) => row['id']?.toString() == selectedId.toString(),
+            );
     } catch (error) {
       customerLoadError.value =
           'Unable to load customers. Please try again.'.tr;
@@ -282,8 +288,23 @@ class SaleController extends GetxController {
     }
   }
 
+  void selectWalkInMode() {
+    if (checkoutBusy) return;
+    customerMode.value = SaleCustomerMode.walkIn;
+    selectedCustomer.value = null;
+  }
+
+  void selectResellerMode() {
+    if (checkoutBusy) return;
+    if (customerMode.value == SaleCustomerMode.walkIn) {
+      selectedCustomer.value = null;
+    }
+    customerMode.value = SaleCustomerMode.reseller;
+  }
+
   void selectCustomer(Map<String, dynamic> customer) {
     if (checkoutBusy) return;
+    customerMode.value = SaleCustomerMode.reseller;
     selectedCustomer.value = customer;
   }
 
@@ -537,16 +558,22 @@ class SaleController extends GetxController {
 
   Future<void> onPayment() async {
     if (checkoutBusy) return;
+    final isWalkIn = customerMode.value == SaleCustomerMode.walkIn;
     final customer = selectedCustomer.value;
     final paymentType = selectedPaymentType.value;
     final userId = int.tryParse(
       _layoutStorage.lastUserLoginRead['user']?['id']?.toString() ?? '',
     );
 
-    if (selectedProducts.isEmpty || customer == null || paymentType == null) {
+    if (selectedProducts.isEmpty ||
+        paymentType == null ||
+        (!isWalkIn && customer == null)) {
       ToastWidget.show(
         message:
-            'Select a customer, payment type, and at least one product.'.tr,
+            (!isWalkIn && customer == null
+                    ? 'Please select a reseller customer.'
+                    : 'Select a customer, payment type, and at least one product.')
+                .tr,
         type: ToastType.error,
       );
       return;
@@ -599,6 +626,9 @@ class SaleController extends GetxController {
           .map((row) => Map<String, dynamic>.from(row))
           .toList();
       final method = paymentType['name']?.toString() ?? '';
+      final customerName = isWalkIn
+          ? 'Walk-in Customer'.tr
+          : customer?['name']?.toString() ?? '';
       final confirmed = await Get.dialog<bool>(
         AlertDialog(
           title: Text('Confirm payment'.tr),
@@ -608,7 +638,7 @@ class SaleController extends GetxController {
                 double.parse(expectedTotal),
                 targetCurrency,
               ),
-              'customer': customer['name']?.toString() ?? '',
+              'customer': customerName,
               'method': method,
             }),
           ),
@@ -635,7 +665,7 @@ class SaleController extends GetxController {
         final reference = 'SALE-${now.microsecondsSinceEpoch}';
         final saleData = <String, dynamic>{
           'user_id': userId,
-          'customer_id': customer['id'],
+          if (!isWalkIn) 'customer_id': customer!['id'],
           'sale_date': now.toIso8601String(),
           'status': 'completed',
           'payment_method': method,
@@ -697,7 +727,7 @@ class SaleController extends GetxController {
         }
 
         final receipt = {
-          'customer': customer['name']?.toString() ?? '',
+          'customer': customerName,
           'payment_method': method,
           'payment_date': now.toIso8601String(),
           'transaction_id': reference,
@@ -707,6 +737,7 @@ class SaleController extends GetxController {
         };
         cart.clear();
         loadProductCategories();
+        customerMode.value = SaleCustomerMode.walkIn;
         selectedCustomer.value = null;
         selectedPaymentType.value = null;
         Get.offNamed(AppRoutes.paymentSuccess, arguments: receipt);

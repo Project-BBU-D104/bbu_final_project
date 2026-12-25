@@ -783,6 +783,14 @@ const Map<String, String> enUS = {
   "Please select a customer for this sale.":
       "Please select a customer for this sale.",
   "No customers found": "No customers found",
+  "Walk-in": "Walk-in",
+  "Walk-in Customer": "Walk-in Customer",
+  "Reseller": "Reseller",
+  "No customer account needed — pay in full.":
+      "No customer account needed — pay in full.",
+  "Select reseller customer": "Select reseller customer",
+  "Please select a reseller customer.": "Please select a reseller customer.",
+  "Walk-in sales must be fully paid.": "Walk-in sales must be fully paid.",
   "Purchase Requests": "Purchase Requests",
   "Manage purchase requests.": "Manage purchase requests.",
   "Search Purchase Requests": "Search Purchase Requests",

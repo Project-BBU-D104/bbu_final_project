@@ -8,6 +8,7 @@ from app.models.payment_type import PaymentType
 from app.models.unit import Unit
 from app.models.system_configuration import SystemConfiguration
 from app.models.currency import Currency
+from app.crud.customer.customer import ensure_walk_in_customer
 
 
 DEFAULT_DATA = {
@@ -53,6 +54,7 @@ def create_default_data():
                     session.add(model(**row))
                     existing_names.add(row[key_field])
 
+        ensure_walk_in_customer(session)
         session.commit()
 
 

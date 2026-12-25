@@ -121,11 +121,11 @@ class CustomerController extends GetxController {
     isActive.value = false;
   }
 
-  void addCustomer(BuildContext context) {
+  Future<void> addCustomer(BuildContext context) async {
     if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
     clearCustomer();
     formError.value = '';
-    _showForm(context, AddCustomerWidget());
+    await _showForm(context, AddCustomerWidget());
   }
 
   Future<void> _showForm(BuildContext context, Widget child) async {

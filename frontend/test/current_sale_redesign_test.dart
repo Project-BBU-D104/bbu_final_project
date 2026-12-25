@@ -18,6 +18,8 @@ import 'sale_test_support.dart';
 import 'customer_test_support.dart' show setUpCustomerTests;
 
 class CartController extends SaleController {
+  CartController({super.service});
+
   @override
   // ignore: must_call_super
   void onInit() => seedSaleCurrency(this);
@@ -223,7 +225,7 @@ void main() {
           if (i == 0) 'photo': 'https://example.com/product.png',
         });
       }
-      ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+      ctr.selectCustomer({'id': 1, 'name': 'Dara'});
       ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
       ctr.selectedPaymentType.value = ctr.paymentTypes.first;
       await pumpSalesPage(
@@ -268,7 +270,7 @@ void main() {
       setUpCustomerTests();
       final ctr = Get.put<SaleController>(CartController());
       ctr.addProduct(saleProductJson(1, 'ទំនិញសម្រាប់ការលក់'));
-      ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+      ctr.selectCustomer({'id': 1, 'name': 'Dara'});
       ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
       ctr.selectedPaymentType.value = ctr.paymentTypes.first;
       tester.view.viewPadding = const FakeViewPadding(bottom: 24);
@@ -388,11 +390,48 @@ void main() {
     await tester.pump();
     expect(ctr.totalItems, 2);
     expect(find.text(r'$10.00'), findsNWidgets(2));
-    await tester.tap(find.text('Select Customer'));
+    await tester.tap(find.text('Reseller'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select reseller customer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dara'));
     await tester.pumpAndSettle();
     expect(ctr.selectedCustomer.value?['id'], 1);
+  });
+  testWidgets('walk-in checkout works from the current sale screen', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final sales = SaleTestSaleService();
+    final ctr = Get.put<SaleController>(CartController(service: sales));
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
+    ctr.selectedPaymentType.value = ctr.paymentTypes.first;
+    await pumpSalesPage(
+      tester,
+      CurrentSaleWidget(),
+      getPages: [
+        GetPage(
+          name: '/payment-success',
+          page: () => const Scaffold(body: Text('Receipt')),
+        ),
+      ],
+    );
+    expect(
+      find.text('No customer account needed — pay in full.'),
+      findsOneWidget,
+    );
+    final payment = find.widgetWithText(FilledButton, 'Payment');
+    expect(tester.widget<FilledButton>(payment).onPressed, isNotNull);
+    await tester.ensureVisible(payment);
+    await tester.tap(payment);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Walk-in Customer'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(sales.createCalls, hasLength(1));
+    expect(sales.createCalls.single.containsKey('customer_id'), isFalse);
+    expect(Get.currentRoute, '/payment-success');
   });
   testWidgets('confirmation disables quantity payment and selector controls', (
     tester,
@@ -427,6 +466,10 @@ void main() {
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
     );
+    final selector = tester.widget<SegmentedButton<SaleCustomerMode>>(
+      find.byType(SegmentedButton<SaleCustomerMode>),
+    );
+    expect(selector.onSelectionChanged, isNull);
   });
   setUp(setUpCustomerTests);
   tearDown(Get.reset);
@@ -477,6 +520,9 @@ void main() {
     );
     ctr.customerLoadError.value = 'Customer lookup offline';
     await tester.pump();
+    expect(find.text('Customer lookup offline'), findsNothing);
+    await tester.tap(find.text('Reseller'));
+    await tester.pump();
     expect(find.text('Customer lookup offline'), findsOneWidget);
     ctr.customerLoadError.value = '';
     await tester.pump();
@@ -489,10 +535,10 @@ void main() {
       ctr.addProduct(
         saleProductJson(1, 'ទំនិញឈ្មោះវែងសម្រាប់ការលក់ និងការពិនិត្យ'),
       );
-      ctr.selectedCustomer.value = {
+      ctr.selectCustomer({
         'id': 1,
         'name': 'អតិថិជនឈ្មោះវែងសម្រាប់ការពិនិត្យ',
-      };
+      });
       ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
       await pumpSalesPage(
         tester,

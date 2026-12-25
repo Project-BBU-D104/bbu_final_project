@@ -167,7 +167,7 @@ void main() {
       ctr.addProduct(kuromi);
       ctr.addProduct(books);
       ctr.addProduct(motorcycle);
-      ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+      ctr.selectCustomer({'id': 1, 'name': 'Dara'});
       ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
       ctr.selectedPaymentType.value = ctr.paymentTypes.first;
       expect(ctr.confirmedSubtotal, '52030');
@@ -220,7 +220,7 @@ void main() {
     );
     await ctr.loadCurrency();
     ctr.addProduct(product(1, 'Water', '6', 1));
-    ctr.selectedCustomer.value = {'id': 1};
+    ctr.selectCustomer({'id': 1});
     ctr.selectedPaymentType.value = {'id': 1};
     expect(ctr.subtotal, isNull);
     expect(ctr.canCheckout, isFalse);
@@ -241,7 +241,7 @@ void main() {
     );
     await ctr.loadCurrency();
     ctr.addProduct({...product(1, 'Water', '6', 1), 'warehouse_id': 9});
-    ctr.selectedCustomer.value = {'id': 1};
+    ctr.selectCustomer({'id': 1});
     ctr.selectedPaymentType.value = {'id': 1};
     await ctr.onPayment();
     expect(sales.calls, isEmpty);
@@ -280,7 +280,7 @@ void main() {
       );
       await ctr.loadCurrency();
       ctr.addProduct(water);
-      ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+      ctr.selectCustomer({'id': 1, 'name': 'Dara'});
       ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
       ctr.selectedPaymentType.value = ctr.paymentTypes.first;
       await pumpSalesPage(tester, CurrentSaleWidget());
@@ -319,7 +319,7 @@ void main() {
     );
     await ctr.loadCurrency();
     ctr.addProduct(product(1, 'Water', '6', 1));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
     await pumpSalesPage(tester, const Scaffold());
     final payment = ctr.onPayment();

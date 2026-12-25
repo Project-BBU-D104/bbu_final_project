@@ -10,7 +10,7 @@ from typing import List
 
 class SaleCreate(SQLModel):
     user_id: int
-    customer_id: int
+    customer_id: Optional[int] = None
     invoice_no: Optional[str] = None
     sale_date: datetime
     subtotal: Decimal = Field(default=Decimal("0.00"), ge=0)

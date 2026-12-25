@@ -15,6 +15,7 @@ class Customer(SQLModel, table=True):
     address: Optional[str] = None
     description: Optional[str] = None
     is_active: Optional[bool] = None
+    is_walk_in: bool = Field(default=False, nullable=False)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

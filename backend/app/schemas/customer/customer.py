@@ -25,6 +25,7 @@ class CustomerRead(SQLModel):
     photo: Optional[str] = None
     phone: Optional[str] = None
     is_active: Optional[bool] = None
+    is_walk_in: bool = False
     address: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -33,3 +34,4 @@ class CustomerSimple(SQLModel):
     id: Optional[int] = None
     name: str
     phone: str
+    is_walk_in: bool = False

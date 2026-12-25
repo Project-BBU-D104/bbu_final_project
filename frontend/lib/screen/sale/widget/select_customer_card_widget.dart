@@ -2,6 +2,7 @@ import 'package:frontend/ui/app_section_card.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/controllers/customer_controller.dart';
 import 'package:frontend/controllers/sale/sale_controller.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
@@ -15,22 +16,51 @@ class SelectCustomerCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => AppSectionCard(
+    return Obx(() {
+      final isWalkIn = ctr.customerMode.value == SaleCustomerMode.walkIn;
+      final customer = ctr.selectedCustomer.value;
+      final loadError = ctr.customerLoadError.value;
+      return AppSectionCard(
         title: 'Customer',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InkWell(
-              onTap: !enabled
-                  ? null
-                  : () => AppBottomSheets.show<void>(
-                      context,
-                      child: _CustomerPicker(controller: ctr),
-                    ),
-              child: Obx(() {
-                final customer = ctr.selectedCustomer.value;
-                return Row(
+            SegmentedButton<SaleCustomerMode>(
+              showSelectedIcon: false,
+              expandedInsets: EdgeInsets.zero,
+              segments: [
+                ButtonSegment(
+                  value: SaleCustomerMode.walkIn,
+                  label: Text('Walk-in'.tr),
+                ),
+                ButtonSegment(
+                  value: SaleCustomerMode.reseller,
+                  label: Text('Reseller'.tr),
+                ),
+              ],
+              selected: {ctr.customerMode.value},
+              onSelectionChanged: enabled
+                  ? (selection) {
+                      if (selection.contains(SaleCustomerMode.walkIn)) {
+                        ctr.selectWalkInMode();
+                      } else {
+                        ctr.selectResellerMode();
+                      }
+                    }
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (isWalkIn)
+              Text('No customer account needed — pay in full.'.tr)
+            else ...[
+              InkWell(
+                onTap: !enabled
+                    ? null
+                    : () => AppBottomSheets.show<void>(
+                        context,
+                        child: _CustomerPicker(controller: ctr),
+                      ),
+                child: Row(
                   children: [
                     CircleAvatar(
                       child: ClipOval(
@@ -49,7 +79,7 @@ class SelectCustomerCardWidget extends StatelessWidget {
                         children: [
                           Text(
                             customer?['name']?.toString() ??
-                                'Select Customer'.tr,
+                                'Select reseller customer'.tr,
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
@@ -61,20 +91,21 @@ class SelectCustomerCardWidget extends StatelessWidget {
                     ),
                     const Icon(Icons.expand_more),
                   ],
-                );
-              }),
-            ),
-            if (ctr.customerLoadError.value.isNotEmpty)
-              Text(ctr.customerLoadError.value),
-            if (ctr.customerLoadError.value.isNotEmpty)
-              TextButton(
-                onPressed: enabled ? ctr.loadCustomers : null,
-                child: Text('Retry'.tr),
+                ),
               ),
+              if (loadError.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(loadError),
+                TextButton(
+                  onPressed: enabled ? ctr.loadCustomers : null,
+                  child: Text('Retry'.tr),
+                ),
+              ],
+            ],
           ],
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
@@ -103,6 +134,29 @@ class _CustomerPickerState extends State<_CustomerPicker> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _addCustomer() async {
+    final customerController = Get.isRegistered<CustomerController>()
+        ? Get.find<CustomerController>()
+        : Get.put(CustomerController());
+    final existingIds = customerController.customerList
+        .map((customer) => customer['id'])
+        .toSet();
+    await customerController.addCustomer(context);
+    if (!mounted) return;
+    Map<String, dynamic>? created;
+    for (final customer in customerController.customerList) {
+      if (!existingIds.contains(customer['id'])) {
+        created = customer;
+        break;
+      }
+    }
+    if (created == null) return;
+    await widget.controller.loadCustomers();
+    if (!mounted) return;
+    widget.controller.selectCustomer(created);
+    Navigator.pop(context);
   }
 
   @override
@@ -138,6 +192,14 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                 prefixIcon: const Icon(Icons.search),
               ),
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _addCustomer,
+                icon: const Icon(Icons.person_add_outlined),
+                label: Text('Add Customer'.tr),
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: Obx(() {
@@ -145,6 +207,7 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final customers = controller.customers.where((customer) {
+                  if (customer['is_walk_in'] == true) return false;
                   if (_query.isEmpty) return true;
                   final name = (customer['name'] ?? '')
                       .toString()
@@ -155,16 +218,27 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                   return name.contains(_query) || phone.contains(_query);
                 }).toList();
                 if (customers.isEmpty) {
+                  final loadError = controller.customerLoadError.value;
                   return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('No customers found'.tr),
-                        const SizedBox(height: AppSpacing.sm),
-                        TextButton(
-                          onPressed: () => controller.loadCustomers(),
-                          child: Text('Retry'.tr),
+                        Text(
+                          loadError.isNotEmpty
+                              ? loadError
+                              : 'No customers found'.tr,
                         ),
+                        const SizedBox(height: AppSpacing.sm),
+                        TextButton.icon(
+                          onPressed: _addCustomer,
+                          icon: const Icon(Icons.person_add_outlined),
+                          label: Text('Add Customer'.tr),
+                        ),
+                        if (loadError.isNotEmpty)
+                          TextButton(
+                            onPressed: () => controller.loadCustomers(),
+                            child: Text('Retry'.tr),
+                          ),
                       ],
                     ),
                   );

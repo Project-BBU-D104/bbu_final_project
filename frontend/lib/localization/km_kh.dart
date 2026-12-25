@@ -777,6 +777,14 @@ const Map<String, String> kmKH = {
   "Please select a customer for this sale.":
       "សូមជ្រើសរើសអតិថិជនសម្រាប់ការលក់នេះ។",
   "No customers found": "រកមិនឃើញអតិថិជន",
+  "Walk-in": "ដើរចូល",
+  "Walk-in Customer": "អតិថិជនដើរចូល",
+  "Reseller": "អ្នកលក់បន្ត",
+  "No customer account needed — pay in full.":
+      "មិនត្រូវការគណនីអតិថិជនទេ — បង់ប្រាក់ពេញ។",
+  "Select reseller customer": "ជ្រើសរើសអតិថិជនអ្នកលក់បន្ត",
+  "Please select a reseller customer.": "សូមជ្រើសរើសអតិថិជនអ្នកលក់បន្ត។",
+  "Walk-in sales must be fully paid.": "ការលក់ដើរចូលត្រូវតែបង់ប្រាក់ពេញ។",
   "Purchase Requests": "សំណើទិញ",
   "Manage purchase requests.": "គ្រប់គ្រងសំណើទិញ។",
   "Search Purchase Requests": "ស្វែងរកសំណើទិញ",

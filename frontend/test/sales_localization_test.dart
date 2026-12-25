@@ -22,6 +22,13 @@ void main() {
       'Charge @amount to @customer using @method?',
       'Unable to load products. Please try again.',
       'Unable to load customers. Please try again.',
+      'Walk-in',
+      'Walk-in Customer',
+      'Reseller',
+      'No customer account needed — pay in full.',
+      'Select reseller customer',
+      'Please select a reseller customer.',
+      'Walk-in sales must be fully paid.',
       'Unable to load payment types. Please try again.',
       'Unable to load currency. Please try again.',
       'Unable to complete payment. Please try again.',
@@ -62,7 +69,7 @@ void main() {
               });
               ctr.addProduct(saleProductJson(1, name));
               ctr.customers.add({'id': 1, 'name': name});
-              ctr.selectedCustomer.value = ctr.customers.first;
+              ctr.selectCustomer(ctr.customers.first);
               ctr.paymentTypes.add({'id': 1, 'name': name});
               ctr.selectedPaymentType.value = ctr.paymentTypes.first;
               await pumpSalesPage(

@@ -98,7 +98,7 @@ void main() {
       'products': [saleProductJson(1, 'Water')],
     });
     ctr.customers.add({'id': 1, 'name': 'Dara'});
-    ctr.selectedCustomer.value = ctr.customers.first;
+    ctr.selectCustomer(ctr.customers.first);
     ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
     ctr.selectedPaymentType.value = ctr.paymentTypes.first;
     await tester.pumpWidget(
@@ -149,6 +149,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(Get.currentRoute, '/payment-success');
     expect(sales.createCalls, hasLength(1));
+    expect(sales.createCalls.single['customer_id'], 1);
     expect(payments.createCalls, isEmpty);
     await tester.ensureVisible(find.text('Back to Sale'));
     await tester.tap(find.text('Back to Sale'));

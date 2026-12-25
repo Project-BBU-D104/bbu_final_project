@@ -42,7 +42,7 @@ void main() {
       ReviewSaleController(sales, payments: payments),
     );
     ctr.addProduct(saleProductJson(1, 'Water'));
-    ctr.selectedCustomer.value = {'id': 1, 'name': 'Dara'};
+    ctr.selectCustomer({'id': 1, 'name': 'Dara'});
     ctr.paymentTypes.add({'id': 1, 'name': 'Cash'});
     ctr.selectedPaymentType.value = ctr.paymentTypes.first;
     await pumpSalesPage(tester, const Scaffold());
@@ -83,7 +83,7 @@ void main() {
       final payments = SaleTestPaymentService();
       final ctr = ReviewSaleController(sales, payments: payments);
       ctr.addProduct(saleProductJson(1, 'Water'));
-      ctr.selectedCustomer.value = {'id': 1};
+      ctr.selectCustomer({'id': 1});
       ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
       final stored = locator<IStorageService>().lastUserLoginRead;
       final user = stored['user'];
@@ -115,7 +115,7 @@ void main() {
         final payments = SaleTestPaymentService();
         final ctr = ReviewSaleController(sales, payments: payments);
         ctr.addProduct(saleProductJson(1, 'Water'));
-        ctr.selectedCustomer.value = {'id': 1};
+        ctr.selectCustomer({'id': 1});
         ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
         await pumpSalesPage(tester, const Scaffold());
         final action = ctr.onPayment();
