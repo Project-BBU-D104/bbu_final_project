@@ -434,6 +434,8 @@ const Map<String, String> kmKH = {
       "មិនអាចភ្ជាប់បានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។",
   "Unable to sign in. Please try again.":
       "មិនអាចចូលប្រព័ន្ធបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  "Too many failed attempts. Try again in":
+      "ការព្យាយាមបរាជ័យច្រើនពេក។ សូមព្យាយាមម្តងទៀតក្នុងរយៈពេល",
   "Opening your workspace…": "កំពុងបើកកន្លែងធ្វើការរបស់អ្នក…",
   "We couldn't open your workspace": "យើងមិនអាចបើកកន្លែងធ្វើការរបស់អ្នកបានទេ",
   'hello': 'សួស្តី',

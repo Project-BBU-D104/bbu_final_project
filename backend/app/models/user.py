@@ -26,6 +26,9 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_active: bool = Field(default=False)
+    failed_login_attempts: int = Field(default=0)
+    lockout_count: int = Field(default=0)
+    locked_until: Optional[datetime] = Field(default=None)
 
     audit_logs: List["AuditLogs"] = Relationship(back_populates="user")
     stock_adjustments: List["StockAdjustment"] = Relationship(back_populates="user")

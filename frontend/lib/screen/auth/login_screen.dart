@@ -95,7 +95,9 @@ class _LoginForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
 
   void _submit() {
-    if (controller.isLoading.value) return;
+    if (controller.isLoading.value || controller.lockoutSecondsLeft.value > 0) {
+      return;
+    }
     controller.submitted.value = true;
     if (formKey.currentState?.validate() != true) {
       (controller.usernameController.text.trim().isEmpty
@@ -131,7 +133,9 @@ class _LoginForm extends StatelessWidget {
             Obx(
               () => InputLoginWidget(
                 controller: controller.usernameController,
-                enabled: !controller.isLoading.value,
+                enabled:
+                    !controller.isLoading.value &&
+                    controller.lockoutSecondsLeft.value <= 0,
                 focusNode: controller.usernameFocus,
                 label: 'Username'.tr,
                 hint: 'Enter your username'.tr,
@@ -151,7 +155,9 @@ class _LoginForm extends StatelessWidget {
             Obx(
               () => InputLoginWidget(
                 controller: controller.passwordController,
-                enabled: !controller.isLoading.value,
+                enabled:
+                    !controller.isLoading.value &&
+                    controller.lockoutSecondsLeft.value <= 0,
                 keyboardType: TextInputType.visiblePassword,
                 focusNode: controller.passwordFocus,
                 label: 'Password'.tr,
@@ -207,7 +213,9 @@ class _LoginForm extends StatelessWidget {
                               const SizedBox(width: AppSpacing.sm),
                               Expanded(
                                 child: Text(
-                                  controller.errorMessage.value.tr,
+                                  controller.lockoutSecondsLeft.value > 0
+                                      ? '${'Too many failed attempts. Try again in'.tr} ${_formatCountdown(controller.lockoutSecondsLeft.value)}'
+                                      : controller.errorMessage.value.tr,
                                   style: theme.textTheme.bodyLarge?.copyWith(
                                     color: colors.onErrorContainer,
                                   ),
@@ -221,15 +229,17 @@ class _LoginForm extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Obx(() {
-              final busy = controller.isLoading.value;
+              final loading = controller.isLoading.value;
+              final disabled =
+                  loading || controller.lockoutSecondsLeft.value > 0;
               return Semantics(
                 liveRegion: true,
                 child: FilledButton(
-                  onPressed: busy ? null : _submit,
+                  onPressed: disabled ? null : _submit,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (busy) ...[
+                      if (loading) ...[
                         SizedBox(
                           width: AppSpacing.xl,
                           height: AppSpacing.xl,
@@ -244,7 +254,7 @@ class _LoginForm extends StatelessWidget {
                       ],
                       Flexible(
                         child: Text(
-                          (busy ? 'Signing in…' : 'Sign in').tr,
+                          (loading ? 'Signing in…' : 'Sign in').tr,
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -278,6 +288,12 @@ class _LoginForm extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatCountdown(int seconds) {
+  final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+  final remainder = (seconds % 60).toString().padLeft(2, '0');
+  return '$minutes:$remainder';
 }
 
 class _BrandIdentity extends StatelessWidget {

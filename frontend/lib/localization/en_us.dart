@@ -440,6 +440,8 @@ const Map<String, String> enUS = {
       "Unable to connect. Check your connection and try again.",
   "Unable to sign in. Please try again.":
       "Unable to sign in. Please try again.",
+  "Too many failed attempts. Try again in":
+      "Too many failed attempts. Try again in",
   "Opening your workspace…": "Opening your workspace…",
   "We couldn't open your workspace": "We couldn't open your workspace",
   'hello': 'Hello',

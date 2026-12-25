@@ -24,12 +24,36 @@ class LoginController extends GetxController {
   final obscurePassword = true.obs;
   final isLoading = false.obs;
   final errorMessage = ''.obs;
+  final lockoutSecondsLeft = 0.obs;
   final submitted = false.obs;
+  Timer? _lockoutTimer;
 
   void togglePassword() => obscurePassword.toggle();
 
+  void _startLockout(int? seconds) {
+    _lockoutTimer?.cancel();
+    lockoutSecondsLeft.value = seconds == null || seconds < 1 ? 60 : seconds;
+    errorMessage.value = 'Too many failed attempts. Try again in';
+    _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (lockoutSecondsLeft.value <= 1) {
+        timer.cancel();
+        _lockoutTimer = null;
+        lockoutSecondsLeft.value = 0;
+        errorMessage.value = '';
+      } else {
+        lockoutSecondsLeft.value--;
+      }
+    });
+  }
+
+  void _clearLockout() {
+    _lockoutTimer?.cancel();
+    _lockoutTimer = null;
+    lockoutSecondsLeft.value = 0;
+  }
+
   Future<void> onLogin() async {
-    if (isLoading.value) return;
+    if (isLoading.value || lockoutSecondsLeft.value > 0) return;
     if (usernameController.text.trim().isEmpty ||
         passwordController.text.isEmpty) {
       return;
@@ -41,6 +65,7 @@ class LoginController extends GetxController {
         name: usernameController.text.trim(),
         password: passwordController.text,
       );
+      _clearLockout();
       await sessionStorage.lastUserLoginWrite(
         data: {
           'token': response['access_token'],
@@ -52,9 +77,13 @@ class LoginController extends GetxController {
       TextInput.finishAutofillContext();
       Get.offAllNamed('/home');
     } on ApiException catch (error) {
-      errorMessage.value = error.statusCode == 401 || error.statusCode == 403
-          ? 'Username or password is incorrect.'
-          : 'Unable to sign in. Please try again.';
+      if (error.statusCode == 429) {
+        _startLockout(error.retryAfterSeconds);
+      } else {
+        errorMessage.value = error.statusCode == 401 || error.statusCode == 403
+            ? 'Username or password is incorrect.'
+            : 'Unable to sign in. Please try again.';
+      }
     } on http.ClientException catch (_) {
       errorMessage.value =
           'Unable to connect. Check your connection and try again.';
@@ -73,6 +102,7 @@ class LoginController extends GetxController {
 
   @override
   void onClose() {
+    _lockoutTimer?.cancel();
     usernameController.dispose();
     passwordController.dispose();
     usernameFocus.dispose();

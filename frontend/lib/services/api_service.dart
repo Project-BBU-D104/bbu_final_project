@@ -22,10 +22,11 @@ class UnauthorizedException implements Exception {
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message);
+  ApiException(this.statusCode, this.message, {this.retryAfterSeconds});
 
   final int statusCode;
   final String message;
+  final int? retryAfterSeconds;
 
   @override
   String toString() => 'Exception: $message';
@@ -177,6 +178,9 @@ class ApiService {
       body is Map<String, dynamic>
           ? (body["detail"] ?? "API Error (${response.statusCode})").toString()
           : "API Error (${response.statusCode})",
+      retryAfterSeconds: response.statusCode == 429
+          ? int.tryParse(response.headers['retry-after'] ?? '')
+          : null,
     );
   }
 

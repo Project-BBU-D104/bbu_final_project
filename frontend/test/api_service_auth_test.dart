@@ -103,6 +103,28 @@ void main() {
     expect(handled, isFalse);
   });
 
+  test('a 429 response exposes the Retry-After seconds', () async {
+    final api = ApiService(
+      baseUrl: 'http://localhost:8000',
+      client: MockClient((request) async {
+        return http.Response(
+          jsonEncode({'detail': 'Too many failed attempts'}),
+          429,
+          headers: {'retry-after': '120'},
+        );
+      }),
+    );
+
+    await expectLater(
+      api.post('auth/login', {}),
+      throwsA(
+        isA<ApiException>()
+            .having((error) => error.statusCode, 'statusCode', 429)
+            .having((error) => error.retryAfterSeconds, 'retryAfterSeconds', 120),
+      ),
+    );
+  });
+
   test('login preserves endpoint, payload and token persistence', () async {
     SharedPreferences.setMockInitialValues({});
     final api = ApiService(

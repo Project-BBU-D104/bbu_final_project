@@ -293,6 +293,43 @@ void main() {
     });
   }
 
+  testWidgets('lockout shows countdown, disables form and clears at zero', (
+    tester,
+  ) async {
+    auth.failure = ApiException(429, 'private', retryAfterSeconds: 2);
+    await showLogin(tester);
+    controller.usernameController.text = 'staff';
+    controller.passwordController.text = 'secret';
+    await controller.onLogin();
+    await tester.pump();
+
+    expect(find.text('Too many failed attempts. Try again in 00:02'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widgetList<TextFormField>(find.byType(TextFormField))
+          .every((field) => field.enabled == false),
+      isTrue,
+    );
+    await controller.onLogin();
+    expect(auth.calls, 1);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Too many failed attempts. Try again in 00:01'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.lockoutSecondsLeft.value, 0);
+    expect(controller.errorMessage.value, isEmpty);
+    expect(find.textContaining('Too many failed attempts'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+  });
+
   testWidgets('persistence failure stays on login with safe error', (
     tester,
   ) async {
