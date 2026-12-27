@@ -23,6 +23,42 @@ class NavigationSaleController extends SaleController {
   void onInit() => seedSaleCurrency(this);
 }
 
+class LifecycleSaleController extends SaleController {
+  LifecycleSaleController(
+    SaleTestSaleService sales,
+    SaleTestPaymentService payments,
+  ) : super(service: sales, salePaymentService: payments);
+  static int created = 0;
+  @override
+  // ignore: must_call_super
+  void onInit() {
+    created++;
+    seedSaleCurrency(this);
+    categories.assignAll([
+      {
+        'name': 'Drinks',
+        'products': [saleProductJson(1, 'Water')],
+      },
+    ]);
+    paymentTypes.assignAll([
+      {'id': 1, 'name': 'Cash'},
+    ]);
+    selectedPaymentType.value = paymentTypes.first;
+  }
+}
+
+class LifecycleSaleBinding extends Bindings {
+  LifecycleSaleBinding(this.sales, this.payments);
+  final SaleTestSaleService sales;
+  final SaleTestPaymentService payments;
+  @override
+  void dependencies() {
+    Get.lazyPut<SaleController>(
+      () => LifecycleSaleController(sales, payments),
+    );
+  }
+}
+
 void main() {
   setUp(setUpCustomerTests);
   tearDown(Get.reset);
@@ -156,6 +192,174 @@ void main() {
     await tester.pumpAndSettle();
     expect(Get.currentRoute, '/sale');
     expect(ctr.totalItems, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'immediate transition Back to Sale reuses a live sale controller',
+    (tester) async {
+      LifecycleSaleController.created = 0;
+      final sales = SaleTestSaleService()
+        ..categories = [
+          {
+            'name': 'Drinks',
+            'products': [saleProductJson(1, 'Water')],
+          },
+        ];
+      final payments = SaleTestPaymentService();
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.light(),
+          translations: AppTranslation(),
+          locale: const Locale('en', 'US'),
+          transitionDuration: Duration.zero,
+          defaultTransition: Transition.noTransition,
+          initialRoute: '/home',
+          getPages: [
+            GetPage(
+              name: '/home',
+              page: () => Scaffold(
+                body: TextButton(
+                  onPressed: () => Get.toNamed('/sale'),
+                  child: const Text('Quick sale'),
+                ),
+              ),
+            ),
+            GetPage(
+              name: '/sale',
+              binding: LifecycleSaleBinding(sales, payments),
+              page: () => SaleScreen(),
+            ),
+            GetPage(name: '/current-sale', page: () => CurrentSaleWidget()),
+            GetPage(
+              name: '/payment-success',
+              page: () => const PaymentSuccessWidget(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quick sale'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Water'));
+      await tester.pump();
+      await tester.tap(find.byType(PaymentFooterWidget));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Payment'));
+      await tester.tap(find.text('Payment'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, '/payment-success');
+      final firstController = Get.find<SaleController>();
+
+      await tester.ensureVisible(find.text('Back to Sale'));
+      await tester.tap(find.text('Back to Sale'));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, '/sale');
+      expect(identical(Get.find<SaleController>(), firstController), isTrue);
+      expect(firstController.isClosed, isFalse);
+      expect(LifecycleSaleController.created, 1);
+
+      await tester.tap(find.text('Water'));
+      await tester.pump();
+      await tester.tap(find.byType(PaymentFooterWidget));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, '/current-sale');
+      final paymentButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Payment'),
+      );
+      expect(paymentButton.onPressed, isNotNull);
+      expect(firstController.canCheckout, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('repeated sales work after back and after Back to Sale', (
+    tester,
+  ) async {
+    LifecycleSaleController.created = 0;
+    final sales = SaleTestSaleService()
+      ..categories = [
+        {
+          'name': 'Drinks',
+          'products': [saleProductJson(1, 'Water')],
+        },
+      ];
+    final payments = SaleTestPaymentService();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.light(),
+        translations: AppTranslation(),
+        locale: const Locale('en', 'US'),
+        initialRoute: '/home',
+        getPages: [
+          GetPage(
+            name: '/home',
+            page: () => Scaffold(
+              body: TextButton(
+                onPressed: () => Get.toNamed('/sale'),
+                child: const Text('Quick sale'),
+              ),
+            ),
+          ),
+          GetPage(
+            name: '/sale',
+            binding: LifecycleSaleBinding(sales, payments),
+            page: () => SaleScreen(),
+          ),
+          GetPage(name: '/current-sale', page: () => CurrentSaleWidget()),
+          GetPage(
+            name: '/payment-success',
+            page: () => const PaymentSuccessWidget(),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quick sale'));
+    await tester.pumpAndSettle();
+
+    Future<void> completeSale() async {
+      await tester.tap(find.text('Water'));
+      await tester.pump();
+      await tester.tap(find.byType(PaymentFooterWidget));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, '/current-sale');
+      await tester.ensureVisible(find.text('Payment'));
+      await tester.tap(find.text('Payment'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, '/payment-success');
+    }
+
+    await completeSale();
+    expect(sales.createCalls, hasLength(1));
+    final firstController = Get.find<SaleController>();
+
+    // Hardware back pops the receipt and reuses the controller under /sale.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, '/sale');
+    expect(identical(Get.find<SaleController>(), firstController), isTrue);
+    expect(firstController.selectedPaymentType.value, isNotNull);
+
+    await completeSale();
+    expect(sales.createCalls, hasLength(2));
+
+    // Back to Sale returns to the existing sale route without rebuilding it.
+    await tester.ensureVisible(find.text('Back to Sale'));
+    await tester.tap(find.text('Back to Sale'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, '/sale');
+    expect(identical(Get.find<SaleController>(), firstController), isTrue);
+    expect(firstController.isClosed, isFalse);
+    expect(LifecycleSaleController.created, 1);
+
+    await completeSale();
+    expect(sales.createCalls, hasLength(3));
     expect(tester.takeException(), isNull);
   });
 }

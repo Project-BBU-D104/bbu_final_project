@@ -739,7 +739,16 @@ class SaleController extends GetxController {
         loadProductCategories();
         customerMode.value = SaleCustomerMode.walkIn;
         selectedCustomer.value = null;
-        selectedPaymentType.value = null;
+        // Keep a valid payment method selected: the sale controller can survive
+        // underneath the receipt (e.g. hardware back), and a null selection
+        // would disable checkout for the next sale.
+        final currentPaymentType = selectedPaymentType.value;
+        selectedPaymentType.value =
+            paymentTypes.firstWhereOrNull(
+              (row) => row['id'] == currentPaymentType?['id'],
+            ) ??
+            paymentTypes.firstOrNull ??
+            currentPaymentType;
         Get.offNamed(AppRoutes.paymentSuccess, arguments: receipt);
       } catch (error) {
         if (checkoutError.value.isEmpty) {
