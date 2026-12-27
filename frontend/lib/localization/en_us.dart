@@ -595,6 +595,18 @@ const Map<String, String> enUS = {
   'Select Adjustment Type': 'Select Adjustment Type',
   'Increase': 'Increase',
   'Decrease': 'Decrease',
+  'Source Type': 'Source Type',
+  'Count correction': 'Count correction',
+  'Damage': 'Damage',
+  'Expiry': 'Expiry',
+  'Loss': 'Loss',
+  'Found': 'Found',
+  'Other': 'Other',
+  'Please select a source type': 'Please select a source type',
+  'Increase adjustments only allow count correction or found stock':
+      'Increase adjustments only allow count correction or found stock',
+  'Enter a reference number for found stock':
+      'Enter a reference number for found stock',
   'Reference NO': 'Reference NO',
   'Enter Reference Number': 'Enter Reference Number',
   'Previous Stock': 'Previous Stock',

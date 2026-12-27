@@ -38,14 +38,14 @@ async def read_purchase(purchase_id: int, session: Session = Depends(get_session
     return get_purchase(session, purchase_id)
 
 @router.put("/{purchase_id}", response_model=PurchaseRead)
-async def update_purchase_route(purchase_id: int, purchase: PurchaseUpdate, session: Session = Depends(get_session)):
+async def update_purchase_route(purchase_id: int, purchase: PurchaseUpdate, session: Session = Depends(get_session), user=Depends(get_current_user)):
     result = update_purchase(session, purchase_id, purchase)
     await FastAPICache.clear(namespace=CACHE_NS)
     await clear_stock_caches()
     return result
 
 @router.delete("/{purchase_id}")
-async def delete_purchase_route(purchase_id: int, session: Session = Depends(get_session)):
+async def delete_purchase_route(purchase_id: int, session: Session = Depends(get_session), user=Depends(get_current_user)):
     result = delete_purchase(session, purchase_id)
     await FastAPICache.clear(namespace=CACHE_NS)
     await clear_stock_caches()

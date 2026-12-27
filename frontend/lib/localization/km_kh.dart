@@ -591,6 +591,18 @@ const Map<String, String> kmKH = {
   'Select Adjustment Type': 'ជ្រើសរើសប្រភេទការកែសម្រួល',
   'Increase': 'បន្ថែម',
   'Decrease': 'បន្ថយ',
+  'Source Type': 'ប្រភេទប្រភព',
+  'Count correction': 'ការកែតម្រូវរាប់ស្តុក',
+  'Damage': 'ខូចខាត',
+  'Expiry': 'ផុតកំណត់',
+  'Loss': 'បាត់បង់',
+  'Found': 'រកឃើញ',
+  'Other': 'ផ្សេងៗ',
+  'Please select a source type': 'សូមជ្រើសរើសប្រភេទប្រភព',
+  'Increase adjustments only allow count correction or found stock':
+      'ការកែសម្រួលបន្ថែមអនុញ្ញាតតែការកែតម្រូវរាប់ស្តុក ឬរកឃើញស្តុកប៉ុណ្ណោះ',
+  'Enter a reference number for found stock':
+      'បញ្ចូលលេខយោងសម្រាប់ស្តុកដែលរកឃើញ',
   'Reference NO': 'លេខយោង',
   'Enter Reference Number': 'បញ្ចូលលេខយោង',
   'Previous Stock': 'ស្តុកមុន',

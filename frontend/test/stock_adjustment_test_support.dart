@@ -123,6 +123,7 @@ Future<void> pumpAdjustmentHost(
 Map<String, dynamic> adjustmentJson(
   int id, {
   String type = 'increase',
+  String sourceType = 'count_correction',
   int qty = 3,
   int previousQty = 7,
   int newQty = 10,
@@ -134,6 +135,7 @@ Map<String, dynamic> adjustmentJson(
   'warehouse': {'id': 1, 'name': 'Main'},
   'user': null,
   'adjustment_type': type,
+  'source_type': sourceType,
   'qty': qty,
   'previous_qty': previousQty,
   'new_qty': newQty,

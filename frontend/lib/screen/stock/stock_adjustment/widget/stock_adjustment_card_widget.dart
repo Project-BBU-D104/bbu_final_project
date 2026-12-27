@@ -24,6 +24,16 @@ String adjustmentChange(Map<String, dynamic> data) =>
         ? '-'
         : ''}${adjustmentValue(data['qty'])}';
 
+String adjustmentSourceTypeLabel(dynamic source) => switch (source) {
+  'count_correction' => 'Count correction'.tr,
+  'damage' => 'Damage'.tr,
+  'expiry' => 'Expiry'.tr,
+  'loss' => 'Loss'.tr,
+  'found' => 'Found'.tr,
+  'other' => 'Other'.tr,
+  _ => '-',
+};
+
 String adjustmentSignedQuantity(Map<String, dynamic> data) {
   final qty = adjustmentValue(data['qty']).replaceFirst(RegExp(r'^[+-]'), '');
   if (qty == '-') return '-';

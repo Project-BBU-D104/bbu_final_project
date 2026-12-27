@@ -4,6 +4,7 @@ class StockAdjustmentsModels {
   final String warehouseId;
   final String userId;
   final String adjustmentType;
+  final String sourceType;
   final int qty;
   final int previousQty;
   final int newQty;
@@ -18,6 +19,7 @@ class StockAdjustmentsModels {
     required this.warehouseId,
     required this.userId,
     required this.adjustmentType,
+    required this.sourceType,
     required this.qty,
     required this.previousQty,
     required this.newQty,
@@ -34,6 +36,7 @@ class StockAdjustmentsModels {
       warehouseId: json['warehouse_id'] as String,
       userId: json['user_id'] as String,
       adjustmentType: json['adjustment_type'] as String,
+      sourceType: json['source_type'] as String,
       qty: json['qty'] as int,
       previousQty: json['previous_qty'] as int,
       newQty: json['new_qty'] as int,
@@ -54,6 +57,7 @@ class StockAdjustmentsModels {
       'product_id': productId,
       'warehouse_id': warehouseId,
       'adjustment_type': adjustmentType,
+      'source_type': sourceType,
       'user_id': userId,
       'qty': qty,
       'previous_qty': previousQty,
@@ -70,6 +74,7 @@ class StockAdjustmentsModels {
     String? productId,
     String? warehouseId,
     String? adjustmentType,
+    String? sourceType,
     String? userId,
     int? qty,
     int? previousQty,
@@ -84,6 +89,7 @@ class StockAdjustmentsModels {
       productId: productId ?? this.productId,
       warehouseId: warehouseId ?? this.warehouseId,
       adjustmentType: adjustmentType ?? this.adjustmentType,
+      sourceType: sourceType ?? this.sourceType,
       userId: userId ?? this.userId,
       qty: qty ?? this.qty,
       previousQty: previousQty ?? this.previousQty,
@@ -97,6 +103,6 @@ class StockAdjustmentsModels {
 
   @override
   String toString() {
-    return 'StockAdjustmentsModels(id: $id, reference_no: $referenceNo, reason: $reason ,new_qty: $newQty,previous_qty: $previousQty ,qty: $qty,product_id: $productId, adjustment_type: $adjustmentType, user_id: $userId, warehouse_id: $warehouseId)';
+    return 'StockAdjustmentsModels(id: $id, reference_no: $referenceNo, reason: $reason ,new_qty: $newQty,previous_qty: $previousQty ,qty: $qty,product_id: $productId, adjustment_type: $adjustmentType, source_type: $sourceType, user_id: $userId, warehouse_id: $warehouseId)';
   }
 }

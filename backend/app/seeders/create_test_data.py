@@ -178,14 +178,14 @@ TRANSFERS = [
      [("A4 Paper Ream", 30), ("Dish Soap 500ml", 40)]),
 ]
 
-# reference, warehouse, product, kind, qty, days ago, reason
+# reference, warehouse, product, kind, source, qty, days ago, reason
 ADJUSTMENTS = [
-    ("ADJ-2026-001", "WH001", "Water 1.5L", "increase", 12, 10, "Stock count correction"),
-    ("ADJ-2026-002", "WH001", "Lays Chips 60g", "decrease", 5, 4, "Damaged packaging"),
-    ("ADJ-2026-003", "WH002", "A4 Paper Ream", "increase", 8, 1, "Stock count correction"),
-    ("ADJ-2026-004", "WH002", "Sandwich Bread", "decrease", 6, 2, "Expired stock"),
-    ("ADJ-2026-005", "WH001", "Fanta Orange 330ml", "decrease", 4, 7, "Damaged goods"),
-    ("ADJ-2026-006", "WH002", "Tissue Box", "increase", 10, 3, "Stock count correction"),
+    ("ADJ-2026-001", "WH001", "Water 1.5L", "increase", "count_correction", 12, 10, "Stock count correction"),
+    ("ADJ-2026-002", "WH001", "Lays Chips 60g", "decrease", "damage", 5, 4, "Damaged packaging"),
+    ("ADJ-2026-003", "WH002", "A4 Paper Ream", "increase", "count_correction", 8, 1, "Stock count correction"),
+    ("ADJ-2026-004", "WH002", "Sandwich Bread", "decrease", "expiry", 6, 2, "Expired stock"),
+    ("ADJ-2026-005", "WH001", "Fanta Orange 330ml", "decrease", "damage", 4, 7, "Damaged goods"),
+    ("ADJ-2026-006", "WH002", "Tissue Box", "increase", "count_correction", 10, 3, "Stock count correction"),
 ]
 
 # request_no, warehouse, days ago, status, items [(product, unit, qty)], reason
@@ -466,7 +466,7 @@ def _seed_transfers(session, data, movements):
 
 def _seed_adjustments(session, data, movements):
     users = {u.name: u for u in session.exec(select(User)).all()}
-    for reference_no, wh_ref, product_name, kind, qty, days_ago, reason in ADJUSTMENTS:
+    for reference_no, wh_ref, product_name, kind, source_type, qty, days_ago, reason in ADJUSTMENTS:
         product_id = data["products"][product_name].id
         warehouse_id = _warehouse(data, wh_ref).id
         sign = qty if kind == "increase" else -qty
@@ -480,6 +480,7 @@ def _seed_adjustments(session, data, movements):
                 "warehouse_id": warehouse_id,
                 "user_id": users["stockmanager"].id,
                 "adjustment_type": kind,
+                "source_type": source_type,
                 "qty": qty,
                 "previous_qty": previous,
                 "new_qty": max(0, previous + sign),
@@ -566,7 +567,7 @@ def _seed_audit_logs(session, data):
     log("stockmanager", "Signed in", "LOGIN", "user", users["stockmanager"].id, 10)
     log("stockmanager", f"Stock adjustment {adjustment.reference_no}", "CREATE", "stock_adjustments", adjustment.id, 10,
         new={"reference_no": adjustment.reference_no, "adjustment_type": adjustment.adjustment_type,
-             "qty": adjustment.qty, "reason": adjustment.reason})
+             "source_type": adjustment.source_type, "qty": adjustment.qty, "reason": adjustment.reason})
     log("admin", f"Updated product {cola.name}", "UPDATE", "product", cola.id, 30,
         old={"sale_price": "0.55"}, new={"sale_price": str(cola.sale_price)})
     log("admin", f"Approved request {request.request_no}", "UPDATE", "purchase_requests", request.id, 7,

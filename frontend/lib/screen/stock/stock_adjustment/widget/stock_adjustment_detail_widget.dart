@@ -141,6 +141,10 @@ class StockAdjustmentDetailWidget extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            _value(
+                              'Source Type',
+                              adjustmentSourceTypeLabel(data['source_type']),
+                            ),
                             _value('Reason', adjustmentValue(data['reason'])),
                             _value('User', adjustmentRelation(data, 'user')),
                             _value('Created at', _date(data['created_at'])),

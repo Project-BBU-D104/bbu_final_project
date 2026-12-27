@@ -62,6 +62,7 @@ void main() {
     expect(find.text('Select a product'), findsOneWidget);
     expect(find.text('Enter a reason for this adjustment'), findsOneWidget);
     expect(find.text('Please select an adjustment type'), findsOneWidget);
+    expect(find.text('Please select a source type'), findsOneWidget);
     expect(
       find.text('Enter a whole quantity greater than zero'),
       findsOneWidget,
@@ -79,6 +80,7 @@ void main() {
       c.selectedWarehouse.value = '1';
       c.selectedProduct.value = '1';
       c.selectedAdjustmentType.value = 'increase';
+      c.selectedSourceType.value = 'count_correction';
       c.adjustmentQtyController.text = '4';
       c.reasonController.text = 'Stock count';
       // Live 10 minus original 3 plus draft 4.
@@ -149,6 +151,7 @@ void main() {
       c.selectedWarehouse.value = '1';
       c.selectedProduct.value = '1';
       c.selectedAdjustmentType.value = 'increase';
+      c.selectedSourceType.value = 'count_correction';
       c.adjustmentQtyController.text = '3';
       c.referenceController.text = 'keep ref';
       c.reasonController.text = 'keep reason';
@@ -199,6 +202,7 @@ void main() {
     c.selectedWarehouse.value = '1';
     c.selectedProduct.value = '1';
     c.selectedAdjustmentType.value = 'increase';
+    c.selectedSourceType.value = 'count_correction';
     c.adjustmentQtyController.text = '3';
     c.reasonController.text = 'Stock count';
     await c.loadCurrentQty();
