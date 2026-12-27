@@ -44,7 +44,8 @@ class HomeController extends GetxController {
     await Future.wait([getRecentPurchase(), getRecentSale()]);
   }
 
-  bool get canViewReport => storage.hasRole('Admin');
+  bool get canViewReport =>
+      storage.hasRole('Admin') || storage.hasRole('Supervisor');
 
   @override
   void onReady() {

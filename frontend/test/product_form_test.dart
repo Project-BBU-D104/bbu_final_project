@@ -30,7 +30,8 @@ import 'profile_widget_test.dart' show FakeStorageService;
 
 class _TestStorage extends FakeStorageService {
   @override
-  bool hasRole(String role) => false;
+  bool hasRole(String role) =>
+      role.toLowerCase() == 'admin' || role.toLowerCase() == 'stock manager';
 }
 
 class _CountingSaleController extends SaleController {

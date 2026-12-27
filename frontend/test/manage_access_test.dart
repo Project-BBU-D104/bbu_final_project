@@ -93,28 +93,45 @@ void main() {
     Get.reset();
   });
 
-  // Customer, Sale Payment, Warehouse Stock and Audit Logs are intentionally
-  // hidden from the Manage menu for every role.
-  const hiddenTiles = [
-    'Customer',
-    'Sale Payment',
-    'Warehouse Stock',
-    'Audit Logs',
-  ];
+  // Sale Payment and Warehouse Stock are intentionally hidden from the
+  // Manage menu for every role.
+  const hiddenTiles = ['Sale Payment', 'Warehouse Stock'];
+  const auditLogRoles = {'admin', 'owner', 'supervisor'};
 
-  for (final role in ['cashier', 'stock manager', 'admin', 'owner']) {
-    test('$role does not see the hidden tiles', () {
+  for (final role in [
+    'cashier',
+    'stock manager',
+    'supervisor',
+    'admin',
+    'owner',
+  ]) {
+    test('$role sees only the allowed Manage tiles', () {
       fake.role = role;
       final controller = ManageController();
 
       final titles = visibleItemTitles(controller);
+      final sectionTitles = controller.accessibleSections
+          .map((section) => section['title'])
+          .toList();
 
       for (final title in hiddenTiles) {
         expect(titles, isNot(contains(title)));
       }
       expect(
-        controller.accessibleSections.map((section) => section['title']),
-        isNot(contains('History Management')),
+        titles.contains('Audit Logs'),
+        auditLogRoles.contains(role),
+        reason: 'Audit Logs visibility for $role',
+      );
+      expect(
+        sectionTitles,
+        auditLogRoles.contains(role)
+            ? contains('History Management')
+            : isNot(contains('History Management')),
+      );
+      expect(
+        titles.contains('Customer'),
+        role == 'cashier' || role == 'admin' || role == 'owner',
+        reason: 'Customer visibility for $role',
       );
     });
   }

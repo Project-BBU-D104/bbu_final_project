@@ -52,12 +52,14 @@ class ProductScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
-                      IconButton.filled(
-                        tooltip: 'Add Product'.tr,
-                        onPressed: () => productCtrl.addProduct(context),
-                        icon: const Icon(Icons.add),
-                      ),
+                      if (productCtrl.canWrite) ...[
+                        const SizedBox(width: AppSpacing.md),
+                        IconButton.filled(
+                          tooltip: 'Add Product'.tr,
+                          onPressed: () => productCtrl.addProduct(context),
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),

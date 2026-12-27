@@ -1,10 +1,14 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/product_controller.dart';
+import 'package:frontend/locator.dart';
 import 'package:frontend/screen/product/product_screen.dart';
 import 'package:frontend/screen/product/widget/product_card_detail_widget.dart';
 import 'package:frontend/services/main_service/product_service.dart';
+import 'package:frontend/services/storage_service.dart';
 import 'package:get/get.dart';
+
+import 'manage_access_test.dart' show FakeStorageService;
 
 class _FakeProductService implements ProductService {
   _FakeProductService(this.items);
@@ -83,6 +87,9 @@ Future<void> _deleteFirstProduct(WidgetTester tester, String name) async {
 void main() {
   setUpAll(() {
     dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
+    locator.registerSingleton<IStorageService>(
+      FakeStorageService()..role = 'Admin',
+    );
   });
 
   tearDown(Get.reset);

@@ -28,7 +28,7 @@ class TestLanguageController extends GetxController
 
 void main() {
   late List<GetPage> originalPages;
-  late FakeStorageService storage;
+  final storage = FakeStorageService();
   setUpAll(() async {
     dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
     for (final font in ['NotoSans', 'NotoSansKhmer', 'MaterialIcons-Regular']) {
@@ -40,7 +40,6 @@ void main() {
   });
   setUp(() {
     Get.testMode = true;
-    storage = FakeStorageService();
     locator.registerSingleton<IStorageService>(storage);
     Get.put<LanguageController>(TestLanguageController());
     Get.put(ThemeController(storageService: storage));
@@ -86,8 +85,12 @@ void main() {
       ..addAll(originalPages);
   });
 
-  Future<void> showApp(WidgetTester tester, {bool admin = false}) async {
-    storage.role = admin ? 'Admin' : 'cashier';
+  Future<void> showApp(
+    WidgetTester tester, {
+    bool admin = false,
+    String? role,
+  }) async {
+    storage.role = role ?? (admin ? 'Admin' : 'cashier');
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -175,6 +178,18 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Direct entry shows Report for Supervisor without Home route', (
+    tester,
+  ) async {
+    await showApp(tester, role: 'Supervisor');
+    Get.offAllNamed('/feature');
+    await tester.pumpAndSettle();
+    expect(Get.isRegistered<HomeController>(), isFalse);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.text('Report'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Direct entry can open Profile without an existing Home route', (
     tester,

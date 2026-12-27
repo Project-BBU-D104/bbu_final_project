@@ -27,8 +27,14 @@ import 'product_test_support.dart';
 import 'profile_widget_test.dart' show FakeStorageService;
 
 class _TestStorage extends FakeStorageService {
+  String role = 'Admin';
+
   @override
-  bool hasRole(String role) => false;
+  String get currentUserRole => role;
+
+  @override
+  bool hasRole(String role) =>
+      currentUserRole.trim().toLowerCase() == role.trim().toLowerCase();
 }
 
 /// Fails getProducts on demand while keeping already-loaded items.
@@ -144,8 +150,72 @@ void main() {
     }
   });
 
-  setUp(() => Get.testMode = true);
+  setUp(() {
+    Get.testMode = true;
+    (locator<IStorageService>() as _TestStorage).role = 'Admin';
+  });
   tearDown(Get.reset);
+
+  test('canWrite is limited to Admin and Stock Manager', () {
+    final c = ProductController(service: FakeProductService([]));
+    final s = locator<IStorageService>() as _TestStorage;
+    for (final role in ['Admin', 'Stock Manager']) {
+      s.role = role;
+      expect(c.canWrite, isTrue, reason: role);
+    }
+    for (final role in ['Supervisor', 'Cashier']) {
+      s.role = role;
+      expect(c.canWrite, isFalse, reason: role);
+    }
+  });
+
+  testWidgets('cashier sees product list and detail read-only', (tester) async {
+    (locator<IStorageService>() as _TestStorage).role = 'Cashier';
+    seedProductLookups();
+    final service = _RecordingProductService(twoProducts());
+    final controller = await pumpProductScreen(
+      tester,
+      service: service,
+      realDetail: true,
+    );
+
+    expect(find.byTooltip('Add Product'), findsNothing);
+    expect(find.byType(ProductCardWidget), findsWidgets);
+    await tester.tap(find.text('Water'));
+    await tester.pumpAndSettle();
+
+    final detail = find.byType(ProductCardDetailWidget);
+    expect(detail, findsOneWidget);
+    expect(
+      find.descendant(of: detail, matching: find.text('Product Information')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: detail, matching: find.text('Delete')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: detail, matching: find.text('Edit')),
+      findsNothing,
+    );
+
+    final context = tester.element(detail);
+    controller.addProduct(context);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductFormWidget), findsNothing);
+    await controller.onEditProduct(1, context);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductFormWidget), findsNothing);
+    await controller.onSaveProduct(context);
+    await controller.onUpdateProduct(1, context);
+    controller.onDeleteProduct(1, context);
+    await tester.pumpAndSettle();
+    expect(find.text('Ok'), findsNothing);
+    expect(service.createCalls, 0);
+    expect(service.updateCalls, 0);
+    expect(service.deleteCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('product list adapts to available width', (tester) async {
     // Available content width = view width - 2 * outer padding (32 at >= 600).

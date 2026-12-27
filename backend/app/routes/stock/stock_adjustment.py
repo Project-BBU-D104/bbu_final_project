@@ -12,7 +12,7 @@ router = APIRouter(prefix="/stock_adjustment", tags=["stock_adjustment"])
 
 CACHE_NS = "stock_adjustment"
 CACHE_TTL = 60  # seconds
-require_adjustment_access = require_roles("Admin", "Stock Manager")
+require_adjustment_access = require_roles("Admin", "Stock Manager", read_only=("Supervisor",))
 
 @router.post("/", response_model=StockAdjustmentRead)
 async def create_new_stock_adjustment(stock_adjustment: StockAdjustmentCreate, session: Session = Depends(get_session), user=Depends(require_adjustment_access)):

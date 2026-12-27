@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from passlib.context import CryptContext
@@ -75,9 +75,11 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid user")
     return user
 
-def require_roles(*allowed):
-    def checker(user = Depends(get_current_user)):
-        if user.role.name not in allowed:
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
-        return user
+def require_roles(*allowed, read_only=()):
+    def checker(request: Request, user=Depends(get_current_user)):
+        if user.role.name in allowed:
+            return user
+        if request.method in ("GET", "HEAD") and user.role.name in read_only:
+            return user
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     return checker
