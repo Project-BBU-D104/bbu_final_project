@@ -168,7 +168,7 @@ void main() {
                   payment ? findsOneWidget : findsNothing,
                 );
                 if (!payment) {
-                  expect(find.byTooltip('New Sale'.tr), findsOneWidget);
+                  expect(find.byTooltip('New Sale'.tr), findsNothing);
                 }
               }
               expect(tester.takeException(), isNull);
@@ -179,7 +179,7 @@ void main() {
     }
   }
 
-  testWidgets('mobile sale list uses title-only app bar and search/add row', (
+  testWidgets('mobile sale list uses title-only app bar and search row', (
     tester,
   ) async {
     SaleListController.invalidateCache();
@@ -204,17 +204,14 @@ void main() {
     expect(appBar.actions, isNull);
     expect(appBar.showRefresh, isFalse);
     expect(find.byTooltip('Refresh'.tr), findsNothing);
-    expect(find.byTooltip('New Sale'.tr), findsOneWidget);
+    expect(find.byTooltip('New Sale'.tr), findsNothing);
     expect(find.text('New Sale'.tr), findsNothing);
-    final search = tester.getRect(find.byType(TextField));
-    final add = tester.getRect(find.byTooltip('New Sale'.tr));
-    expect(add.left, greaterThan(search.right));
-    expect(add.center.dy, closeTo(search.center.dy, 0.1));
+    expect(find.byType(TextField), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'desktop sale list header is title-only and add shares search row',
+    'desktop sale list header is title-only with search row',
     (tester) async {
       SaleListController.invalidateCache();
       Get.put(
@@ -242,12 +239,9 @@ void main() {
       expect(header.leading, isNotNull);
       expect(find.byTooltip('Back'.tr), findsOneWidget);
       expect(find.byTooltip('Refresh'.tr), findsNothing);
-      expect(find.byTooltip('New Sale'.tr), findsOneWidget);
+      expect(find.byTooltip('New Sale'.tr), findsNothing);
       expect(find.text('New Sale'.tr), findsNothing);
-      final search = tester.getRect(find.byType(TextField));
-      final add = tester.getRect(find.byTooltip('New Sale'.tr));
-      expect(add.left, greaterThan(search.right));
-      expect(add.center.dy, closeTo(search.center.dy, 0.1));
+      expect(find.byType(TextField), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

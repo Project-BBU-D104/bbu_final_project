@@ -624,6 +624,7 @@ const Map<String, String> enUS = {
   'Search Warehouse': 'Search Warehouse',
   'Search Sale': 'Search Sale',
   'Sale List Detail': 'Sale List Detail',
+  'Sale Detail': 'Sale Detail',
   'New Sale': 'New Sale',
   'Payment': 'Payment',
   'Search Role': 'Search Role',

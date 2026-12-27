@@ -9,7 +9,6 @@ from app.models.currency import Currency
 from app.models.product import Product
 from app.models.sale import Sale
 from app.models.sale_items import SaleItems
-from app.models.system_configuration import SystemConfiguration
 from app.models.warehouse_stock import WarehouseStock
 from app.security import get_current_user
 from app.crud.system_configuration.system_configuration import get_low_stock_warning
@@ -20,22 +19,15 @@ router = APIRouter(
 )
 
 
-def _default_currency(session: Session, user) -> Currency | None:
-    configuration = None
-    if user.system_configuration_id is not None:
-        configuration = session.get(SystemConfiguration, user.system_configuration_id)
-    if configuration is None:
-        configuration = session.execute(
-            select(SystemConfiguration).order_by(SystemConfiguration.id)
-        ).scalars().first()
-    return (
-        session.get(Currency, configuration.default_currency_id)
-        if configuration else None
-    )
+def _usd_currency(session: Session) -> Currency | None:
+    # Dashboard always reports in USD regardless of the configured default.
+    return session.execute(
+        select(Currency).where(func.lower(Currency.code) == "usd")
+    ).scalars().first()
 
 
-def _default_rate(session: Session, user) -> float:
-    currency = _default_currency(session, user)
+def _usd_rate(session: Session) -> float:
+    currency = _usd_currency(session)
     return float(currency.exchange_rate) if currency else 1.0
 
 
@@ -59,8 +51,8 @@ def get_kpi_data(
     user = Depends(get_current_user),
 ):
     threshold = int(get_low_stock_warning(session, user.system_configuration_id))
-    currency = _default_currency(session, user)
-    default_rate = float(currency.exchange_rate) if currency else 1.0
+    currency = _usd_currency(session)
+    usd_rate = float(currency.exchange_rate) if currency else 1.0
     month_start, month_end = _current_month_bounds()
 
     stock_value = (
@@ -69,7 +61,7 @@ def get_kpi_data(
                 func.sum(
                     WarehouseStock.qty
                     * Product.cost_price
-                    * default_rate
+                    * usd_rate
                     / Currency.exchange_rate
                 ),
                 0,
@@ -111,8 +103,8 @@ def get_kpi_data(
         )
     ).mappings().one()
     result = dict(row)
-    result["currency_code"] = currency.code if currency else None
-    result["currency_symbol"] = currency.symbol if currency else None
+    result["currency_code"] = currency.code if currency else "USD"
+    result["currency_symbol"] = currency.symbol if currency else "$"
     return result
 
 
@@ -121,13 +113,13 @@ def get_monthly_sales(
     session: Session = Depends(get_session),
     user = Depends(get_current_user),
 ):
-    default_rate = _default_rate(session, user)
+    usd_rate = _usd_rate(session)
     sale_year = extract("year", Sale.sale_date)
     sale_month = extract("month", Sale.sale_date)
     amount = func.sum(
         Sale.total_amount
-        * default_rate
-        / func.coalesce(Currency.exchange_rate, default_rate)
+        * usd_rate
+        / func.coalesce(Currency.exchange_rate, usd_rate)
     )
     recent = (
         select(
@@ -155,12 +147,12 @@ def get_revenue_by_category(
     session: Session = Depends(get_session),
     user = Depends(get_current_user),
 ):
-    default_rate = _default_rate(session, user)
+    usd_rate = _usd_rate(session)
     amount = func.coalesce(
         func.sum(
             SaleItems.subtotal
-            * default_rate
-            / func.coalesce(Currency.exchange_rate, default_rate)
+            * usd_rate
+            / func.coalesce(Currency.exchange_rate, usd_rate)
         ),
         0,
     )
@@ -185,7 +177,7 @@ def get_low_stock_products(
     user = Depends(get_current_user),
 ):
     threshold = int(get_low_stock_warning(session, user.system_configuration_id))
-    default_rate = _default_rate(session, user)
+    usd_rate = _usd_rate(session)
     stock_quantity = func.coalesce(func.sum(WarehouseStock.qty), 0)
 
     stmt = (
@@ -193,7 +185,7 @@ def get_low_stock_products(
             Product.id.label("id"),
             Product.name.label("product_name"),
             (
-                Product.sale_price * default_rate / Currency.exchange_rate
+                Product.sale_price * usd_rate / Currency.exchange_rate
             ).label("price"),
             stock_quantity.label("stock_quantity"),
         )
@@ -218,12 +210,12 @@ def get_top_selling_products(
     session: Session = Depends(get_session),
     user = Depends(get_current_user),
 ):
-    default_rate = _default_rate(session, user)
+    usd_rate = _usd_rate(session)
     total_sold = func.sum(SaleItems.qty)
     total_revenue = func.sum(
         SaleItems.subtotal
-        * default_rate
-        / func.coalesce(Currency.exchange_rate, default_rate)
+        * usd_rate
+        / func.coalesce(Currency.exchange_rate, usd_rate)
     )
 
     stmt = (

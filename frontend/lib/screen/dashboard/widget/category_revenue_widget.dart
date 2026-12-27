@@ -19,12 +19,7 @@ class CategoryRevenueWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final palette = <Color>[
-      colors.primary,
-      colors.secondary,
-      colors.error,
-      colors.tertiary,
-    ];
+    const palette = AppTokens.chartPalette;
     double amountOf(Map<String, dynamic> item) =>
         double.tryParse(item['amount']?.toString() ?? '') ?? 0;
     final total = data.fold<double>(0, (sum, item) => sum + amountOf(item));

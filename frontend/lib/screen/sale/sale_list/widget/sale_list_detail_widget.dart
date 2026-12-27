@@ -57,11 +57,14 @@ class SaleListDetailWidget extends StatelessWidget {
         : null;
     if (sale.isEmpty) {
       return Scaffold(
-        appBar: desktop ? null : CustomAppBar(title: 'Sale', onBack: back),
+        appBar: desktop
+            ? null
+            : CustomAppBar(title: 'Sale Detail', onBack: back),
         body: AppPage(
           child: ListView(
             children: [
               AppPageHeader(
+                title: 'Sale Detail',
                 leading: backControl,
                 compactActionsAlignment: Alignment.centerLeft,
               ),
@@ -78,14 +81,6 @@ class SaleListDetailWidget extends StatelessWidget {
     final items = sale['sale_items'] is List
         ? sale['sale_items'] as List
         : const [];
-    Widget newSaleButton(bool enabled) => FilledButton.icon(
-      onPressed: enabled ? () => Get.toNamed(AppRoutes.sale) : null,
-      icon: const Icon(Icons.add),
-      label: Text('New Sale'.tr),
-    );
-    final newSale = ctr == null
-        ? newSaleButton(true)
-        : Obx(() => newSaleButton(ctr.deletingIds.isEmpty));
     final invoice = AppSectionCard(
       title: 'Invoice',
       child: Column(
@@ -169,20 +164,16 @@ class SaleListDetailWidget extends StatelessWidget {
       ),
     );
     return Scaffold(
-      appBar: desktop ? null : CustomAppBar(title: 'Sale', onBack: back),
+      appBar: desktop
+          ? null
+          : CustomAppBar(title: 'Sale Detail', onBack: back),
       body: AppPage(
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (desktop)
-                AppPageHeader(
-                  title: 'Sale',
-                  leading: backControl,
-                  actions: newSale,
-                )
-              else
-                Align(alignment: Alignment.centerLeft, child: newSale),
+                AppPageHeader(title: 'Sale Detail', leading: backControl),
               if (ctr != null)
                 Obx(
                   () => ctr.loadError.value.isEmpty

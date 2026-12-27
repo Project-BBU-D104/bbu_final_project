@@ -73,12 +73,6 @@ class SaleListScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            IconButton.filled(
-                              tooltip: 'New Sale'.tr,
-                              onPressed: ctr.onNewSale,
-                              icon: const Icon(Icons.add),
-                            ),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.lg),

@@ -626,6 +626,7 @@ const Map<String, String> kmKH = {
   'Search Warehouse': 'ស្វែងរកឃ្លាំង',
   'Search Sale': 'ស្វែងរកការលក់',
   'Sale List Detail': 'ព័ត៌មានលម្អិតបញ្ជីការលក់',
+  'Sale Detail': 'ព័ត៌មានលម្អិតនៃការលក់',
   'New Sale': 'ការលក់ថ្មី',
   'Payment': 'ការទូទាត់',
   'Search Role': 'ស្វែងរកតួនាទី',
