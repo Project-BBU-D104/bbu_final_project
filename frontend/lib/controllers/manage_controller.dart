@@ -35,13 +35,19 @@ class ManageController extends GetxController {
 
   final List<Map<String, dynamic>> sections = [
     {
-      "title": "Supplier Management",
+      "title": "Supplier & Customer Management",
       "items": [
         {
           "title": "Supplier",
           "subtitle": "Supplier Management",
           "icon": Icons.local_shipping_outlined,
           "route": AppRoutes.supplier,
+        },
+        {
+          "title": "Customer",
+          "subtitle": "Customer Management",
+          "icon": Icons.person_outlined,
+          "route": AppRoutes.customer,
         },
       ],
     },

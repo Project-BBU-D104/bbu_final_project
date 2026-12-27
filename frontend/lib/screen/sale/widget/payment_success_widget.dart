@@ -34,8 +34,16 @@ class _PaymentSuccessWidgetState extends State<PaymentSuccessWidget> {
         : null;
     final date = DateTime.tryParse(receipt['payment_date']?.toString() ?? '');
     final rows = _receiptRows(receipt, currency, date);
-    void returnToSale() =>
-        Get.offNamedUntil(AppRoutes.sale, ModalRoute.withName(AppRoutes.home));
+    void returnToSale() {
+      // Pop back to the sale route that is already underneath the receipt so
+      // its SaleController is reused instead of racing with route disposal.
+      Get.until(
+        (route) => route.settings.name == AppRoutes.sale || route.isFirst,
+      );
+      if (Get.currentRoute != AppRoutes.sale) {
+        Get.offNamed(AppRoutes.sale);
+      }
+    }
     return Scaffold(
       appBar: DesktopAppShell.isVisible(context)
           ? null

@@ -400,6 +400,43 @@ void main() {
     expect(ctr.customerMode.value, SaleCustomerMode.walkIn);
     expect(ctr.selectedCustomer.value, isNull);
   });
+  testWidgets('controller can submit another sale after a successful checkout', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final sales = SaleTestSaleService();
+    final payments = SaleTestPaymentService();
+    final ctr = SaleController(service: sales, salePaymentService: payments);
+    seedSaleCurrency(ctr);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    ctr.selectedPaymentType.value = {'id': 1, 'name': 'Cash'};
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: const Scaffold(),
+        getPages: [
+          GetPage(
+            name: '/payment-success',
+            page: () => const Scaffold(body: Text('Receipt')),
+          ),
+        ],
+      ),
+    );
+    final first = ctr.onPayment();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    await first;
+    expect(sales.createCalls, hasLength(1));
+    expect(ctr.selectedPaymentType.value, isNotNull);
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    expect(ctr.canCheckout, isTrue);
+    final second = ctr.onPayment();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    await second;
+    expect(sales.createCalls, hasLength(2));
+  });
   testWidgets('checkout records sale and payment in one request', (
     tester,
   ) async {
