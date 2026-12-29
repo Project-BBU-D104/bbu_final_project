@@ -44,7 +44,7 @@ def _add_sale(session, user, customer, invoice_no, sale_date, currency_code, tot
     return sale
 
 
-def test_dashboard_converts_amounts_to_default_currency(session, seed):
+def test_dashboard_converts_amounts_to_usd(session, seed):
     riel = Currency(name="Riel", code="KHR", symbol="៛", exchange_rate=4000.0)
     role = Role(name="Cashier")
     session.add_all([riel, role])
@@ -121,33 +121,33 @@ def test_dashboard_converts_amounts_to_default_currency(session, seed):
     session.commit()
 
     kpi = dashboard.get_kpi_data(session=session, user=user)
-    assert Decimal(str(kpi["total_stock_value"])) == Decimal("80000")
+    assert Decimal(str(kpi["total_stock_value"])) == Decimal("20")
     assert kpi["low_stock_alerts"] == 1
     assert Decimal(str(kpi["stock_movement"])) == Decimal("3")
-    assert kpi["currency_code"] == "KHR"
-    assert kpi["currency_symbol"] == "៛"
+    assert kpi["currency_code"] == "USD"
+    assert kpi["currency_symbol"] == "$"
 
     monthly = dashboard.get_monthly_sales(session=session, user=user)
     assert len(monthly) == 2
     assert [Decimal(str(row["amount"])) for row in monthly] == [
-        Decimal("20000"),
-        Decimal("46000"),
+        Decimal("5"),
+        Decimal("11.5"),
     ]
 
     categories = dashboard.get_revenue_by_category(session=session, user=user)
     assert {row["category"]: Decimal(str(row["amount"])) for row in categories} == {
-        "Snacks": Decimal("60000"),
-        "Drinks": Decimal("6000"),
+        "Snacks": Decimal("15"),
+        "Drinks": Decimal("1.5"),
     }
 
     low_stock = dashboard.get_low_stock_products(session=session, user=user)
     assert len(low_stock) == 1
     assert low_stock[0]["product_name"] == "Dollar item"
-    assert Decimal(str(low_stock[0]["price"])) == Decimal("12000")
+    assert Decimal(str(low_stock[0]["price"])) == Decimal("3")
     assert Decimal(str(low_stock[0]["stock_quantity"])) == Decimal("5")
 
     top = dashboard.get_top_selling_products(session=session, user=user)
     assert [(row["product_name"], Decimal(str(row["total_sold"])), Decimal(str(row["total_revenue"]))) for row in top] == [
-        ("Dollar item", Decimal("3"), Decimal("60000")),
-        ("Riel item", Decimal("1"), Decimal("6000")),
+        ("Dollar item", Decimal("3"), Decimal("15")),
+        ("Riel item", Decimal("1"), Decimal("1.5")),
     ]

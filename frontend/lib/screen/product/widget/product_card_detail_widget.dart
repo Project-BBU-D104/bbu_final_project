@@ -66,6 +66,7 @@ class ProductCardDetailWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
     final desktop = DesktopAppShell.isVisible(context);
+    final canWrite = ctr.canWrite;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Theme(
@@ -267,7 +268,7 @@ class ProductCardDetailWidget extends StatelessWidget {
                         onPressed: () => Get.back(),
                         icon: const Icon(Icons.arrow_back, size: 20),
                       ),
-                      actions: _actions(context, product),
+                      actions: canWrite ? _actions(context, product) : null,
                     ),
                     const SizedBox(height: AppSpacing.xxl),
                   ],
@@ -325,7 +326,7 @@ class ProductCardDetailWidget extends StatelessWidget {
             ),
           );
         }),
-        bottomNavigationBar: desktop
+        bottomNavigationBar: desktop || !canWrite
             ? null
             : SafeArea(
                 child: Padding(

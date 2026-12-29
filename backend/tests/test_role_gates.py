@@ -1,0 +1,164 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import select
+
+import main as backend_main
+from app.models.role import Role
+from app.models.system_configuration import SystemConfiguration
+from app.models.user import User
+from app.routes.home import home as home_routes
+from app.security import get_current_user
+from app.services import telegram_service
+from database import get_session
+
+
+ROLES = ("Admin", "Supervisor", "Stock Manager", "Cashier")
+ALL_READERS = ("Supervisor", "Stock Manager", "Cashier")
+
+# (name, path, write roles, read-only roles) from ROLE_PERMISSIONS_PLAN.md.
+ROUTER_MATRIX = (
+    ("users", "/users/", ("Admin",), ()),
+    ("role", "/role/", ("Admin",), ()),
+    ("system_configuration", "/system_configuration/", ("Admin",), ALL_READERS),
+    ("currency", "/currency/", ("Admin",), ALL_READERS),
+    ("payment_type", "/payment_type/", ("Admin",), ALL_READERS),
+    ("unit", "/unit/", ("Admin",), ALL_READERS),
+    ("category", "/category/", ("Admin", "Stock Manager"), ("Supervisor", "Cashier")),
+    ("product", "/product/", ("Admin", "Stock Manager"), ("Supervisor", "Cashier")),
+    ("supplier", "/supplier/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("customer", "/customer/", ("Admin", "Cashier"), ("Supervisor",)),
+    ("warehouse", "/warehouse/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("warehouse_stock", "/warehouse_stock/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("stock_adjustment", "/stock_adjustment/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("product_transfer", "/product_transfer/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("product_transfer_item", "/product_transfer_item/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("purchase", "/purchase/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("purchase_payment", "/purchase_payment/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("purchase_request", "/purchase_request/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("purchase_request_items", "/purchase_request_items/", ("Admin", "Stock Manager"), ("Supervisor",)),
+    ("sale", "/sale/", ("Admin", "Cashier"), ("Supervisor",)),
+    ("sale_payment", "/sale_payment/", ("Admin", "Cashier"), ("Supervisor",)),
+    ("audit_logs", "/audit_logs/", ("Admin",), ("Supervisor",)),
+)
+
+
+def _make_role_user(session, role_name, config_id):
+    role = session.exec(select(Role).where(Role.name == role_name)).first()
+    if role is None:
+        role = Role(name=role_name)
+        session.add(role)
+        session.commit()
+        session.refresh(role)
+    user = User(
+        name=role_name,
+        email=f"{role_name.lower().replace(' ', '')}@example.com",
+        password="x",
+        role_id=role.id,
+        system_configuration_id=config_id,
+        phone=None,
+        photo=None,
+        is_active=True,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def client_factory(session, seed, monkeypatch):
+    monkeypatch.setattr(telegram_service, "BOT_TOKEN", None)
+    monkeypatch.setattr(telegram_service, "CHAT_ID", None)
+    monkeypatch.setattr(home_routes, "engine", session.get_bind())
+
+    config = SystemConfiguration(
+        company_name="Test shop",
+        default_currency_id=seed["currency"].id,
+        default_warehouse_id=seed["warehouse_a"].id,
+    )
+    session.add(config)
+    session.commit()
+    session.refresh(config)
+
+    def make_client(role_name):
+        backend_main.app.dependency_overrides[get_session] = lambda: session
+        if role_name is None:
+            backend_main.app.dependency_overrides.pop(get_current_user, None)
+        else:
+            user = _make_role_user(session, role_name, config.id)
+            backend_main.app.dependency_overrides[get_current_user] = lambda: user
+        return TestClient(backend_main.app)
+
+    yield make_client
+    backend_main.app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("role_name", ROLES)
+@pytest.mark.parametrize(
+    "name, path, write_roles, read_only_roles",
+    ROUTER_MATRIX,
+    ids=[row[0] for row in ROUTER_MATRIX],
+)
+def test_router_role_gates(
+    client_factory, role_name, name, path, write_roles, read_only_roles
+):
+    can_read = role_name in write_roles or role_name in read_only_roles
+    can_write = role_name in write_roles
+
+    with client_factory(role_name) as client:
+        get_response = client.get(path)
+        if can_read:
+            assert get_response.status_code != 403, (name, role_name, get_response.text)
+        else:
+            assert get_response.status_code == 403, (name, role_name, get_response.text)
+
+        post_response = client.post(path, json={})
+        if can_write:
+            assert post_response.status_code != 403, (name, role_name, post_response.text)
+        else:
+            assert post_response.status_code == 403, (name, role_name, post_response.text)
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/sale/", "/purchase/", "/stock_adjustment/", "/product_transfer/"],
+)
+def test_supervisor_can_read_report_routers(client_factory, path):
+    with client_factory("Supervisor") as client:
+        assert client.get(path).status_code == 200
+        assert client.post(path, json={}).status_code == 403
+
+
+def test_cashier_can_read_product_but_not_write(client_factory):
+    with client_factory("Cashier") as client:
+        assert client.get("/product/").status_code == 200
+        assert client.post("/product/", json={}).status_code == 403
+
+
+@pytest.mark.parametrize("role_name", ROLES)
+def test_all_role_routers_allow_every_role(client_factory, role_name):
+    with client_factory(role_name) as client:
+        assert client.get("/api/monthly-sales").status_code == 200
+        assert client.get("/api/recent-purchases").status_code == 200
+        assert client.get("/api/recent-sales").status_code == 200
+        assert client.get("/api/product-category/").status_code == 200
+        assert client.put("/profile/me", json={}).status_code != 403
+
+
+def test_telegram_and_auth_gates(client_factory):
+    with client_factory("Admin") as client:
+        assert client.post("/telegram/send", json={}).status_code != 403
+    for role_name in ("Supervisor", "Stock Manager", "Cashier"):
+        with client_factory(role_name) as client:
+            assert client.post("/telegram/send", json={}).status_code == 403
+    with client_factory(None) as client:
+        assert client.post("/auth/login/", json={}).status_code == 422
+
+
+def test_no_token_is_rejected(client_factory):
+    with client_factory(None) as client:
+        assert client.get("/product/").status_code in (401, 403)
+        assert client.post("/product/", json={}).status_code in (401, 403)
+        assert client.post("/stock_adjustment/", json={}).status_code in (401, 403)
+        assert client.post("/telegram/send", json={}).status_code in (401, 403)
+        assert client.put("/profile/me", json={}).status_code in (401, 403)

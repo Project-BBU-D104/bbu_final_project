@@ -49,12 +49,14 @@ class CategoryScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
-                      IconButton.filled(
-                        tooltip: 'Add Category'.tr,
-                        onPressed: () => controller.addCategory(context),
-                        icon: const Icon(Icons.add),
-                      ),
+                      if (controller.canWrite) ...[
+                        const SizedBox(width: AppSpacing.md),
+                        IconButton.filled(
+                          tooltip: 'Add Category'.tr,
+                          onPressed: () => controller.addCategory(context),
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),

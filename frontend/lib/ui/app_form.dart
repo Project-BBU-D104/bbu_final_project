@@ -44,7 +44,7 @@ class AppFormSection extends StatelessWidget {
 class AppFormField extends StatelessWidget {
   const AppFormField({
     super.key,
-    required this.label,
+    this.label,
     this.fieldKey,
     this.focusNode,
     this.controller,
@@ -68,7 +68,7 @@ class AppFormField extends StatelessWidget {
     this.wrapErrors = false,
   });
 
-  final String label;
+  final String? label;
 
   /// The key of the inner form field, for scroll-to-error.
   final Key? fieldKey;
@@ -122,7 +122,7 @@ class AppFormField extends StatelessWidget {
               Text(error, softWrap: true, overflow: TextOverflow.visible)
         : null,
     decoration: InputDecoration(
-      labelText: label.tr,
+      labelText: label?.tr,
       hintText: hint?.tr,
       suffixIcon: suffix,
     ),

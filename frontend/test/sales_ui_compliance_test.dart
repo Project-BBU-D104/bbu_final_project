@@ -280,7 +280,7 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
-      await expectReachable(tester, find.byTooltip('New Sale'.tr));
+      expect(find.byTooltip('New Sale'.tr), findsNothing);
       final search = find.byType(TextField);
       await expectReachable(tester, search);
       await tester.enterText(search, invoice);
@@ -297,7 +297,7 @@ void main() {
       for (final value in [invoice, r'2 × $5.00', r'$12.50']) {
         await expectReachable(tester, find.text(value).first);
       }
-      await expectReachable(tester, find.text('New Sale'.tr));
+      expect(find.text('New Sale'.tr), findsNothing);
       final delete = find.widgetWithText(TextButton, 'Delete'.tr);
       await expectReachable(tester, delete);
       await tester.tap(delete);
@@ -342,7 +342,6 @@ void main() {
         final controls = detail
             ? [
                 find.byTooltip('Back'.tr),
-                find.text('New Sale'.tr),
                 find.text('Delete'.tr),
               ]
             : [find.text('Back to Sale'.tr), find.text('Export Receipt'.tr)];

@@ -118,7 +118,8 @@ def test_zero_assignment_preserves_stock_history(session, seed, history):
     else:
         create_stock_adjustment(session, StockAdjustmentCreate(
             user_id=user.id, product_id=product.id, warehouse_id=a,
-            adjustment_type="decrease", qty=1, reason="Damaged", reference_no="",
+            adjustment_type="decrease", source_type="damage", qty=1,
+            reason="Damaged", reference_no="",
         ))
     rows = session.exec(select(WarehouseStock)).all()
     if history == "purchase":

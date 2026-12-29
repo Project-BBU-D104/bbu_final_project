@@ -32,6 +32,16 @@ void main() {
       'Updated at',
       'Increase',
       'Decrease',
+      'Source Type',
+      'Count correction',
+      'Damage',
+      'Expiry',
+      'Loss',
+      'Found',
+      'Other',
+      'Please select a source type',
+      'Increase adjustments only allow count correction or found stock',
+      'Enter a reference number for found stock',
     ];
     for (final key in keys) {
       expect(enUS[key], isNotEmpty, reason: key);

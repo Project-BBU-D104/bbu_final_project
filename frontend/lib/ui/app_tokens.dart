@@ -43,6 +43,18 @@ class AppTokens {
   static const double dashboardChartHeight = 200;
   static const double dashboardDonutHeight = 180;
 
+  /// Categorical chart colours; up to 8 categories without repeating.
+  static const List<Color> chartPalette = [
+    Color(0xff0064d2),
+    Color(0xffffc107),
+    Color(0xff00a389),
+    Color(0xffe53935),
+    Color(0xff8e24aa),
+    Color(0xffff7043),
+    Color(0xff3949ab),
+    Color(0xff43a047),
+  ];
+
   /// Tinted icon badge fill on cards.
   static const double iconBadgeAlpha = 0.14;
 

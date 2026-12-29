@@ -4,6 +4,7 @@ import 'package:frontend/controllers/stock_adjustment_controller.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:get/get.dart';
+import 'stock_adjustment_card_widget.dart';
 
 class StockAdjustmentFormWidget extends StatefulWidget {
   const StockAdjustmentFormWidget({super.key, this.stockAdjustmentId});
@@ -16,8 +17,8 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
   final c = Get.find<StockAdjustmentController>();
   final warehouses = Get.find<WarehouseController>();
   final _form = GlobalKey<FormState>();
-  final _fieldKeys = List.generate(5, (_) => GlobalKey<FormFieldState>());
-  final _focus = List.generate(5, (_) => FocusNode());
+  final _fieldKeys = List.generate(7, (_) => GlobalKey<FormFieldState>());
+  final _focus = List.generate(7, (_) => FocusNode());
   @override
   void dispose() {
     for (final node in _focus) {
@@ -247,17 +248,32 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                                 ),
                               ),
                             ],
-                            _pair(
-                              AppFormField(
-                                label: 'Previous Stock',
-                                controller: c.currentQtyController,
-                                readOnly: true,
-                              ),
-                              AppFormField(
-                                label: 'New Quantity',
-                                controller: c.newQtyController,
-                                readOnly: true,
-                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: AppFormField(
+                                    controller: c.currentQtyController,
+                                    readOnly: true,
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: AppFormField(
+                                    controller: c.newQtyController,
+                                    readOnly: true,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -265,16 +281,47 @@ class _StockAdjustmentFormState extends State<StockAdjustmentFormWidget> {
                         AppFormSection(
                           title: 'Reference and reason',
                           children: [
+                            _dropdown(
+                              index: 4,
+                              label: 'Source Type',
+                              value: c.selectedSourceType.value,
+                              options: adjustmentSourceTypes
+                                  .map(
+                                    (source) => {
+                                      'id': source,
+                                      'name': adjustmentSourceTypeLabel(
+                                        source,
+                                      ),
+                                    },
+                                  )
+                                  .toList(),
+                              error: 'Please select a source type',
+                              enabled: !saving,
+                              changed: (value) {
+                                c.selectedSourceType.value = value;
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
                             AppFormField(
                               label: 'Reference NO',
+                              fieldKey: _fieldKeys[5],
+                              focusNode: _focus[5],
                               controller: c.referenceController,
                               enabled: !saving,
+                              wrapErrors: true,
+                              validator: (_) =>
+                                  c.selectedAdjustmentType.value ==
+                                          'increase' &&
+                                      c.selectedSourceType.value == 'found' &&
+                                      c.referenceController.text.trim().isEmpty
+                                  ? 'Enter a reference number for found stock'.tr
+                                  : null,
                             ),
                             const SizedBox(height: AppSpacing.lg),
                             AppFormField(
                               label: 'Reason',
-                              fieldKey: _fieldKeys[4],
-                              focusNode: _focus[4],
+                              fieldKey: _fieldKeys[6],
+                              focusNode: _focus[6],
                               controller: c.reasonController,
                               enabled: !saving,
                               wrapErrors: true,

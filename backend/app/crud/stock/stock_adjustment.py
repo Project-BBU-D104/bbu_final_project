@@ -47,8 +47,17 @@ def _adjustment_delta(adjustment_type: str, qty: int) -> int:
     raise HTTPException(400, "Invalid adjustment type.")
 
 
+def _validate_source(adjustment_type: str, source_type: str, reference_no: str) -> None:
+    if adjustment_type == "increase" and source_type not in ("count_correction", "found"):
+        raise HTTPException(400, "Increase adjustments only allow count correction or found stock.")
+    if adjustment_type == "increase" and source_type == "found" and not reference_no.strip():
+        raise HTTPException(400, "Enter a reference number for found stock.")
+
+
 def create_stock_adjustment(session: Session, stock_adjustment: StockAdjustmentCreate):
     try:
+        reference_no = (stock_adjustment.reference_no or "").strip()
+        _validate_source(stock_adjustment.adjustment_type, stock_adjustment.source_type, reference_no)
         stock = get_stock_by_product_and_warehouse(
             session, stock_adjustment.warehouse_id, stock_adjustment.product_id, lock=True,
         )
@@ -57,7 +66,7 @@ def create_stock_adjustment(session: Session, stock_adjustment: StockAdjustmentC
             raise HTTPException(400, "Insufficient stock.")
 
         data = stock_adjustment.model_dump()
-        data["reference_no"] = data["reference_no"] or generate_reference_no(session)
+        data["reference_no"] = reference_no or generate_reference_no(session)
         adjustment = StockAdjustment(**data, previous_qty=stock.qty, new_qty=new_qty)
         stock.qty = new_qty
         session.add(adjustment)
@@ -102,6 +111,10 @@ def update_stock_adjustment(
             raise HTTPException(400, "Enter a reason for this adjustment.")
         qty = data.get("qty", adjustment.qty)
         adjustment_type = data.get("adjustment_type", adjustment.adjustment_type)
+        source_type = data.get("source_type", adjustment.source_type)
+        reference_no = (data.get("reference_no", adjustment.reference_no) or "").strip()
+        if any(key in data for key in ("adjustment_type", "source_type", "qty", "reference_no")):
+            _validate_source(adjustment_type, source_type, reference_no)
         delta = _adjustment_delta(adjustment_type, qty)
         original_delta = _adjustment_delta(adjustment.adjustment_type, adjustment.qty)
         stock = get_stock_by_product_and_warehouse(
@@ -117,11 +130,11 @@ def update_stock_adjustment(
             adjustment.new_qty = new_qty
 
         adjustment.sqlmodel_update({
-            "user_id": data.get("user_id", adjustment.user_id),
             "adjustment_type": adjustment_type,
+            "source_type": source_type,
             "qty": qty,
             "reason": reason,
-            "reference_no": data.get("reference_no", adjustment.reference_no),
+            "reference_no": reference_no,
             "updated_at": data.get("updated_at") or datetime.now(timezone.utc),
         })
         session.commit()

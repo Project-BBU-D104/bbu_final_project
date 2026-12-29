@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/controllers/category_controller.dart';
 import 'package:frontend/screen/category/category_screen.dart';
+import 'package:frontend/screen/category/widget/add_category_widget.dart';
 import 'package:frontend/screen/category/widget/card_category_widget.dart';
 import 'package:frontend/screen/category/widget/edit_category_widget.dart';
 import 'package:frontend/screen/category/widget/table_category_widget.dart';
@@ -15,8 +16,8 @@ void main() {
   setUp(setUpCategoryTests);
   tearDown(Get.reset);
 
-  Future<CategoryController> seed() async {
-    final c = CategoryController(service: FakeCategoryService());
+  Future<CategoryController> seed([FakeCategoryService? service]) async {
+    final c = CategoryController(service: service ?? FakeCategoryService());
     await c.getCategory();
     return Get.put<CategoryController>(c);
   }
@@ -146,6 +147,55 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
+  });
+
+  test('canWrite is limited to Admin and Stock Manager', () {
+    final c = CategoryController(service: FakeCategoryService());
+    for (final role in ['Admin', 'Stock Manager']) {
+      categoryTestStorage.role = role;
+      expect(c.canWrite, isTrue, reason: role);
+    }
+    for (final role in ['Supervisor', 'Cashier']) {
+      categoryTestStorage.role = role;
+      expect(c.canWrite, isFalse, reason: role);
+    }
+  });
+
+  testWidgets('cashier sees categories read-only', (tester) async {
+    final service = FakeCategoryService();
+    final c = await seed(service);
+    categoryTestStorage.role = 'Cashier';
+
+    await pumpCategoryHost(tester, home: CategoryScreen());
+    expect(find.byTooltip('Add Category'), findsNothing);
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Beta'), findsOneWidget);
+
+    final context = tester.element(find.byType(CategoryScreen));
+    c.addCategory(context);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddCategoryWidget), findsNothing);
+    await c.onEditCategory(1, context);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditCategoryWidget), findsNothing);
+    await c.onDeleteCategory(1, context);
+    await tester.pumpAndSettle();
+    expect(find.text('Ok'), findsNothing);
+    expect(service.deleteCalls, 0);
+
+    await pumpCategoryHost(
+      tester,
+      home: CategoryScreen(),
+      size: const Size(1440, 900),
+    );
+    expect(find.byType(CategoryTableWidget), findsOneWidget);
+    expect(find.text('Actions'), findsNothing);
+    expect(find.byTooltip('Edit'), findsNothing);
+    expect(find.byTooltip('Delete'), findsNothing);
+    await tester.tap(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditCategoryWidget), findsNothing);
   });
 
   testWidgets('category controls are labeled, sized, and themed', (

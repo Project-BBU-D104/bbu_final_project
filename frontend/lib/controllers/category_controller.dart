@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:frontend/controllers/search_controller.dart';
+import 'package:frontend/global.dart';
 import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/category/widget/add_category_widget.dart';
 import 'package:frontend/screen/category/widget/edit_category_widget.dart';
@@ -13,6 +14,9 @@ class CategoryController extends GetxController {
     : service = service ?? CategoryService();
 
   final CategoryService service;
+
+  bool get canWrite =>
+      storage.hasRole('Admin') || storage.hasRole('Stock Manager');
 
   // Shared cache so re-opening the screen does not re-fetch every time.
   static final List<Map<String, dynamic>> _cache = [];
@@ -111,7 +115,13 @@ class CategoryController extends GetxController {
   }
 
   void addCategory(BuildContext context) {
-    if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
+    if (!canWrite ||
+        _formOpen ||
+        isSaving.value ||
+        isOpeningEdit.value ||
+        isClosed) {
+      return;
+    }
     clearCategory();
     formError.value = '';
     _showForm(context, AddCategoryWidget());
@@ -148,7 +158,13 @@ class CategoryController extends GetxController {
   }
 
   Future<void> onEditCategory(int categoryId, BuildContext context) async {
-    if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
+    if (!canWrite ||
+        _formOpen ||
+        isSaving.value ||
+        isOpeningEdit.value ||
+        isClosed) {
+      return;
+    }
     final route = ModalRoute.of(context);
     isOpeningEdit.value = true;
     formError.value = '';
@@ -177,7 +193,7 @@ class CategoryController extends GetxController {
       _save(context, categoryId: categoryId);
 
   Future<void> _save(BuildContext context, {int? categoryId}) async {
-    if (isSaving.value || isClosed) return;
+    if (!canWrite || isSaving.value || isClosed) return;
     formError.value = '';
     final name = nameController.text.trim();
     if (name.isEmpty) {
@@ -242,7 +258,8 @@ class CategoryController extends GetxController {
   }
 
   Future<void> onDeleteCategory(int categoryId, BuildContext context) async {
-    if (isClosed ||
+    if (!canWrite ||
+        isClosed ||
         isSaving.value ||
         _confirmingDelete ||
         _formOpen ||
@@ -259,7 +276,12 @@ class CategoryController extends GetxController {
         confirmText: 'Ok'.tr,
         message: 'Do you want to delete this category?'.tr,
         onConfirm: () async {
-          if (isClosed || !context.mounted || route?.isCurrent != true) return;
+          if (!canWrite ||
+              isClosed ||
+              !context.mounted ||
+              route?.isCurrent != true) {
+            return;
+          }
           isSaving.value = true;
           formError.value = '';
           try {

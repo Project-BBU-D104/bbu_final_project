@@ -35,36 +35,37 @@ app.add_middleware(
 
 # Include routers
 app.include_router(auth_router)
-for router, dependency in (
-    (users_router, require_roles("Admin")),
-    (category_router, get_current_user),
-    (supplier_router, get_current_user),
-    (product_router, enable_low_stock_alerts),
-    (customer_router, get_current_user),
-    (role_router, require_roles("Admin")),
-    (audit_logs_router, get_current_user),
-    (warehouse_router, get_current_user),
-    (warehouse_stock_router, enable_low_stock_alerts),
-    (stock_adjustment_router, enable_low_stock_alerts),
-    (product_transfer_router, enable_low_stock_alerts),
-    (product_transfer_item_router, enable_low_stock_alerts),
-    (purchase_router, enable_low_stock_alerts),
-        (purchase_payments_router, get_current_user),
-    (purchase_requests_router, get_current_user),
-    (purchase_request_items_router, get_current_user),
-    (sale_router, enable_low_stock_alerts),
-    (sale_payment_router, get_current_user),
-    (profile_router, get_current_user),
-    (telegram_router, get_current_user),
-    (currency_router, get_current_user),
-    (payment_type_router, get_current_user),
-    (unit_router, get_current_user),
-    (recent_purchase_router, get_current_user),
-    (dashboard_router, get_current_user),
-    (product_category_router, get_current_user),
-    (system_configuration_router, get_current_user),
+for router, deps in (
+    (users_router, [require_roles("Admin")]),
+    (role_router, [require_roles("Admin")]),
+    (system_configuration_router, [require_roles("Admin", read_only=("Supervisor", "Stock Manager", "Cashier"))]),
+    (currency_router, [require_roles("Admin", read_only=("Supervisor", "Stock Manager", "Cashier"))]),
+    (payment_type_router, [require_roles("Admin", read_only=("Supervisor", "Stock Manager", "Cashier"))]),
+    (unit_router, [require_roles("Admin", read_only=("Supervisor", "Stock Manager", "Cashier"))]),
+    (category_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor", "Cashier"))]),
+    (product_router, [enable_low_stock_alerts, require_roles("Admin", "Stock Manager", read_only=("Supervisor", "Cashier"))]),
+    (supplier_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (customer_router, [require_roles("Admin", "Cashier", read_only=("Supervisor",))]),
+    (warehouse_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (warehouse_stock_router, [enable_low_stock_alerts, require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (stock_adjustment_router, [enable_low_stock_alerts]),   # role gate stays route-level
+    (product_transfer_router, [enable_low_stock_alerts, require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (product_transfer_item_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (purchase_router, [enable_low_stock_alerts, require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (purchase_payments_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (purchase_requests_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (purchase_request_items_router, [require_roles("Admin", "Stock Manager", read_only=("Supervisor",))]),
+    (sale_router, [enable_low_stock_alerts, require_roles("Admin", "Cashier", read_only=("Supervisor",))]),
+    (sale_payment_router, [require_roles("Admin", "Cashier", read_only=("Supervisor",))]),
+    (audit_logs_router, [require_roles("Admin", read_only=("Supervisor",))]),
+    (telegram_router, [require_roles("Admin")]),
+    # unchanged: profile / dashboard / recent_purchase / product_category (get_current_user)
+    (profile_router, [get_current_user]),
+    (dashboard_router, [get_current_user]),
+    (recent_purchase_router, [get_current_user]),
+    (product_category_router, [get_current_user]),
 ):
-    app.include_router(router, dependencies=[Depends(dependency)])
+    app.include_router(router, dependencies=[Depends(d) for d in deps])
 
 @app.get("/")
 def root():

@@ -60,7 +60,7 @@ Future<void> _initStorage() async {
     final directory = Directory(dir);
     if (!directory.existsSync()) {
       directory.createSync(recursive: true);
-    }
+    } 
     await GetStorage(".appsettings", dir).initStorage;
   } else {
     await GetStorage.init(boxName);
@@ -83,7 +83,7 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> {  
   final _route = ValueNotifier<String>(AppRoutes.landing);
 
   void _onRouting(Routing? routing) {

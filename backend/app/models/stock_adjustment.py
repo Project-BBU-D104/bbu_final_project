@@ -13,6 +13,7 @@ class StockAdjustment(SQLModel, table=True):
     warehouse_id: int = Field(foreign_key="warehouses.id")
     user_id: int = Field(foreign_key="user.id")
     adjustment_type: str
+    source_type: str = Field(default="other")
     qty: int
     previous_qty: int
     new_qty: int

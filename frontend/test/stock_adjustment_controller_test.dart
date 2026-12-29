@@ -31,6 +31,7 @@ void main() {
     c.selectedWarehouse.value = '1';
     c.selectedProduct.value = '1';
     c.selectedAdjustmentType.value = 'increase';
+    c.selectedSourceType.value = 'count_correction';
     c.adjustmentQtyController.text = '3';
     c.reasonController.text = 'Stocktake';
     await c.loadCurrentQty();
@@ -167,6 +168,7 @@ void main() {
     c.reasonController.text = '  Damaged  ';
     await c.onSaveStockAdjustment(context);
     expect(service.payload, containsPair('reason', 'Damaged'));
+    expect(service.payload, containsPair('source_type', 'count_correction'));
     expect(service.payload, containsPair('qty', 3));
     expect(service.payload, containsPair('user_id', 5));
     expect(service.payload, containsPair('product_id', 1));
@@ -174,6 +176,34 @@ void main() {
     expect(service.payload!.containsKey('previous_qty'), false);
     expect(service.payload!.containsKey('new_qty'), false);
   });
+  testWidgets('increase requires correction source and found reference', (
+    tester,
+  ) async {
+    final context = await adjustmentContext(tester);
+    await draft();
+    c.selectedSourceType.value = 'damage';
+    expect(c.validateDraft(), false);
+    expect(
+      c.formError.value,
+      'Increase adjustments only allow count correction or found stock',
+    );
+    await c.onSaveStockAdjustment(context);
+    expect(service.createCalls, 0);
+
+    c.selectedSourceType.value = 'found';
+    c.referenceController.clear();
+    expect(c.validateDraft(), false);
+    expect(c.formError.value, 'Enter a reference number for found stock');
+    await c.onSaveStockAdjustment(context);
+    expect(service.createCalls, 0);
+
+    c.referenceController.text = 'FOUND-1';
+    await c.onSaveStockAdjustment(context);
+    expect(service.createCalls, 1);
+    expect(service.payload, containsPair('source_type', 'found'));
+    expect(service.payload, containsPair('reference_no', 'FOUND-1'));
+  });
+
   testWidgets('whitespace reason prevents a request', (tester) async {
     final context = await adjustmentContext(tester);
     await draft();

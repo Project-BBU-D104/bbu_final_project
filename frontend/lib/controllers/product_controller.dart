@@ -4,6 +4,7 @@ import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/controllers/sale/sale_controller.dart';
 import 'package:frontend/controllers/unit_controller.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
+import 'package:frontend/global.dart';
 import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/product/widget/add_product_widget.dart';
@@ -21,6 +22,9 @@ class ProductController extends GetxController {
     : service = service ?? ProductService();
 
   final ProductService service;
+
+  bool get canWrite =>
+      storage.hasRole('Admin') || storage.hasRole('Stock Manager');
 
   CategoryController get categoryCtr => Get.isRegistered<CategoryController>()
       ? Get.find<CategoryController>()
@@ -262,7 +266,13 @@ class ProductController extends GetxController {
   }
 
   void addProduct(BuildContext context) {
-    if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
+    if (!canWrite ||
+        _formOpen ||
+        isSaving.value ||
+        isOpeningEdit.value ||
+        isClosed) {
+      return;
+    }
     clearProducts();
     formError.value = '';
     _showForm(context, AddProductWidget());
@@ -299,7 +309,7 @@ class ProductController extends GetxController {
   }
 
   Future<void> onSaveProduct(BuildContext context) async {
-    if (isSaving.value) return;
+    if (!canWrite || isSaving.value) return;
     isSaving.value = true;
     formError.value = '';
     try {
@@ -351,7 +361,13 @@ class ProductController extends GetxController {
   }
 
   Future<void> onEditProduct(int productId, BuildContext context) async {
-    if (_formOpen || isOpeningEdit.value || isSaving.value || isClosed) return;
+    if (!canWrite ||
+        _formOpen ||
+        isOpeningEdit.value ||
+        isSaving.value ||
+        isClosed) {
+      return;
+    }
     final route = ModalRoute.of(context);
     formError.value = '';
     isOpeningEdit.value = true;
@@ -389,7 +405,7 @@ class ProductController extends GetxController {
   }
 
   Future<void> onUpdateProduct(int productId, BuildContext context) async {
-    if (isSaving.value) return;
+    if (!canWrite || isSaving.value) return;
     isSaving.value = true;
     formError.value = '';
     try {
@@ -433,10 +449,12 @@ class ProductController extends GetxController {
   }
 
   void onDeleteProduct(int productId, BuildContext context) async {
+    if (!canWrite) return;
     showConfirmDialog(
       context: context,
       message: "Do you want to delete this product?".tr,
       onConfirm: () async {
+        if (!canWrite) return;
         try {
           await service.deleteProduct(productId);
           // Refresh category list

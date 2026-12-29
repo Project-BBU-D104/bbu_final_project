@@ -348,7 +348,7 @@ void main() {
 
   for (final size in [const Size(390, 844), const Size(1440, 900)]) {
     testWidgets(
-      'history detail new-sale and payment-save routes preserve separate queries $size',
+      'history detail and payment-save routes preserve separate queries $size',
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -411,7 +411,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(Get.currentRoute, '/sale-list-detail');
         expect((Get.arguments as Map)['id'], 1);
-        await tester.tap(find.widgetWithText(FilledButton, 'New Sale'));
+        expect(find.text('New Sale'), findsNothing);
+        Get.offNamed('/sale');
         await tester.pumpAndSettle();
         expect(Get.currentRoute, '/sale');
         expect(

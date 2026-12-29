@@ -111,11 +111,26 @@ class DelayedCategoryService extends FakeCategoryService {
   }
 }
 
+class CategoryTestStorage extends FakeStorageService {
+  String role = 'Admin';
+
+  @override
+  String get currentUserRole => role;
+
+  @override
+  bool hasRole(String role) =>
+      currentUserRole.trim().toLowerCase() == role.trim().toLowerCase();
+}
+
+CategoryTestStorage get categoryTestStorage =>
+    locator<IStorageService>() as CategoryTestStorage;
+
 void setUpCategoryTests() {
   dotenv.testLoad(fileInput: 'API_URL=http://localhost:8000');
   if (!locator.isRegistered<IStorageService>()) {
-    locator.registerSingleton<IStorageService>(FakeStorageService());
+    locator.registerSingleton<IStorageService>(CategoryTestStorage());
   }
+  categoryTestStorage.role = 'Admin';
   Get.testMode = true;
 }
 

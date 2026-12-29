@@ -98,7 +98,9 @@ class _AppSidebar extends StatelessWidget {
     final controller = Get.isRegistered<HomeController>()
         ? Get.find<HomeController>()
         : null;
-    final canViewReport = controller?.canViewReport ?? storage.hasRole('Admin');
+    final canViewReport =
+        controller?.canViewReport ??
+        (storage.hasRole('Admin') || storage.hasRole('Supervisor'));
     final saleController = Get.isRegistered<SaleController>()
         ? Get.find<SaleController>()
         : null;

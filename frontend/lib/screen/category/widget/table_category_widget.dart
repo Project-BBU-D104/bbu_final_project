@@ -81,17 +81,20 @@ class CategoryTableWidget extends StatelessWidget {
                     label: heading('Created At'),
                     columnWidth: const FixedColumnWidth(160),
                   ),
-                  DataColumn(
-                    label: heading('Actions'),
-                    columnWidth: const FixedColumnWidth(144),
-                  ),
+                  if (controller.canWrite)
+                    DataColumn(
+                      label: heading('Actions'),
+                      columnWidth: const FixedColumnWidth(144),
+                    ),
                 ],
                 rows: [
                   for (final item in items)
                     if (item['id'] is int)
                       DataRow(
-                        onSelectChanged: (_) =>
-                            controller.onEditCategory(item['id'], context),
+                        onSelectChanged: controller.canWrite
+                            ? (_) =>
+                                  controller.onEditCategory(item['id'], context)
+                            : null,
                         cells: [
                           DataCell(
                             Row(
@@ -161,36 +164,35 @@ class CategoryTableWidget extends StatelessWidget {
                               ),
                             ),
                           ),
-                          DataCell(
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Edit'.tr,
-                                  onPressed: () => controller.onEditCategory(
-                                    item['id'],
-                                    context,
+                          if (controller.canWrite)
+                            DataCell(
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit'.tr,
+                                    onPressed: () => controller.onEditCategory(
+                                      item['id'],
+                                      context,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 20,
+                                    ),
                                   ),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 20,
+                                  IconButton(
+                                    tooltip: 'Delete'.tr,
+                                    color: colors.error,
+                                    onPressed: () => controller
+                                        .onDeleteCategory(item['id'], context),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Delete'.tr,
-                                  color: colors.error,
-                                  onPressed: () => controller.onDeleteCategory(
-                                    item['id'],
-                                    context,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
                         ],
                       )
                     else
@@ -242,7 +244,8 @@ class CategoryTableWidget extends StatelessWidget {
                             ),
                           ),
                           DataCell(Text('-')),
-                          const DataCell(SizedBox.shrink()),
+                          if (controller.canWrite)
+                            const DataCell(SizedBox.shrink()),
                         ],
                       ),
                 ],

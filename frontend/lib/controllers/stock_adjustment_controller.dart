@@ -13,6 +13,16 @@ import 'package:frontend/services/main_service/warehouse_stock_service.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:get/get.dart';
 
+const adjustmentSourceTypes = [
+  'count_correction',
+  'damage',
+  'expiry',
+  'loss',
+  'found',
+  'other',
+];
+const increaseAdjustmentSources = {'count_correction', 'found'};
+
 class StockAdjustmentController extends GetxController {
   StockAdjustmentController({
     StockAdjustmentService? service,
@@ -40,7 +50,8 @@ class StockAdjustmentController extends GetxController {
   final loadError = ''.obs, formError = ''.obs, stockError = ''.obs;
   final selectedProduct = RxnString(),
       selectedWarehouse = RxnString(),
-      selectedAdjustmentType = RxnString();
+      selectedAdjustmentType = RxnString(),
+      selectedSourceType = RxnString();
   final editingAdjustment = Rxn<Map<String, dynamic>>();
   final currentQty = 0.obs;
   final referenceController = TextEditingController(),
@@ -111,6 +122,7 @@ class StockAdjustmentController extends GetxController {
     selectedProduct.value = null;
     selectedWarehouse.value = null;
     selectedAdjustmentType.value = null;
+    selectedSourceType.value = null;
     referenceController.clear();
     adjustmentQtyController.clear();
     reasonController.clear();
@@ -238,6 +250,15 @@ class StockAdjustmentController extends GetxController {
       return 'Please select an adjustment type';
     } else if (draftQty == null || draftQty! <= 0) {
       return 'Enter a whole quantity greater than zero';
+    } else if (!adjustmentSourceTypes.contains(selectedSourceType.value)) {
+      return 'Please select a source type';
+    } else if (selectedAdjustmentType.value == 'increase' &&
+        !increaseAdjustmentSources.contains(selectedSourceType.value)) {
+      return 'Increase adjustments only allow count correction or found stock';
+    } else if (selectedAdjustmentType.value == 'increase' &&
+        selectedSourceType.value == 'found' &&
+        referenceController.text.trim().isEmpty) {
+      return 'Enter a reference number for found stock';
     } else if (reasonController.text.trim().isEmpty) {
       return 'Enter a reason for this adjustment';
     }
@@ -345,6 +366,7 @@ class StockAdjustmentController extends GetxController {
       selectedProduct.value = _relationId(record, 'product')?.toString();
       selectedWarehouse.value = _relationId(record, 'warehouse')?.toString();
       selectedAdjustmentType.value = record['adjustment_type']?.toString();
+      selectedSourceType.value = record['source_type']?.toString();
       adjustmentQtyController.text = '${record['qty'] ?? ''}';
       referenceController.text = '${record['reference_no'] ?? ''}';
       reasonController.text = '${record['reason'] ?? ''}';
@@ -411,6 +433,7 @@ class StockAdjustmentController extends GetxController {
         'product_id': _id(selectedProduct.value)!,
         'warehouse_id': _id(selectedWarehouse.value)!,
         'adjustment_type': selectedAdjustmentType.value,
+        'source_type': selectedSourceType.value,
         'user_id': userId,
         'qty': draftQty!,
         'reason': reasonController.text.trim(),

@@ -137,6 +137,26 @@ void main() {
     return controller;
   }
 
+  test('canViewReport is available to Admin and Supervisor only', () {
+    final fake = locator<IStorageService>() as FakeStorageService;
+    for (final role in ['Admin', 'Supervisor']) {
+      fake.role = role;
+      expect(
+        HomeController(homeService: FakeHomeService()).canViewReport,
+        isTrue,
+        reason: role,
+      );
+    }
+    for (final role in ['Cashier', 'Stock Manager']) {
+      fake.role = role;
+      expect(
+        HomeController(homeService: FakeHomeService()).canViewReport,
+        isFalse,
+        reason: role,
+      );
+    }
+  });
+
   for (final scenario in [
     (size: const Size(320, 640), scale: 2.0, khmer: false, dark: false),
     (size: const Size(375, 812), scale: 1.0, khmer: false, dark: false),
