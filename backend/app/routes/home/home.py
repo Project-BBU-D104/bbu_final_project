@@ -1,13 +1,17 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from database import engine
+from app.security import require_permission
 
 router = APIRouter(
     prefix="/api",
     tags=["Home"],
 )
 
-@router.get("/recent-purchases")
+@router.get(
+    "/recent-purchases",
+    dependencies=[Depends(require_permission("purchase"))],
+)
 def get_recent_purchases():
 
     sql = text("""
@@ -40,7 +44,10 @@ def get_recent_purchases():
     return result
 
 
-@router.get("/recent-sales")
+@router.get(
+    "/recent-sales",
+    dependencies=[Depends(require_permission("sale"))],
+)
 def get_recent_sales():
     sql = text("""
         SELECT

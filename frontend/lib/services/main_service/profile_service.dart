@@ -1,6 +1,7 @@
 import 'package:frontend/global.dart';
 import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/storage_service.dart';
+import 'package:frontend/utils/token_utils.dart';
 
 class ProfileService {
   ProfileService({ApiService? api, IStorageService? storageService})
@@ -26,6 +27,12 @@ class ProfileService {
     user['permissions'] = me['permissions'];
     login['user'] = user;
     await _storage.lastUserLoginWrite(data: login);
+  }
+
+  /// Only call the endpoint when a usable session token is present.
+  Future<void> refreshStoredPermissionsIfValid() async {
+    if (!TokenUtils.hasValidSession(_storage.lastUserLoginRead)) return;
+    await refreshStoredPermissions();
   }
 
   Future<dynamic> updateProfile(Map<String, dynamic> data) async {

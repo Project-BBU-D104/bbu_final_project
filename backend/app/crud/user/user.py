@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlmodel import Session, select
@@ -8,6 +9,7 @@ from app.core.permissions import (
     PERMISSION_MODULES,
     default_role_permissions,
     effective_permissions,
+    ensure_admin_access_remains,
     has_permission,
 )
 from app.models.role import Role
@@ -109,6 +111,21 @@ def update_user(session: Session, user_id: int, user: UserCreate, current_user=N
                     status_code=403,
                     detail="Editing user permissions requires full permission",
                 )
+        proposed_permissions = (
+            dict(user.permissions)
+            if user.permissions is not None
+            else db_user.permissions
+        )
+        ensure_admin_access_remains(
+            session,
+            user_overrides={
+                db_user.id: SimpleNamespace(
+                    is_active=user.is_active,
+                    role_id=user.role_id,
+                    permissions=proposed_permissions,
+                )
+            },
+        )
         db_user.name = user.name
         db_user.email = user.email
         # A blank password means "keep the stored one" (the edit form never
@@ -132,6 +149,16 @@ def update_user(session: Session, user_id: int, user: UserCreate, current_user=N
 def delete_user(session: Session, user_id: int):
     user = session.get(User, user_id)
     if user:
+        ensure_admin_access_remains(
+            session,
+            user_overrides={
+                user.id: SimpleNamespace(
+                    is_active=False,
+                    role_id=user.role_id,
+                    permissions=None,
+                )
+            },
+        )
         session.delete(user)
         session.commit()
     return {

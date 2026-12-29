@@ -1,7 +1,12 @@
 from sqlmodel import Session, select
+from types import SimpleNamespace
 from app.models.role import Role
 from app.schemas.role.role import RoleCreate, RoleUpdate
-from app.core.permissions import default_role_permissions, has_permission
+from app.core.permissions import (
+    default_role_permissions,
+    ensure_admin_access_remains,
+    has_permission,
+)
 from datetime import datetime, timezone
 from fastapi import HTTPException
 from app.models.user import User
@@ -61,6 +66,27 @@ def update_role(session: Session, role_id: int, role: RoleUpdate, current_user=N
                     detail="Changing role permissions requires full permission",
                 )
         old_name = db_role.name
+        if role.permissions is not None:
+            proposed_permissions = dict(role.permissions)
+        elif db_role.permissions is None:
+            proposed_permissions = default_role_permissions(old_name)
+        else:
+            proposed_permissions = dict(db_role.permissions)
+        ensure_admin_access_remains(
+            session,
+            role_overrides={
+                db_role.id: SimpleNamespace(
+                    name=role.name if role.name is not None else old_name,
+                    permissions=proposed_permissions,
+                    is_active=(
+                        db_role.is_active
+                        if role.is_active is None
+                        else role.is_active
+                    ),
+                )
+            },
+        )
+
         if role.permissions is not None:
             db_role.permissions = dict(role.permissions)
         elif db_role.permissions is None:

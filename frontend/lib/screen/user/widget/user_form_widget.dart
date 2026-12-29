@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/image_upload_controller.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
+import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/role_access.dart';
+import 'package:frontend/utils/self_lockout.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
@@ -276,10 +278,29 @@ class _UserFormWidgetState extends State<UserFormWidget> {
   void _submit(BuildContext context) {
     if (ctr.isLoading.value || upload.loading.value) return;
     if (!(ctr.key.currentState?.validate() ?? false)) return;
-    if (isEdit) {
-      ctr.onUpdateUser(widget.userId!, context);
-    } else {
+    if (!isEdit) {
       ctr.onSaveUser(context);
+      return;
     }
+    final needsWarning = SelfLockout.userWouldLockOut(
+      userId: widget.userId,
+      selectedRoleId: ctr.selectedRole.value,
+      overrides: Map<String, String>.from(ctr.permissions),
+      roles: roleCtr.roleList,
+    );
+    if (!needsWarning) {
+      ctr.onUpdateUser(widget.userId!, context);
+      return;
+    }
+    showConfirmDialog(
+      context: context,
+      title: 'Confirm'.tr,
+      message:
+          'You may remove your own access to role and user management. Save anyway?'
+              .tr,
+      cancelText: 'Cancel'.tr,
+      confirmText: 'Save'.tr,
+      onConfirm: () => ctr.onUpdateUser(widget.userId!, context),
+    );
   }
 }

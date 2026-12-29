@@ -39,27 +39,54 @@ class RoleAccess {
     AppRoutes.product: 'product',
     AppRoutes.warehouse: 'warehouse',
     AppRoutes.warehouseStock: 'warehouse',
+    AppRoutes.warehouseDetail: 'warehouse',
     AppRoutes.stockAdjustment: 'stock_adjustment',
+    AppRoutes.stockAdjustmentDetail: 'stock_adjustment',
     AppRoutes.stockTransfer: 'stock_transfer',
+    AppRoutes.stockTransferDetail: 'stock_transfer',
     AppRoutes.purchase: 'purchase',
+    AppRoutes.purchaseDetail: 'purchase',
     AppRoutes.purchaseReqest: 'purchase_request',
     AppRoutes.purchasePayment: 'purchase_payment',
     AppRoutes.saleList: 'sale',
+    AppRoutes.saleListDetail: 'sale',
     AppRoutes.sale: 'sale',
+    AppRoutes.currentSale: 'sale',
     AppRoutes.salePayment: 'sale',
+    AppRoutes.paymentSuccess: 'sale',
+    AppRoutes.supplierDetail: 'supplier',
+    AppRoutes.productCardDetail: 'product',
     AppRoutes.role: 'role',
     AppRoutes.user: 'user',
+    AppRoutes.userDetail: 'user',
     AppRoutes.systemConfiguration: 'system_configuration',
+    AppRoutes.systemConfigurationDetail: 'system_configuration',
     AppRoutes.currency: 'currency',
     AppRoutes.paymentType: 'payment_type',
     AppRoutes.auditLogs: 'audit_logs',
+    AppRoutes.auditLogDetail: 'audit_logs',
+    AppRoutes.saleReport: 'report',
+    AppRoutes.salePaymentReport: 'report',
+    AppRoutes.purchaseReport: 'report',
+    AppRoutes.purchasePaymentReport: 'report',
+    AppRoutes.stockLedgerReport: 'report',
+    AppRoutes.profitAndLossReport: 'report',
+  };
+
+  // Routes that are not tied to a permission module.
+  static const Set<String> publicRoutes = {
+    AppRoutes.landing,
+    AppRoutes.login,
+    AppRoutes.home,
   };
 
   // Route-specific minimum: the POS sale screen edits data even though Sale
   // List only needs view access.
   static const Map<String, String> routeMinLevel = {
     AppRoutes.sale: 'edit',
+    AppRoutes.currentSale: 'edit',
     AppRoutes.salePayment: 'edit',
+    AppRoutes.paymentSuccess: 'edit',
   };
 
   static const Map<String, int> _rank = {
@@ -77,20 +104,38 @@ class RoleAccess {
     AppRoutes.product: {'cashier', 'stock manager'},
     AppRoutes.warehouse: {'stock manager'},
     AppRoutes.warehouseStock: {'stock manager'},
+    AppRoutes.warehouseDetail: {'stock manager'},
     AppRoutes.stockAdjustment: {'stock manager'},
+    AppRoutes.stockAdjustmentDetail: {'stock manager'},
     AppRoutes.stockTransfer: {'stock manager'},
+    AppRoutes.stockTransferDetail: {'stock manager'},
     AppRoutes.purchase: {'stock manager'},
+    AppRoutes.purchaseDetail: {'stock manager'},
     AppRoutes.purchaseReqest: {'stock manager'},
     AppRoutes.purchasePayment: {'stock manager'},
+    AppRoutes.supplierDetail: {'stock manager'},
+    AppRoutes.productCardDetail: {'cashier', 'stock manager'},
     AppRoutes.saleList: {'cashier'},
+    AppRoutes.saleListDetail: {'cashier'},
     AppRoutes.sale: {'cashier'},
+    AppRoutes.currentSale: {'cashier'},
     AppRoutes.salePayment: {'cashier'},
+    AppRoutes.paymentSuccess: {'cashier'},
     AppRoutes.role: {},
     AppRoutes.user: {},
+    AppRoutes.userDetail: {},
     AppRoutes.systemConfiguration: {},
+    AppRoutes.systemConfigurationDetail: {},
     AppRoutes.currency: {},
     AppRoutes.paymentType: {},
     AppRoutes.auditLogs: {'supervisor'},
+    AppRoutes.auditLogDetail: {'supervisor'},
+    AppRoutes.saleReport: {'supervisor'},
+    AppRoutes.salePaymentReport: {'supervisor'},
+    AppRoutes.purchaseReport: {'supervisor'},
+    AppRoutes.purchasePaymentReport: {'supervisor'},
+    AppRoutes.stockLedgerReport: {'supervisor'},
+    AppRoutes.profitAndLossReport: {'supervisor'},
   };
 
   static const Map<String, Set<String>> _legacyViewRoles = {
@@ -143,6 +188,8 @@ class RoleAccess {
       return null;
     }
   }
+
+  static Map<String, dynamic>? get currentUser => _currentUser();
 
   static bool get hasStoredPermissions {
     final permissions = _currentUser()?['permissions'];
@@ -205,13 +252,14 @@ class RoleAccess {
   }
 
   static bool canAccessRoute(String route) {
+    if (publicRoutes.contains(route)) return true;
     final module = routeModules[route];
     if (!hasStoredPermissions) {
       final role = _legacyRole();
       if (role == 'admin' || role == 'owner') return true;
       return _legacyRouteRoles[route]?.contains(role) ?? false;
     }
-    if (module == null) return true;
+    if (module == null) return false;
     final required = routeMinLevel[route] ?? 'view';
     return _rank[levelFor(module)]! >= _rank[required]!;
   }

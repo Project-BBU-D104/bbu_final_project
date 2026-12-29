@@ -122,8 +122,9 @@ class UnitTableWidget extends StatelessWidget {
                   for (final item in items)
                     if (item['id'] is int)
                       DataRow(
-                        onSelectChanged: (_) =>
-                            controller.onEditUnit(item['id'], context),
+                        onSelectChanged: RoleAccess.canEdit('unit')
+                            ? (_) => controller.onEditUnit(item['id'], context)
+                            : null,
                         cells: [
                           DataCell(
                             Row(

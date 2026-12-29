@@ -1,10 +1,13 @@
 import pytest
 from sqlmodel import select
 
+from app.core.permissions import default_role_permissions
 from app.models.role import Role
 from app.models.system_configuration import SystemConfiguration
 from app.models.user import User
+from app.seeders import create_admin_user as seeder
 from app.seeders.create_admin_user import (
+    create_admin_user,
     create_default_user,
     get_default_system_configuration,
 )
@@ -120,3 +123,65 @@ def test_create_default_user_upgrades_placeholder_email_without_duplicate(
     users = session.exec(select(User).where(User.name == "admin")).all()
     assert len(users) == 1
     assert users[0].email == "admin@titimart.com"
+
+
+def test_seeder_default_keeps_explicit_empty_permissions_and_user_overrides(
+    session, seed, monkeypatch
+):
+    admin_role = Role(name="Admin", permissions={}, is_active=True)
+    session.add(admin_role)
+    session.commit()
+    session.refresh(admin_role)
+    admin = User(
+        name="admin",
+        email="admin@titimart.com",
+        password="x",
+        role_id=admin_role.id,
+        is_active=True,
+        permissions={"role": "none", "user": "none"},
+    )
+    session.add(admin)
+    session.commit()
+    config = make_configuration(session, seed, "Main shop", 10)
+    monkeypatch.setattr(seeder, "engine", session.get_bind())
+
+    create_admin_user(system_configuration_id=config.id)
+
+    session.refresh(admin_role)
+    session.refresh(admin)
+    assert admin_role.permissions == {}
+    assert admin.permissions == {"role": "none", "user": "none"}
+
+
+def test_create_admin_user_reset_permissions_recovers_builtin_roles_and_admin(
+    session, seed, monkeypatch
+):
+    admin_role = Role(name="Admin", permissions={}, is_active=False)
+    cashier_role = Role(name="Cashier", permissions={"sale": "view"})
+    session.add_all([admin_role, cashier_role])
+    session.commit()
+    session.refresh(admin_role)
+    session.refresh(cashier_role)
+    admin = User(
+        name="admin",
+        email="admin@titimart.com",
+        password="x",
+        role_id=admin_role.id,
+        is_active=False,
+        permissions={"role": "none", "user": "none"},
+    )
+    session.add(admin)
+    session.commit()
+    config = make_configuration(session, seed, "Main shop", 10)
+    monkeypatch.setattr(seeder, "engine", session.get_bind())
+
+    create_admin_user(system_configuration_id=config.id, reset_permissions=True)
+
+    session.refresh(admin_role)
+    session.refresh(cashier_role)
+    session.refresh(admin)
+    assert admin_role.permissions == default_role_permissions("Admin")
+    assert admin_role.is_active is True
+    assert cashier_role.permissions == default_role_permissions("Cashier")
+    assert admin.permissions is None
+    assert admin.is_active is True

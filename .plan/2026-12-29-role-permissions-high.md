@@ -1,5 +1,7 @@
 # High-Severity Fix Plan — Role Permissions Review
 
+**Status:** Done
+
 Scope: fix the high-severity bugs found in the uncommitted permissions feature. Do not commit/push without approval.
 
 ## 1. Fix purchase-request edit/delete mismatch for Stock Manager

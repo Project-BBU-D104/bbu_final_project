@@ -62,9 +62,10 @@ for router, deps in (
     (sale_payment_router, [require_permission("sale")]),
     (audit_logs_router, [require_permission("audit_logs")]),
     (telegram_router, [require_permission("system_configuration")]),
-    # unchanged: profile / dashboard / recent_purchase / product_category (get_current_user)
+    # profile / product_category stay authenticated-only; dashboard requires
+    # report; home recent endpoints require purchase/sale (see home.py).
     (profile_router, [get_current_user]),
-    (dashboard_router, [get_current_user]),
+    (dashboard_router, [require_permission("report")]),
     (recent_purchase_router, [get_current_user]),
     (product_category_router, [get_current_user]),
 ):

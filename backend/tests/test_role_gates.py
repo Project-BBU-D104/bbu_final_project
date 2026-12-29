@@ -221,14 +221,60 @@ def test_cashier_can_read_product_but_not_write(client_factory):
         assert client.post("/product/", json={}).status_code == 403
 
 
-@pytest.mark.parametrize("role_name", ROLES)
-def test_all_role_routers_allow_every_role(client_factory, role_name):
+@pytest.mark.parametrize(
+    "role_name,report_ok,purchase_ok,sale_ok",
+    [
+        ("Admin", True, True, True),
+        ("Supervisor", True, True, True),
+        ("Stock Manager", False, True, False),
+        ("Cashier", False, False, True),
+    ],
+)
+def test_dashboard_and_home_default_role_matrix(
+    client_factory, role_name, report_ok, purchase_ok, sale_ok
+):
     with client_factory(role_name) as client:
-        assert client.get("/api/monthly-sales").status_code == 200
-        assert client.get("/api/recent-purchases").status_code == 200
-        assert client.get("/api/recent-sales").status_code == 200
+        for path in (
+            "/api/kpi-data",
+            "/api/monthly-sales",
+            "/api/revenue-by-category",
+            "/api/low-stock-products",
+            "/api/top-selling-products",
+        ):
+            assert (client.get(path).status_code == 403) is (not report_ok)
+        assert (client.get("/api/recent-purchases").status_code == 403) is (
+            not purchase_ok
+        )
+        assert (client.get("/api/recent-sales").status_code == 403) is (not sale_ok)
         assert client.get("/api/product-category/").status_code == 200
         assert client.put("/profile/me", json={}).status_code != 403
+
+
+@pytest.mark.parametrize(
+    "role_name,permissions,report_status,purchase_status,sale_status",
+    [
+        ("Custom Empty", {}, 403, 403, 403),
+        ("Custom Report", {"report": "view"}, 200, 403, 403),
+        ("Custom Purchase", {"purchase": "view"}, 403, 200, 403),
+        ("Custom Sale", {"sale": "view"}, 403, 403, 200),
+    ],
+)
+def test_custom_role_report_and_home_permissions(
+    session,
+    client_factory,
+    role_name,
+    permissions,
+    report_status,
+    purchase_status,
+    sale_status,
+):
+    session.add(Role(name=role_name, permissions=permissions, is_active=True))
+    session.commit()
+
+    with client_factory(role_name) as client:
+        assert client.get("/api/monthly-sales").status_code == report_status
+        assert client.get("/api/recent-purchases").status_code == purchase_status
+        assert client.get("/api/recent-sales").status_code == sale_status
 
 
 def test_telegram_and_auth_gates(client_factory):

@@ -4,6 +4,7 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/customer/widget/add_customer_widget.dart';
 import 'package:frontend/screen/customer/widget/edit_customer_widget.dart';
 import 'package:frontend/services/main_service/customer_service.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -122,7 +123,13 @@ class CustomerController extends GetxController {
   }
 
   Future<void> addCustomer(BuildContext context) async {
-    if (_formOpen || isSaving.value || isOpeningEdit.value || isClosed) return;
+    if (!RoleAccess.canEdit('customer') ||
+        _formOpen ||
+        isSaving.value ||
+        isOpeningEdit.value ||
+        isClosed) {
+      return;
+    }
     clearCustomer();
     formError.value = '';
     await _showForm(context, AddCustomerWidget());

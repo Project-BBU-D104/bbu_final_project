@@ -204,7 +204,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(Get.currentRoute, AppRoutes.home);
     expect(find.text('Profile page'), findsOneWidget);
-    expect(Get.find<HomeController>().selectedIndex.value, 3);
+    expect(Get.find<HomeController>().selectedIndex.value, 2);
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

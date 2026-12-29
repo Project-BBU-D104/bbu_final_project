@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide SearchController;
 import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/role/widget/add_role_widget.dart';
 import 'package:frontend/screen/role/widget/edit_role_widget.dart';
+import 'package:frontend/services/main_service/profile_service.dart';
 import 'package:frontend/services/main_service/role_service.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/widget/toast_widget.dart';
@@ -9,9 +10,21 @@ import 'package:get/get.dart';
 import 'package:frontend/controllers/search_controller.dart';
 
 class RoleController extends GetxController {
-  RoleController({RoleService? service}) : service = service ?? RoleService();
+  RoleController({RoleService? service, ProfileService? profileService})
+    : service = service ?? RoleService(),
+      _profileService = profileService;
 
   final RoleService service;
+  ProfileService? _profileService;
+
+  Future<void> _refreshPermissions() async {
+    try {
+      final profile = _profileService ??= ProfileService();
+      await profile.refreshStoredPermissionsIfValid();
+    } catch (_) {
+      // A failed refresh must not undo a saved role change.
+    }
+  }
 
   var isLoading = false.obs;
   final isListLoading = false.obs;
@@ -139,6 +152,7 @@ class RoleController extends GetxController {
       };
 
       await service.createRole(data);
+      await _refreshPermissions();
 
       // Reload Category
       await getRoles();
@@ -198,6 +212,7 @@ class RoleController extends GetxController {
       };
 
       await service.updateRole(roleId, data);
+      await _refreshPermissions();
 
       // Reload Category
       await getRoles();
@@ -230,6 +245,7 @@ class RoleController extends GetxController {
       onConfirm: () async {
         try {
           await service.deleteRole(roleId);
+          await _refreshPermissions();
 
           // Refresh category list
           await getRoles();

@@ -227,6 +227,67 @@ def test_read_my_profile_returns_current_role_permissions(session, cashier):
     assert result["permissions"]["category"] == "full"
 
 
+def test_read_my_profile_reflects_role_and_override_updates(session):
+    from fastapi.testclient import TestClient
+
+    import main as backend_main
+    from app.crud.role.role import update_role
+    from app.crud.user.user import update_user
+    from app.schemas.role.role import RoleUpdate
+    from app.schemas.user.user import UserCreate
+    from app.security import create_access_token
+    from database import get_session
+
+    role = Role(name="Cashier", permissions={"category": "view"}, is_active=True)
+    session.add(role)
+    session.commit()
+    session.refresh(role)
+    user = User(
+        name="refresh",
+        email="refresh@example.com",
+        password=hash_password("secret"),
+        role_id=role.id,
+        phone=None,
+        photo=None,
+        is_active=True,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    token = create_access_token({"sub": str(user.id)})
+    headers = {"Authorization": f"Bearer {token}"}
+
+    backend_main.app.dependency_overrides[get_session] = lambda: session
+    try:
+        with TestClient(backend_main.app) as client:
+            first = client.get("/profile/me", headers=headers)
+            assert first.status_code == 200
+            assert first.json()["permissions"] == {"category": "view"}
+
+            update_role(session, role.id, RoleUpdate(permissions={"report": "view"}))
+            second = client.get("/profile/me", headers=headers)
+            assert second.json()["permissions"] == {"report": "view"}
+
+            update_user(
+                session,
+                user.id,
+                UserCreate(
+                    name=user.name,
+                    email=user.email,
+                    password="",
+                    is_active=True,
+                    role_id=role.id,
+                    phone=None,
+                    photo=None,
+                    permissions={"report": "none", "sale": "edit"},
+                ),
+            )
+            third = client.get("/profile/me", headers=headers)
+            assert third.json()["permissions"] == {"sale": "edit"}
+    finally:
+        backend_main.app.dependency_overrides.clear()
+
+
 def test_profile_routes_require_jwt_user_not_admin_role(session, cashier):
     app = FastAPI()
     app.include_router(profile_router)

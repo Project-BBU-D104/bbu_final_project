@@ -4,6 +4,7 @@ import 'package:frontend/ui/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/customer_controller.dart';
 import 'package:frontend/controllers/sale/sale_controller.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:get/get.dart';
@@ -137,6 +138,7 @@ class _CustomerPickerState extends State<_CustomerPicker> {
   }
 
   Future<void> _addCustomer() async {
+    if (!RoleAccess.canEdit('customer')) return;
     final customerController = Get.isRegistered<CustomerController>()
         ? Get.find<CustomerController>()
         : Get.put(CustomerController());
@@ -192,14 +194,15 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                 prefixIcon: const Icon(Icons.search),
               ),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: _addCustomer,
-                icon: const Icon(Icons.person_add_outlined),
-                label: Text('Add Customer'.tr),
+            if (RoleAccess.canEdit('customer'))
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _addCustomer,
+                  icon: const Icon(Icons.person_add_outlined),
+                  label: Text('Add Customer'.tr),
+                ),
               ),
-            ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: Obx(() {
@@ -229,11 +232,12 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                               : 'No customers found'.tr,
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        TextButton.icon(
-                          onPressed: _addCustomer,
-                          icon: const Icon(Icons.person_add_outlined),
-                          label: Text('Add Customer'.tr),
-                        ),
+                        if (RoleAccess.canEdit('customer'))
+                          TextButton.icon(
+                            onPressed: _addCustomer,
+                            icon: const Icon(Icons.person_add_outlined),
+                            label: Text('Add Customer'.tr),
+                          ),
                         if (loadError.isNotEmpty)
                           TextButton(
                             onPressed: () => controller.loadCustomers(),

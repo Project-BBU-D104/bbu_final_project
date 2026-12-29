@@ -97,6 +97,9 @@ class FakeProfileService implements ProfileService {
   Future<void> refreshStoredPermissions() async {}
 
   @override
+  Future<void> refreshStoredPermissionsIfValid() async {}
+
+  @override
   Future<dynamic> updateProfile(Map<String, dynamic> data) async {
     updateCalls.add(data);
     if (updateGate != null) await updateGate!.future;

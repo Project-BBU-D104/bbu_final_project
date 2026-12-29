@@ -11,7 +11,7 @@ from app.core.permissions import (
     has_permission,
 )
 from app.crud.role.role import create_role, get_all_role, get_role, update_role
-from app.crud.user.user import create_user, get_user, update_user
+from app.crud.user.user import create_user, delete_user, get_user, update_user
 from app.models.role import Role
 from app.models.system_configuration import SystemConfiguration
 from app.models.user import User
@@ -640,3 +640,106 @@ def test_full_role_permission_can_change_permissions(session):
         current_user=admin,
     )
     assert created.permissions == {"sale": "edit"}
+
+
+def _admin_role(session, name="Admin"):
+    return _make_role(
+        session, name, {module: "full" for module in PERMISSION_MODULES}
+    )
+
+
+def test_cannot_empty_last_admin_role_permissions(session):
+    admin_role = _admin_role(session)
+    _make_db_user(session, "admin", admin_role)
+
+    with pytest.raises(HTTPException) as exc:
+        update_role(session, admin_role.id, RoleUpdate(permissions={}))
+
+    assert exc.value.status_code == 409
+    session.refresh(admin_role)
+    assert admin_role.permissions == {
+        module: "full" for module in PERMISSION_MODULES
+    }
+
+
+def test_cannot_deactivate_last_admin_role_or_user(session):
+    admin_role = _admin_role(session)
+    admin = _make_db_user(session, "admin", admin_role)
+
+    with pytest.raises(HTTPException) as exc:
+        update_role(session, admin_role.id, RoleUpdate(is_active=False))
+    assert exc.value.status_code == 409
+
+    with pytest.raises(HTTPException) as exc:
+        update_user(
+            session,
+            admin.id,
+            _user_payload(
+                admin_role.id,
+                name=admin.name,
+                email=admin.email,
+                is_active=False,
+            ),
+        )
+    assert exc.value.status_code == 409
+
+    with pytest.raises(HTTPException) as exc:
+        delete_user(session, admin.id)
+    assert exc.value.status_code == 409
+
+
+def test_cannot_self_revoke_last_admin_role_or_user_access(session):
+    admin_role = _admin_role(session)
+    admin = _make_db_user(session, "admin", admin_role)
+
+    with pytest.raises(HTTPException) as exc:
+        update_user(
+            session,
+            admin.id,
+            _user_payload(
+                admin_role.id,
+                name=admin.name,
+                email=admin.email,
+                permissions={"role": "none"},
+            ),
+            current_user=admin,
+        )
+    assert exc.value.status_code == 409
+
+    with pytest.raises(HTTPException) as exc:
+        update_role(
+            session,
+            admin_role.id,
+            RoleUpdate(permissions={"role": "full", "user": "edit"}),
+        )
+    assert exc.value.status_code == 409
+
+
+def test_can_revoke_own_admin_access_when_another_active_admin_remains(session):
+    admin_role = _admin_role(session)
+    admin = _make_db_user(session, "admin", admin_role)
+    _make_db_user(session, "backup", admin_role)
+
+    updated = update_user(
+        session,
+        admin.id,
+        _user_payload(
+            admin_role.id,
+            name=admin.name,
+            email=admin.email,
+            permissions={"role": "none", "user": "none"},
+        ),
+        current_user=admin,
+    )
+    assert updated.permissions == {"role": "none", "user": "none"}
+
+
+def test_can_downgrade_role_when_another_active_admin_remains(session):
+    admin_role = _admin_role(session)
+    backup_role = _admin_role(session, "Owner")
+    _make_db_user(session, "admin", admin_role)
+    _make_db_user(session, "backup", backup_role)
+
+    updated = update_role(session, admin_role.id, RoleUpdate(permissions={}))
+
+    assert updated.permissions == {}

@@ -112,11 +112,12 @@ class _AppSidebar extends StatelessWidget {
         : null;
     final destinations = [
       (label: 'Home', icon: Icons.home_outlined, selected: Icons.home),
-      (
-        label: 'Dashboard',
-        icon: Icons.insights_outlined,
-        selected: Icons.insights,
-      ),
+      if (canViewReport)
+        (
+          label: 'Dashboard',
+          icon: Icons.insights_outlined,
+          selected: Icons.insights,
+        ),
       (
         label: 'Manage',
         icon: Icons.grid_view_outlined,

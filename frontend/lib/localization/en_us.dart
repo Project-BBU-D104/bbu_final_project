@@ -962,4 +962,6 @@ const Map<String, String> enUS = {
   "Full permission": "Full permission",
   "Use role default": "Use role default",
   "Report": "Report",
+  "You may remove your own access to role and user management. Save anyway?":
+      "You may remove your own access to role and user management. Save anyway?",
 };

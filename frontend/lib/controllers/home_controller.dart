@@ -57,7 +57,7 @@ class HomeController extends GetxController {
   void onReady() {
     super.onReady();
     final tab = Get.arguments;
-    if (tab is int && tab >= 0 && tab < (canViewReport ? 5 : 4)) {
+    if (tab is int && tab >= 0 && tab < (canViewReport ? 5 : 3)) {
       onTabChanged(tab);
     }
   }
@@ -164,7 +164,7 @@ class HomeController extends GetxController {
       pageController.jumpToPage(index);
 
       // Refresh the dashboard whenever the user opens its tab.
-      if (index == 1) {
+      if (canViewReport && index == 1) {
         Get.find<DashboardController>().getDashboardData();
       }
     }
@@ -182,7 +182,7 @@ class HomeController extends GetxController {
 
   List<Widget> get tabPages => [
     HomeContent(),
-    DashboardScreen(),
+    if (canViewReport) DashboardScreen(),
     ManageScreen(),
     if (canViewReport) ReportScreen(),
     ProfileScreen(),

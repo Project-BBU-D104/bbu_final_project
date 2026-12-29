@@ -950,4 +950,6 @@ const Map<String, String> kmKH = {
   "View only": "មើលបានតែប៉ុណ្ណោះ",
   "Full permission": "សិទ្ធិពេញលេញ",
   "Use role default": "ប្រើសិទ្ធិតាមតួនាទី",
+  "You may remove your own access to role and user management. Save anyway?":
+      "អ្នកអាចបាត់បង់សិទ្ធិគ្រប់គ្រងតួនាទី និងអ្នកប្រើប្រាស់របស់អ្នក។ ចង់រក្សាទុកដែរឬទេ?",
 };

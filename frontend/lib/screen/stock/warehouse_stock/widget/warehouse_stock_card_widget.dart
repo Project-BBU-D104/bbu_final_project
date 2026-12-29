@@ -20,7 +20,14 @@ class WarehouseStockActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Get.find<WarehouseStockController>();
     final id = int.tryParse('${stock['id']}');
-    if (!RoleAccess.canEdit('warehouse')) return const SizedBox.shrink();
+    final qty = num.tryParse('${stock['qty']}');
+    final canTransfer = RoleAccess.canAccessRoute(AppRoutes.stockTransfer);
+    final canAdjust = RoleAccess.canAccessRoute(AppRoutes.stockAdjustment);
+    final canDelete =
+        id != null && qty == 0 && RoleAccess.canFull('warehouse');
+    if (!canTransfer && !canAdjust && !canDelete) {
+      return const SizedBox.shrink();
+    }
     return Obx(
       () => PopupMenuButton<String>(
         tooltip: 'Actions'.tr,
@@ -33,21 +40,17 @@ class WarehouseStockActions extends StatelessWidget {
           }
         },
         itemBuilder: (_) => [
-          if (!RoleAccess.hasStoredPermissions ||
-              RoleAccess.canAccessRoute(AppRoutes.stockTransfer))
+          if (canTransfer)
             PopupMenuItem(
               value: AppRoutes.stockTransfer,
               child: Text('Stock Transfer'.tr),
             ),
-          if (!RoleAccess.hasStoredPermissions ||
-              RoleAccess.canAccessRoute(AppRoutes.stockAdjustment))
+          if (canAdjust)
             PopupMenuItem(
               value: AppRoutes.stockAdjustment,
               child: Text('Stock Adjustment'.tr),
             ),
-          if (id != null &&
-              stock['qty'] == 0 &&
-              RoleAccess.canFull('warehouse'))
+          if (canDelete)
             PopupMenuItem(value: 'delete', child: Text('Delete'.tr)),
         ],
       ),

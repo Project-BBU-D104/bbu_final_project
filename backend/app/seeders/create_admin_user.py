@@ -1,5 +1,6 @@
 # PS F:\ProjectSarona\bbu_final_project\backend> python -m app.seeders.create_admin_user
 
+import argparse
 from typing import Optional
 
 from sqlmodel import Session, select
@@ -37,24 +38,28 @@ def create_default_user(
     email: str,
     password: str,
     system_configuration_id: int,
+    reset_permissions: bool = False,
 ):
     # Check role
     role = session.exec(
         select(Role).where(Role.name == role_name)
     ).first()
+    defaults = default_role_permissions(role_name)
 
     if not role:
         role = Role(
             name=role_name,
             description=role_description,
             is_active=True,
-            permissions=default_role_permissions(role_name),
+            permissions=defaults,
         )
         session.add(role)
         session.commit()
         session.refresh(role)
-    elif role.permissions is None and default_role_permissions(role_name):
-        role.permissions = default_role_permissions(role_name)
+    elif defaults and (role.permissions is None or reset_permissions):
+        role.permissions = defaults
+        if reset_permissions:
+            role.is_active = True
         session.add(role)
         session.commit()
         session.refresh(role)
@@ -92,10 +97,31 @@ def create_default_user(
         session.add(user)
         session.commit()
 
+    if reset_permissions:
+        user.permissions = None
+        user.is_active = True
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+
     return user
 
 
-def create_admin_user(system_configuration_id: Optional[int] = None):
+def reset_builtin_role_permissions(session: Session):
+    for role in session.exec(select(Role)).all():
+        defaults = default_role_permissions(role.name)
+        if not defaults:
+            continue
+        role.permissions = defaults
+        role.is_active = True
+        session.add(role)
+    session.commit()
+
+
+def create_admin_user(
+    system_configuration_id: Optional[int] = None,
+    reset_permissions: bool = False,
+):
     with Session(engine) as session:
         if system_configuration_id is None:
             system_configuration_id = get_default_system_configuration(session).id
@@ -109,6 +135,7 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             email="admin@titimart.com",
             password="12345678",
             system_configuration_id=system_configuration_id,
+            reset_permissions=reset_permissions,
         )
 
         # Supervisor (below Admin)
@@ -122,8 +149,10 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             )
             session.add(supervisor)
             session.commit()
-        elif supervisor.permissions is None:
+        elif supervisor.permissions is None or reset_permissions:
             supervisor.permissions = default_role_permissions("Supervisor")
+            if reset_permissions:
+                supervisor.is_active = True
             session.add(supervisor)
             session.commit()
 
@@ -136,6 +165,7 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             email="cashier@titimart.com",
             password="12345678",
             system_configuration_id=system_configuration_id,
+            reset_permissions=reset_permissions,
         )
 
         # Stock Manager
@@ -147,9 +177,21 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             email="stockmanager@titimart.com",
             password="12345678",
             system_configuration_id=system_configuration_id,
+            reset_permissions=reset_permissions,
         )
 
+        if reset_permissions:
+            reset_builtin_role_permissions(session)
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--reset-permissions",
+        action="store_true",
+        help="Restore built-in role permissions and the seeded admin overrides",
+    )
+    args = parser.parse_args()
     print("Starting seeding process...")
-    create_admin_user()
+    create_admin_user(reset_permissions=args.reset_permissions)
     print("Seeding completed successfully!")

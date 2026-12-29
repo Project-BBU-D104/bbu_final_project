@@ -7,6 +7,8 @@ module ("none" explicitly revokes a role permission).
 
 from typing import Any, Optional
 
+from fastapi import HTTPException
+
 LEVELS = ("none", "view", "edit", "full")
 LEVEL_RANK = {"none": 0, "view": 1, "edit": 2, "full": 3}
 
@@ -109,23 +111,24 @@ def validate_permission_map(value: Optional[dict[str, Any]]) -> Optional[dict[st
     return clean
 
 
-def effective_permissions(user) -> dict[str, str]:
-    role = getattr(user, "role", None)
+ADMIN_MODULES = ("role", "user")
+
+
+def _role_map(role) -> dict[str, str]:
     role_permissions = getattr(role, "permissions", None)
     if isinstance(role_permissions, dict):
-        role_map = role_permissions
-    elif role is not None:
-        role_map = default_role_permissions(getattr(role, "name", ""))
-    else:
-        role_map = {}
+        return role_permissions
+    if role is not None:
+        return default_role_permissions(getattr(role, "name", ""))
+    return {}
 
+
+def _apply_overrides(role_map: dict[str, str], overrides) -> dict[str, str]:
     result = {
         module: level
         for module, level in role_map.items()
         if module in PERMISSION_MODULES and level in LEVEL_RANK and level != "none"
     }
-
-    overrides = getattr(user, "permissions", None)
     if isinstance(overrides, dict):
         for module, level in overrides.items():
             if module not in PERMISSION_MODULES or level not in LEVEL_RANK:
@@ -137,6 +140,63 @@ def effective_permissions(user) -> dict[str, str]:
     return result
 
 
+def effective_permissions(user) -> dict[str, str]:
+    return _apply_overrides(
+        _role_map(getattr(user, "role", None)),
+        getattr(user, "permissions", None),
+    )
+
+
 def has_permission(user, module: str, required: str = "view") -> bool:
     level = effective_permissions(user).get(module, "none")
     return LEVEL_RANK.get(level, 0) >= LEVEL_RANK.get(required, 1)
+
+
+def count_active_admins(session, *, role_overrides=None, user_overrides=None) -> int:
+    """Count active users with full access to both role and user modules."""
+    from sqlmodel import select
+
+    from app.models.role import Role
+    from app.models.user import User
+
+    role_overrides = role_overrides or {}
+    user_overrides = user_overrides or {}
+    roles = {role.id: role for role in session.exec(select(Role)).all()}
+    roles.update(role_overrides)
+
+    count = 0
+    for user in session.exec(select(User)).all():
+        proposed_user = user_overrides.get(user.id, user)
+        if not getattr(proposed_user, "is_active", False):
+            continue
+        role = roles.get(proposed_user.role_id)
+        if role is None or getattr(role, "is_active", True) is False:
+            continue
+        permissions = _apply_overrides(
+            _role_map(role), getattr(proposed_user, "permissions", None)
+        )
+        if all(permissions.get(module) == "full" for module in ADMIN_MODULES):
+            count += 1
+    return count
+
+
+def ensure_admin_access_remains(session, *, role_overrides=None, user_overrides=None):
+    # Only block changes that actually remove the last admin path; installations
+    # with no admin user yet (fresh DB, legacy data) keep working.
+    if count_active_admins(session) == 0:
+        return
+    if (
+        count_active_admins(
+            session,
+            role_overrides=role_overrides,
+            user_overrides=user_overrides,
+        )
+        == 0
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "At least one active user must keep full access to role and "
+                "user management"
+            ),
+        )

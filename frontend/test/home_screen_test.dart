@@ -56,7 +56,7 @@ class TestHomeController extends HomeController {
   @override
   List<Widget> get tabPages => [
     const HomeContent(),
-    const Text('Dashboard page'),
+    if (admin) const Text('Dashboard page'),
     const Text('Manage page'),
     if (admin) const Text('Report page'),
     const Text('Profile page'),
@@ -192,7 +192,7 @@ void main() {
   testWidgets('Home actions and role-gated navigation work', (tester) async {
     fakeStorage.role = 'admin';
     final controller = await showHome(tester);
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
     await tester.tap(find.text('New sale'));
     expect(controller.tapped, 10);
     for (final action in [

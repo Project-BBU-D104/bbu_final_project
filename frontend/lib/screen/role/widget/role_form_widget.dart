@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/role_controller.dart';
+import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/role_access.dart';
+import 'package:frontend/utils/self_lockout.dart';
 import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
 
@@ -141,16 +143,7 @@ class RoleFormWidget extends StatelessWidget {
                       saving: saving,
                       saveLabel: editing ? 'Update' : 'Save',
                       onCancel: close,
-                      onSave: () {
-                        if (!(ctr.key.currentState?.validate() ?? false)) {
-                          return;
-                        }
-                        if (editing) {
-                          ctr.updateRole(roleId!, context);
-                        } else {
-                          ctr.onSaveRole();
-                        }
-                      },
+                      onSave: () => _submit(context),
                     ),
                   ],
                 ),
@@ -160,5 +153,34 @@ class RoleFormWidget extends StatelessWidget {
         ),
       );
     });
+  }
+
+  void _submit(BuildContext context) {
+    if (!(ctr.key.currentState?.validate() ?? false)) return;
+    if (roleId == null) {
+      ctr.onSaveRole();
+      return;
+    }
+    final ownRole = SelfLockout.isEditingOwnRole(
+      roleId: roleId,
+      roleName: ctr.roleNameController.text.trim(),
+    );
+    if (!ownRole ||
+        !SelfLockout.roleWouldLockOut(
+          Map<String, String>.from(ctr.permissions),
+        )) {
+      ctr.updateRole(roleId!, context);
+      return;
+    }
+    showConfirmDialog(
+      context: context,
+      title: 'Confirm'.tr,
+      message:
+          'You may remove your own access to role and user management. Save anyway?'
+              .tr,
+      cancelText: 'Cancel'.tr,
+      confirmText: 'Save'.tr,
+      onConfirm: () => ctr.updateRole(roleId!, context),
+    );
   }
 }

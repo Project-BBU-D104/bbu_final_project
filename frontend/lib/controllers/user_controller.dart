@@ -4,6 +4,7 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/screen/user/widget/add_user_widget.dart';
 import 'package:frontend/screen/user/widget/edit_user_widget.dart';
+import 'package:frontend/services/main_service/profile_service.dart';
 import 'package:frontend/services/main_service/user_service.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/widget/toast_widget.dart';
@@ -15,12 +16,24 @@ class UserController extends GetxController {
   UserController({
     UserService? service,
     SystemConfigurationController? systemConfigurationCtr,
+    ProfileService? profileService,
   }) : service = service ?? UserService(),
        systemConfigurationCtr =
-           systemConfigurationCtr ?? Get.put(SystemConfigurationController());
+           systemConfigurationCtr ?? Get.put(SystemConfigurationController()),
+       _profileService = profileService;
 
   final UserService service;
   final SystemConfigurationController systemConfigurationCtr;
+  ProfileService? _profileService;
+
+  Future<void> _refreshPermissions() async {
+    try {
+      final profile = _profileService ??= ProfileService();
+      await profile.refreshStoredPermissionsIfValid();
+    } catch (_) {
+      // A failed refresh must not undo a saved user change.
+    }
+  }
   var selectedUser = RxnString();
 
   final isLoading = false.obs;
@@ -170,6 +183,7 @@ class UserController extends GetxController {
       };
 
       await service.createUser(data);
+      await _refreshPermissions();
 
       ToastWidget.show(
         message: "User created successfully",
@@ -250,6 +264,7 @@ class UserController extends GetxController {
       };
 
       await service.updateUser(userId, data);
+      await _refreshPermissions();
 
       ToastWidget.show(
         message: "User updated successfully".tr,
@@ -277,6 +292,7 @@ class UserController extends GetxController {
       onConfirm: () async {
         try {
           await service.deleteUser(userId);
+          await _refreshPermissions();
           // Refresh user list
           await getUserList();
 

@@ -13,9 +13,16 @@ import 'package:frontend/ui/app_table.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'warehouse_stock_test_support.dart';
 
+class _AdminStorage extends FakeStorageService {
+  @override
+  String get currentUserRole => 'Admin';
+  @override
+  bool hasRole(String role) => role.toLowerCase() == 'admin';
+}
+
 void main() {
   setUpAll(
-    () => locator.registerSingleton<IStorageService>(FakeStorageService()),
+    () => locator.registerSingleton<IStorageService>(_AdminStorage()),
   );
   tearDownAll(() => locator.reset());
   setUp(() => dotenv.testLoad(fileInput: 'API_URL=http://localhost'));
