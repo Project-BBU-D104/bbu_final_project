@@ -20,19 +20,6 @@ class ProfileScreen extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final summary = CardProfileWidget();
-          final access = HomeSectionCard(
-            title: 'Account access',
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.logout),
-              onPressed: ctr.onLogoutPress,
-              label: Text('Logout'.tr),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-                minimumSize: const Size(0, 48),
-                padding: const EdgeInsets.all(16),
-              ),
-            ),
-          );
           final details = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -43,6 +30,7 @@ class ProfileScreen extends StatelessWidget {
                   onChangePassword: ctr.role.value.trim().toLowerCase() == 'admin'
                       ? () => ctr.openChangePassword(context)
                       : null,
+                  onLogout: ctr.onLogoutPress,
                 ),
               ),
             ],
@@ -54,20 +42,13 @@ class ProfileScreen extends StatelessWidget {
                 summary,
                 const SizedBox(height: 24),
                 details,
-                const SizedBox(height: 24),
-                access,
               ],
             );
           }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 300,
-                child: Column(
-                  children: [summary, const SizedBox(height: 24), access],
-                ),
-              ),
+              SizedBox(width: 300, child: summary),
               const SizedBox(width: 24),
               Expanded(child: details),
             ],

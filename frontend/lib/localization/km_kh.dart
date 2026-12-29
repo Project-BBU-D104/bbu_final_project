@@ -652,6 +652,7 @@ const Map<String, String> kmKH = {
   'Product Management': 'គ្រប់គ្រងផលិតផល',
   'Purchase Management': 'ការគ្រប់គ្រងការទិញ',
   'Supplier Management': 'ការគ្រប់គ្រងអ្នកផ្គត់ផ្គង់',
+  'Customer Management': 'ការគ្រប់គ្រងអតិថិជន',
   'View Sales': 'មើលការលក់',
   'Go to Sale': 'ទៅកាន់ការលក់',
   'Payments': 'ការទូទាត់',

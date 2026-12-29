@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/search_feature_controller.dart';
-import 'package:frontend/global.dart';
 import 'package:frontend/routes/app_routes.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class ManageController extends GetxController {
@@ -9,29 +9,6 @@ class ManageController extends GetxController {
   late final Worker _searchWorker;
   final RxList<Map<String, dynamic>> filteredSections =
       <Map<String, dynamic>>[].obs;
-
-  static const Map<String, Set<String>> _routeRoles = {
-    AppRoutes.supplier: {'stock manager'},
-    AppRoutes.customer: {'cashier'},
-    AppRoutes.unit: {},
-    AppRoutes.category: {'cashier', 'stock manager'},
-    AppRoutes.product: {'cashier', 'stock manager'},
-    AppRoutes.warehouse: {'stock manager'},
-    AppRoutes.warehouseStock: {'stock manager'},
-    AppRoutes.stockAdjustment: {'stock manager'},
-    AppRoutes.stockTransfer: {'stock manager'},
-    AppRoutes.purchase: {'stock manager'},
-    AppRoutes.purchaseReqest: {'stock manager'},
-    AppRoutes.purchasePayment: {'stock manager'},
-    AppRoutes.saleList: {'cashier'},
-    AppRoutes.sale: {'cashier'},
-    AppRoutes.salePayment: {'cashier'},
-    AppRoutes.role: {},
-    AppRoutes.user: {},
-    AppRoutes.systemConfiguration: {},
-    AppRoutes.currency: {},
-    AppRoutes.paymentType: {},
-  };
 
   final List<Map<String, dynamic>> sections = [
     {
@@ -206,12 +183,7 @@ class ManageController extends GetxController {
     // },
   ];
 
-  bool canAccessRoute(String route) {
-    final role = storage.currentUserRole.trim().toLowerCase();
-    if (role == 'admin' || role == 'owner') return true;
-
-    return _routeRoles[route]?.contains(role) ?? false;
-  }
+  bool canAccessRoute(String route) => RoleAccess.canAccessRoute(route);
 
   List<Map<String, dynamic>> get accessibleSections {
     return sections
@@ -221,7 +193,15 @@ class ManageController extends GetxController {
               .toList();
           if (items.isEmpty) return null;
 
-          return {...section, 'items': items};
+          final title = section['title'];
+          return {
+            ...section,
+            'title': title == 'Supplier & Customer Management' &&
+                    items.length == 1
+                ? items.first['subtitle']
+                : title,
+            'items': items,
+          };
         })
         .whereType<Map<String, dynamic>>()
         .toList();

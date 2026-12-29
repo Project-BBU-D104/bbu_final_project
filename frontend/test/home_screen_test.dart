@@ -87,10 +87,12 @@ void main() {
       )..addFont(rootBundle.load('fonts/$family.ttf'))).load();
     }
   });
+  late FakeStorageService fakeStorage;
   setUp(() {
     Get.testMode = true;
+    fakeStorage = FakeStorageService();
     if (!locator.isRegistered<IStorageService>()) {
-      locator.registerSingleton<IStorageService>(FakeStorageService());
+      locator.registerSingleton<IStorageService>(fakeStorage);
     }
   });
   tearDown(() async {
@@ -145,6 +147,7 @@ void main() {
     testWidgets(
       'Home fits ${scenario.size} scale ${scenario.scale} Khmer ${scenario.khmer}',
       (tester) async {
+        fakeStorage.role = 'admin';
         await showHome(
           tester,
           size: scenario.size,
@@ -167,6 +170,7 @@ void main() {
   }
 
   testWidgets('Home actions and role-gated navigation work', (tester) async {
+    fakeStorage.role = 'admin';
     final controller = await showHome(tester);
     expect(find.byType(NavigationDestination), findsNWidgets(4));
     await tester.tap(find.text('New sale'));
@@ -185,6 +189,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Profile page'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cashier quick actions hide Supplier', (tester) async {
+    fakeStorage.role = 'cashier';
+    await showHome(tester);
+    expect(find.text('Sale'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Product'), findsOneWidget);
+    expect(find.text('Supplier'), findsNothing);
+  });
+
+  testWidgets('stock manager quick actions hide Sale and show Supplier', (
+    tester,
+  ) async {
+    fakeStorage.role = 'stock manager';
+    await showHome(tester);
+    expect(find.text('Sale'), findsNothing);
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Product'), findsOneWidget);
+    expect(find.text('Supplier'), findsOneWidget);
+  });
+
+  testWidgets('stock manager hides New sale button', (tester) async {
+    fakeStorage.role = 'stock manager';
+    await showHome(tester);
+    expect(find.text('New sale'), findsNothing);
+  });
+
+  testWidgets('cashier hides Recent Purchase Order', (tester) async {
+    fakeStorage.role = 'cashier';
+    await showHome(tester, size: const Size(1280, 900));
+    expect(find.text('Recent Sale Order'), findsOneWidget);
+    expect(find.text('Recent Purchase Order'), findsNothing);
+  });
+
+  testWidgets('stock manager sees Recent Purchase Order', (tester) async {
+    fakeStorage.role = 'stock manager';
+    await showHome(tester, size: const Size(1280, 900));
+    expect(find.text('Recent Purchase Order'), findsOneWidget);
+    expect(find.text('Recent Sale Order'), findsNothing);
+  });
+
+  testWidgets('admin quick actions show every action', (tester) async {
+    fakeStorage.role = 'admin';
+    await showHome(tester);
+    expect(find.text('Sale'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Product'), findsOneWidget);
+    expect(find.text('Supplier'), findsOneWidget);
   });
 
   testWidgets('Recent order states expose retry and view all controls', (
