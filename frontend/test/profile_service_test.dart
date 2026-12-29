@@ -11,11 +11,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 class FakeStorageService implements IStorageService {
+  Map<String, dynamic> login = {
+    'token': 'token-123',
+    'user': {'id': 5},
+  };
+
   @override
-  Map<String, dynamic> get lastUserLoginRead => {
-        'token': 'token-123',
-        'user': {'id': 5},
-      };
+  Map<String, dynamic> get lastUserLoginRead => login;
 
   @override
   String get currentUserRole => '';
@@ -42,7 +44,9 @@ class FakeStorageService implements IStorageService {
   String get appStartUpRead => '';
 
   @override
-  Future<void> lastUserLoginWrite({required Map<String, dynamic> data}) async {}
+  Future<void> lastUserLoginWrite({required Map<String, dynamic> data}) async {
+    login = data;
+  }
 
   @override
   Future<void> lastUserLoginRemove() async {}
@@ -102,6 +106,36 @@ void main() {
       'photo': 'new.png',
     });
     expect(result['name'], 'New');
+  });
+
+  test('refreshStoredPermissions updates role and permissions in storage', () async {
+    final storage = FakeStorageService();
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.toString(), 'http://test/profile/me');
+      return http.Response(
+        jsonEncode({
+          'role': 'Cashier',
+          'permissions': {'category': 'full'},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final service = ProfileService(
+      api: ApiService(
+        client: client,
+        baseUrl: 'http://test',
+        onUnauthorized: () {},
+      ),
+      storageService: storage,
+    );
+
+    await service.refreshStoredPermissions();
+
+    expect(storage.login['user']['role'], 'Cashier');
+    expect(storage.login['user']['permissions'], {'category': 'full'});
+    expect(storage.login['token'], 'token-123');
   });
 
   test('changePassword sends POST /profile/change-password/', () async {

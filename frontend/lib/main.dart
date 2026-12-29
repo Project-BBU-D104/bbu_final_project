@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:frontend/app_background.dart';
 import 'package:frontend/controllers/language_controller.dart';
 import 'package:frontend/controllers/theme_controller.dart';
+import 'package:frontend/global.dart';
 import 'package:frontend/locator.dart';
+import 'package:frontend/services/main_service/profile_service.dart';
+import 'package:frontend/utils/token_utils.dart';
 import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/ui/app_text_scale.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
@@ -28,6 +31,7 @@ Future<void> main() async {
 
   await GetStorage.init();
   setupLocator();
+  await _refreshPermissions();
 
   Get.put(LanguageController());
   Get.put(ThemeController());
@@ -45,6 +49,15 @@ Future<void> main() async {
       builder: (context) => const MyApp(),
     ),
   );
+}
+
+Future<void> _refreshPermissions() async {
+  if (!TokenUtils.hasValidSession(storage.lastUserLoginRead)) return;
+  try {
+    await ProfileService().refreshStoredPermissions();
+  } catch (_) {
+    // Offline: keep stored permissions; the backend still enforces them.
+  }
 }
 
 Future<void> _initConfig() async {

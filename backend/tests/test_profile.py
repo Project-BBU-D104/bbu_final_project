@@ -215,6 +215,18 @@ def test_change_password_rejects_short_new_password(session, cashier):
         PasswordChange(current_password="secret123", new_password="short")
 
 
+def test_read_my_profile_returns_current_role_permissions(session, cashier):
+    cashier.role.permissions = {"category": "full"}
+    session.add(cashier.role)
+    session.commit()
+    session.refresh(cashier)
+
+    result = profile_routes.read_my_profile(current_user=cashier)
+
+    assert result["role"] == "Cashier"
+    assert result["permissions"]["category"] == "full"
+
+
 def test_profile_routes_require_jwt_user_not_admin_role(session, cashier):
     app = FastAPI()
     app.include_router(profile_router)

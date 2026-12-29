@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from fastapi_cache import FastAPICache
 from sqlmodel import Session
 
+from app.core.permissions import effective_permissions
 from app.crud.user.user import (
     change_password,
     update_profile,
@@ -18,6 +19,20 @@ from app.security import get_current_user
 from database import get_session
 
 router = APIRouter(prefix="/profile", tags=["profile"])
+
+
+@router.get("/me")
+def read_my_profile(current_user=Depends(get_current_user)):
+    return {
+        "id": current_user.id,
+        "name": current_user.name,
+        "email": current_user.email,
+        "role": current_user.role.name,
+        "permissions": effective_permissions(current_user),
+        "system_configuration_id": current_user.system_configuration_id,
+        "phone": current_user.phone,
+        "photo": current_user.photo,
+    }
 
 
 @router.put("/me", response_model=ProfileRead)
