@@ -10,10 +10,14 @@ class SummaryOrderWidget extends StatelessWidget {
     required this.subtotal,
     this.itemCount,
     this.currency,
+    this.alternateSubtotal,
+    this.alternateCurrency,
   });
   final double? subtotal;
   final int? itemCount;
   final Map<String, dynamic>? currency;
+  final double? alternateSubtotal;
+  final Map<String, dynamic>? alternateCurrency;
   @override
   Widget build(BuildContext context) => AppSectionCard(
     title: 'Order Summary',
@@ -38,11 +42,27 @@ class SummaryOrderWidget extends StatelessWidget {
             Expanded(child: Text('Total'.tr)),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: Text(
-                subtotal == null
-                    ? '—'
-                    : CurrencyFormatter.format(subtotal!, currency),
-                textAlign: TextAlign.end,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    subtotal == null
+                        ? '—'
+                        : CurrencyFormatter.format(subtotal!, currency),
+                    textAlign: TextAlign.end,
+                  ),
+                  if (alternateSubtotal != null)
+                    Text(
+                      CurrencyFormatter.format(
+                        alternateSubtotal!,
+                        alternateCurrency,
+                      ),
+                      textAlign: TextAlign.end,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

@@ -197,6 +197,8 @@ class CurrentSaleWidget extends StatelessWidget {
                                   subtotal: ctr.subtotal,
                                   itemCount: ctr.totalItems,
                                   currency: ctr.currency.value,
+                                  alternateSubtotal: ctr.alternateSubtotal,
+                                  alternateCurrency: ctr.alternateCurrency,
                                 ),
                               ],
                             );

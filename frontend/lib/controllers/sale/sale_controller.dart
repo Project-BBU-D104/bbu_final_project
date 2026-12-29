@@ -484,8 +484,7 @@ class SaleController extends GetxController {
     (total, product) => total + (product['qty'] as int),
   );
 
-  BigInt? get _subtotalMinor {
-    final target = currency.value;
+  BigInt? _subtotalMinorFor(Map<String, dynamic>? target) {
     if (target == null || target['id'] == null || target['code'] == null) {
       return null;
     }
@@ -519,7 +518,7 @@ class SaleController extends GetxController {
 
   String? get confirmedSubtotal {
     final target = currency.value;
-    final total = _subtotalMinor;
+    final total = _subtotalMinorFor(target);
     if (target == null || total == null) return null;
     return SaleCurrencyCalculator.formatMinor(
       total,
@@ -528,6 +527,28 @@ class SaleController extends GetxController {
   }
 
   double? get subtotal => double.tryParse(confirmedSubtotal ?? '');
+
+  /// The other of USD/KHR, so the order summary can show both currencies.
+  Map<String, dynamic>? get alternateCurrency {
+    final code = currency.value?['code']?.toString().trim().toUpperCase();
+    if (code != 'USD' && code != 'KHR') return null;
+    final other = code == 'USD' ? 'KHR' : 'USD';
+    return currencies.firstWhereOrNull(
+      (row) => row['code']?.toString().trim().toUpperCase() == other,
+    );
+  }
+
+  double? get alternateSubtotal {
+    final target = alternateCurrency;
+    final total = _subtotalMinorFor(target);
+    if (target == null || total == null) return null;
+    return double.tryParse(
+      SaleCurrencyCalculator.formatMinor(
+        total,
+        SaleCurrencyCalculator.decimalPlaces(target),
+      ),
+    );
+  }
 
   void onCurrentSale() {
     Get.toNamed(AppRoutes.currentSale);

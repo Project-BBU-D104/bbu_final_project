@@ -169,6 +169,44 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+  testWidgets('order summary shows the total in both dollars and riel', (
+    tester,
+  ) async {
+    setUpCustomerTests();
+    final ctr = Get.put<SaleController>(CartController());
+    ctr.addProduct(saleProductJson(1, 'Water'));
+    expect(ctr.alternateSubtotal, isNull);
+    final usd = {'id': 1, 'code': 'USD', 'symbol': r'$', 'exchange_rate': 1};
+    final khr = {'id': 2, 'code': 'KHR', 'symbol': '៛', 'exchange_rate': 4000};
+    ctr.currencies.assignAll([usd, khr]);
+    ctr.currency.value = usd;
+    await pumpSalesPage(
+      tester,
+      CurrentSaleWidget(),
+      size: const Size(390, 844),
+    );
+
+    final summary = find.byType(SummaryOrderWidget);
+    expect(
+      find.descendant(of: summary, matching: find.text(r'$5.00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: summary, matching: find.text('៛20,000')),
+      findsOneWidget,
+    );
+    ctr.currency.value = khr;
+    await tester.pump();
+    expect(
+      find.descendant(of: summary, matching: find.text('៛20,000')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: summary, matching: find.text(r'$5.00')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'cart amount appears at the top right and updates with quantity',
     (tester) async {
