@@ -28,13 +28,17 @@ void main() {
     );
     expect(find.byType(CustomerCardWidget), findsNWidgets(2));
     expect(find.byType(CustomerTableWidget), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Add Customer'), findsOneWidget);
+    expect(find.byTooltip('Add Customer'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    expect(find.text('Add Customer'), findsNothing);
     await pumpCustomerHost(
       tester,
       home: CustomerScreen(),
       size: const Size(1440, 900),
     );
     expect(find.byType(CustomerTableWidget), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
   });
 
   testWidgets('loading error empty and no-match states are distinct', (
@@ -53,7 +57,8 @@ void main() {
     c.searchCustomer('');
     await tester.pumpAndSettle();
     expect(find.text('No customers yet'), findsOneWidget);
-    expect(find.byKey(const Key('empty-add-customer')), findsOneWidget);
+    expect(find.byKey(const Key('empty-add-customer')), findsNothing);
+    expect(find.text('Try a different search or clear the filter.'), findsNothing);
   });
 
   testWidgets('missing fields render placeholders', (tester) async {
