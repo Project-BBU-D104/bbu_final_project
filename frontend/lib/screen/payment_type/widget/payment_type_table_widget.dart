@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/payment_type_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
 
@@ -87,49 +88,57 @@ class PaymentTypeTableWidget extends StatelessWidget {
                     DataCell(Text(DateFormatter.formatDateTime(createdAt))),
                     DataCell(Text(DateFormatter.formatDateTime(updatedAt))),
                     DataCell(
-                      PopupMenuButton<String>(
-                        tooltip: 'Actions'.tr,
-                        onSelected: (action) {
-                          if (paymentTypeId == null) return;
-                          if (action == 'edit') {
-                            controller.editPaymentType(context, paymentTypeId);
-                          } else if (action == 'delete') {
-                            controller.onDeletePaymentType(
-                              context,
-                              paymentTypeId,
-                            );
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.edit_outlined, size: 20),
-                                const SizedBox(width: 10),
-                                Text('Edit'.tr),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.delete_outline,
-                                  color: Colors.red,
-                                  size: 20,
+                      RoleAccess.canEdit('payment_type')
+                          ? PopupMenuButton<String>(
+                              tooltip: 'Actions'.tr,
+                              onSelected: (action) {
+                                if (paymentTypeId == null) return;
+                                if (action == 'edit') {
+                                  controller.editPaymentType(
+                                    context,
+                                    paymentTypeId,
+                                  );
+                                } else if (action == 'delete') {
+                                  controller.onDeletePaymentType(
+                                    context,
+                                    paymentTypeId,
+                                  );
+                                }
+                              },
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.edit_outlined, size: 20),
+                                      const SizedBox(width: 10),
+                                      Text('Edit'.tr),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Delete'.tr,
-                                  style: const TextStyle(color: Colors.red),
-                                ),
+                                if (RoleAccess.canFull('payment_type'))
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          'Delete'.tr,
+                                          style: const TextStyle(
+                                            color: Colors.red,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
-                            ),
-                          ),
-                        ],
-                      ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ],
                 );

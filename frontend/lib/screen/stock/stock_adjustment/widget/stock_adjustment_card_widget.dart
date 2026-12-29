@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/stock_adjustment_controller.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 String adjustmentValue(dynamic value) =>
@@ -179,6 +180,9 @@ class StockAdjustmentActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = Get.find<StockAdjustmentController>();
     final errorColor = Theme.of(context).colorScheme.error;
+    if (!RoleAccess.canEdit('stock_adjustment')) {
+      return const SizedBox.shrink();
+    }
     return Obx(
       () => PopupMenuButton<String>(
         tooltip: 'Actions'.tr,
@@ -212,16 +216,17 @@ class StockAdjustmentActions extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuItem(
-            value: 'delete',
-            child: Row(
-              children: [
-                Icon(Icons.delete_outline, color: errorColor),
-                const SizedBox(width: AppSpacing.sm),
-                Text('Delete'.tr, style: TextStyle(color: errorColor)),
-              ],
+          if (RoleAccess.canFull('stock_adjustment'))
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline, color: errorColor),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text('Delete'.tr, style: TextStyle(color: errorColor)),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

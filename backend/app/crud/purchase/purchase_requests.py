@@ -3,12 +3,13 @@ from sqlmodel import Session, select
 from app.models.purchase_requests import PurchaseRequest
 from app.models.purchase_request_items import PurchaseRequestItems
 from app.models.user import User
+from app.core.permissions import has_permission
 from app.schemas.purchase.purchase_requests import PurchaseRequestCreate, PurchaseRequestUpdate
 from datetime import datetime, timezone
 
 
 def can_approve_purchase_request(user: User) -> bool:
-    return user.role is not None and user.role.name.strip().lower() == "admin"
+    return has_permission(user, "purchase_request", "full")
 
 def generate_request_no(session: Session) -> str:
     # Get the latest request no

@@ -21,7 +21,7 @@ final storage = locator<IStorageService>();
 
 String appName = "ePOS App";
 String deviceID = "";
-String appVersion = "0.0.0";
+String appVersion = "1.1.0";
 
 String serverUrl = "";
 

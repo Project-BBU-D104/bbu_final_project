@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/product_transfer_controller.dart';
 import 'package:frontend/screen/stock/stock_transfer/widget/stock_transfer_card_widget.dart';
 import 'package:frontend/ui/app_table.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class StockTransferTableWidget extends StatelessWidget {
@@ -45,16 +46,18 @@ class StockTransferTableWidget extends StatelessWidget {
           title: 'Actions',
           builder: (context, row) => Wrap(
             children: [
-              IconButton(
-                tooltip: 'Edit'.tr,
-                onPressed: () => c.editStockTransfer(context, row),
-                icon: const Icon(Icons.edit_outlined),
-              ),
-              IconButton(
-                tooltip: 'Delete'.tr,
-                onPressed: () => c.onDeleteStockTransfer(context, row['id']),
-                icon: const Icon(Icons.delete_outline),
-              ),
+              if (RoleAccess.canEdit('stock_transfer'))
+                IconButton(
+                  tooltip: 'Edit'.tr,
+                  onPressed: () => c.editStockTransfer(context, row),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              if (RoleAccess.canFull('stock_transfer'))
+                IconButton(
+                  tooltip: 'Delete'.tr,
+                  onPressed: () => c.onDeleteStockTransfer(context, row['id']),
+                  icon: const Icon(Icons.delete_outline),
+                ),
             ],
           ),
         ),

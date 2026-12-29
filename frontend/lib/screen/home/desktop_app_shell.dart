@@ -6,6 +6,7 @@ import 'package:frontend/controllers/sale/sale_controller.dart';
 import 'package:frontend/global.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 /// Surrounds the navigator so pushed pages keep the same desktop sidebar.
@@ -100,7 +101,9 @@ class _AppSidebar extends StatelessWidget {
         : null;
     final canViewReport =
         controller?.canViewReport ??
-        (storage.hasRole('Admin') || storage.hasRole('Supervisor'));
+        (RoleAccess.hasStoredPermissions
+            ? RoleAccess.canView('report')
+            : (storage.hasRole('Admin') || storage.hasRole('Supervisor')));
     final saleController = Get.isRegistered<SaleController>()
         ? Get.find<SaleController>()
         : null;

@@ -8,6 +8,7 @@ import 'package:frontend/screen/purchase_request/widget/add_purchase_request_wid
 import 'package:frontend/screen/purchase_request/widget/edit_purchase_request_widget.dart';
 import 'package:frontend/services/main_service/purchase/purchase_request_service.dart';
 import 'package:frontend/ui/app_form.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -64,7 +65,9 @@ class PurchaseRequestController extends GetxController {
   final requestedByController = TextEditingController();
   final reasonController = TextEditingController();
 
-  bool get canApprove => storage.hasRole('Admin');
+  bool get canApprove => RoleAccess.hasStoredPermissions
+      ? RoleAccess.canFull('purchase_request')
+      : storage.hasRole('Admin');
 
   bool _formOpen = false;
   bool _approvalDialogOpen = false;

@@ -58,22 +58,23 @@ class CategoryCardWidget extends StatelessWidget {
                         ],
                       ),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.delete_outline,
-                            color: theme.colorScheme.error,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Text(
-                            'Delete'.tr,
-                            style: TextStyle(color: theme.colorScheme.error),
-                          ),
-                        ],
+                    if (controller.canDelete)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              color: theme.colorScheme.error,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Text(
+                              'Delete'.tr,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
             ],

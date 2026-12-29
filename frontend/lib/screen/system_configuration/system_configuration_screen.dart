@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/system_configuration_controller.dart';
 import 'package:frontend/screen/system_configuration/widget/card_system_configuration_widget.dart';
 import 'package:frontend/screen/system_configuration/widget/table_system_configuration_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
@@ -68,10 +69,12 @@ class SystemConfigurationScreen extends StatelessWidget {
           ),
         );
       }),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => ctr.addSystemConfiguration(context),
-        child: const Icon(Icons.edit),
-      ),
+      floatingActionButton: RoleAccess.canEdit('system_configuration')
+          ? FloatingActionButton(
+              onPressed: () => ctr.addSystemConfiguration(context),
+              child: const Icon(Icons.edit),
+            )
+          : null,
     );
   }
 }

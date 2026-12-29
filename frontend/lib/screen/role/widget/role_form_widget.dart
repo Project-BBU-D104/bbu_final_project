@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
 
 class RoleFormWidget extends StatelessWidget {
@@ -110,6 +111,25 @@ class RoleFormWidget extends StatelessWidget {
                               : (value) => ctr.isActive.value = value ?? false,
                           title: Text('Status'.tr),
                           controlAffinity: ListTileControlAffinity.leading,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          'Permissions'.tr,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        PermissionEditor(
+                          values: ctr.permissions,
+                          enabled: !saving,
+                          onChanged: (module, level) {
+                            if (level == null || level == 'none') {
+                              ctr.permissions.remove(module);
+                            } else {
+                              ctr.permissions[module] = level;
+                            }
+                          },
                         ),
                       ],
                     ),

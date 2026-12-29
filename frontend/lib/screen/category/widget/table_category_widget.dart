@@ -180,16 +180,17 @@ class CategoryTableWidget extends StatelessWidget {
                                       size: 20,
                                     ),
                                   ),
-                                  IconButton(
-                                    tooltip: 'Delete'.tr,
-                                    color: colors.error,
-                                    onPressed: () => controller
-                                        .onDeleteCategory(item['id'], context),
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                      size: 20,
+                                  if (controller.canDelete)
+                                    IconButton(
+                                      tooltip: 'Delete'.tr,
+                                      color: colors.error,
+                                      onPressed: () => controller
+                                          .onDeleteCategory(item['id'], context),
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 20,
+                                      ),
                                     ),
-                                  ),
                                 ],
                               ),
                             ),

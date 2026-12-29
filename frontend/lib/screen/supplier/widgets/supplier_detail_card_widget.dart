@@ -9,6 +9,7 @@ import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/date_formatter.dart';
 import 'package:frontend/utils/location_utils.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
@@ -29,36 +30,38 @@ class SupplierDetailCardWidget extends StatelessWidget {
       runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        OutlinedButton.icon(
-          onPressed: busy || supplier.id == null
-              ? null
-              : () => ctr.deleteSupplier(
-                  supplierId: supplier.id!,
-                  context: context,
-                ),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(100, 48),
-            foregroundColor: Theme.of(context).colorScheme.error,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        if (RoleAccess.canFull('supplier'))
+          OutlinedButton.icon(
+            onPressed: busy || supplier.id == null
+                ? null
+                : () => ctr.deleteSupplier(
+                    supplierId: supplier.id!,
+                    context: context,
+                  ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(100, 48),
+              foregroundColor: Theme.of(context).colorScheme.error,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text('Delete'.tr),
           ),
-          icon: const Icon(Icons.delete_outline, size: 18),
-          label: Text('Delete'.tr),
-        ),
-        FilledButton.icon(
-          onPressed: busy || supplier.id == null
-              ? null
-              : () => ctr.editSupplier(supplier.id!, context),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(100, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        if (RoleAccess.canEdit('supplier'))
+          FilledButton.icon(
+            onPressed: busy || supplier.id == null
+                ? null
+                : () => ctr.editSupplier(supplier.id!, context),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(100, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text('Edit'.tr),
           ),
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          label: Text('Edit'.tr),
-        ),
       ],
     );
   });

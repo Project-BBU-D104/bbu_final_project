@@ -7,6 +7,7 @@ import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_search_field.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -49,12 +50,14 @@ class SupplierScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.md),
-                      IconButton.filled(
-                        tooltip: 'Add Supplier'.tr,
-                        onPressed: () => controller.addSupplier(context),
-                        icon: const Icon(Icons.add),
-                      ),
+                      if (RoleAccess.canEdit('supplier')) ...[
+                        const SizedBox(width: AppSpacing.md),
+                        IconButton.filled(
+                          tooltip: 'Add Supplier'.tr,
+                          onPressed: () => controller.addSupplier(context),
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/payment_type_controller.dart';
 import 'package:frontend/screen/payment_type/widget/payment_type_card_widget.dart';
 import 'package:frontend/screen/payment_type/widget/payment_type_table_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/search_widget.dart';
@@ -82,12 +83,14 @@ class PaymentTypeScreen extends StatelessWidget {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          ctr.addPaymentType(context);
-        },
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: RoleAccess.canEdit('payment_type')
+          ? FloatingActionButton(
+              onPressed: () {
+                ctr.addPaymentType(context);
+              },
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

@@ -944,4 +944,10 @@ const Map<String, String> kmKH = {
   "Item": "ធាតុ",
   "Remove item": "យកធាតុចេញ",
   "Request No": "លេខសំណើ",
+  "Permissions": "សិទ្ធិប្រើប្រាស់",
+  "Special permissions": "សិទ្ធិពិសេស",
+  "No access": "គ្មានសិទ្ធិ",
+  "View only": "មើលបានតែប៉ុណ្ណោះ",
+  "Full permission": "សិទ្ធិពេញលេញ",
+  "Use role default": "ប្រើសិទ្ធិតាមតួនាទី",
 };

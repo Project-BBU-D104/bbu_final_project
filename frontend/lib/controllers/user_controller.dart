@@ -32,6 +32,7 @@ class UserController extends GetxController {
   // final selectedRole = ''.obs;
   final selectedRole = RxnString(null);
   final selectedSystemConfiguration = RxnString(null);
+  final permissions = <String, String>{}.obs;
   final userList = <Map<String, dynamic>>[].obs;
   final searchUserList = <Map<String, dynamic>>[].obs;
   final userPhotoController = TextEditingController();
@@ -82,6 +83,19 @@ class UserController extends GetxController {
     userEmailController.clear();
     userPhoneController.clear();
     isChecked.value = false;
+    permissions.clear();
+  }
+
+  void loadPermissions(Object? raw) {
+    permissions.clear();
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        final level = value?.toString();
+        if (key != null && level != null) {
+          permissions[key.toString()] = level;
+        }
+      });
+    }
   }
 
   Future<void> getUserList() async {
@@ -152,6 +166,7 @@ class UserController extends GetxController {
           selectedSystemConfiguration.value ?? '',
         ),
         'is_active': !isChecked.value,
+        'permissions': Map<String, String>.from(permissions),
       };
 
       await service.createUser(data);
@@ -204,6 +219,7 @@ class UserController extends GetxController {
       selectedSystemConfiguration.value = user["system_configuration_id"]
           ?.toString();
       isChecked.value = user["is_active"] != true;
+      loadPermissions(user["permissions"]);
       if (!context.mounted) return;
       await AppFormShell.show(context, EditUserWidget(userId: userId));
     } catch (e) {
@@ -230,6 +246,7 @@ class UserController extends GetxController {
           selectedSystemConfiguration.value ?? '',
         ),
         "is_active": !isChecked.value,
+        "permissions": Map<String, String>.from(permissions),
       };
 
       await service.updateUser(userId, data);

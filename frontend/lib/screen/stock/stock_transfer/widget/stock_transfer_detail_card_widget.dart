@@ -7,6 +7,7 @@ import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -35,22 +36,26 @@ class StockDetailCardWidget extends StatelessWidget {
       runSpacing: AppSpacing.md,
       alignment: WrapAlignment.end,
       children: [
-        OutlinedButton.icon(
-          onPressed: busy
-              ? null
-              : () => ctr.onDeleteStockTransfer(
-                  context,
-                  record['id'],
-                  closeDetailOnSuccess: true,
-                ),
-          icon: const Icon(Icons.delete_outline),
-          label: Text('Delete'.tr),
-        ),
-        FilledButton.icon(
-          onPressed: busy ? null : () => ctr.editStockTransfer(context, record),
-          icon: const Icon(Icons.edit_outlined),
-          label: Text('Edit'.tr),
-        ),
+        if (RoleAccess.canFull('stock_transfer'))
+          OutlinedButton.icon(
+            onPressed: busy
+                ? null
+                : () => ctr.onDeleteStockTransfer(
+                    context,
+                    record['id'],
+                    closeDetailOnSuccess: true,
+                  ),
+            icon: const Icon(Icons.delete_outline),
+            label: Text('Delete'.tr),
+          ),
+        if (RoleAccess.canEdit('stock_transfer'))
+          FilledButton.icon(
+            onPressed: busy
+                ? null
+                : () => ctr.editStockTransfer(context, record),
+            icon: const Icon(Icons.edit_outlined),
+            label: Text('Edit'.tr),
+          ),
       ],
     );
   }

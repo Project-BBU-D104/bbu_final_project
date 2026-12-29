@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/system_configuration_controller.dart';
 import 'package:frontend/screen/system_configuration/widget/edit_system_configuration_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
@@ -94,34 +95,38 @@ class CardSystemConfigurationDetailWidget extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      ctr.deleteSystemConfiguration(context, configuration),
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Delete'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => AppBottomSheets.show<void>(
-                    context,
-                    child: EditSystemConfigurationWidget(
-                      configuration: configuration,
+              if (RoleAccess.canFull('system_configuration'))
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        ctr.deleteSystemConfiguration(context, configuration),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              if (RoleAccess.canFull('system_configuration') &&
+                  RoleAccess.canEdit('system_configuration'))
+                const SizedBox(width: 12),
+              if (RoleAccess.canEdit('system_configuration'))
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => AppBottomSheets.show<void>(
+                      context,
+                      child: EditSystemConfigurationWidget(
+                        configuration: configuration,
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/unit_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class UnitTableWidget extends StatelessWidget {
@@ -217,29 +218,31 @@ class UnitTableWidget extends StatelessWidget {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                IconButton(
-                                  tooltip: 'Edit'.tr,
-                                  onPressed: () => controller.onEditUnit(
-                                    item['id'],
-                                    context,
+                                if (RoleAccess.canEdit('unit'))
+                                  IconButton(
+                                    tooltip: 'Edit'.tr,
+                                    onPressed: () => controller.onEditUnit(
+                                      item['id'],
+                                      context,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 20,
+                                    ),
                                   ),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 20,
+                                if (RoleAccess.canFull('unit'))
+                                  IconButton(
+                                    tooltip: 'Delete'.tr,
+                                    color: colors.error,
+                                    onPressed: () => controller.onDeleteUnit(
+                                      item['id'],
+                                      context,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Delete'.tr,
-                                  color: colors.error,
-                                  onPressed: () => controller.onDeleteUnit(
-                                    item['id'],
-                                    context,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                  ),
-                                ),
                               ],
                             ),
                           ),

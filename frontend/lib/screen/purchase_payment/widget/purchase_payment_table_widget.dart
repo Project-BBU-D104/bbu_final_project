@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/screen/purchase_payment/payment_format.dart';
 import 'package:frontend/screen/purchase_payment/widget/purchase_payment_detail_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class PurchasePaymentTableWidget extends StatelessWidget {
@@ -136,52 +137,63 @@ class PurchasePaymentTableWidget extends StatelessWidget {
                               ),
                             ),
                             DataCell(
-                              PopupMenuButton<String>(
-                                tooltip: 'Actions'.tr,
-                                icon: const Icon(Icons.more_horiz, size: 20),
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    onEdit?.call(payment);
-                                  }
-                                  if (value == 'delete') {
-                                    onDelete?.call(payment);
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.edit_outlined,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Text('Edit'.tr),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.delete_outline,
-                                          size: 18,
-                                          color: theme.colorScheme.error,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Text(
-                                          'Delete'.tr,
-                                          style: TextStyle(
-                                            color: theme.colorScheme.error,
+                              RoleAccess.canEdit('purchase_payment')
+                                  ? PopupMenuButton<String>(
+                                      tooltip: 'Actions'.tr,
+                                      icon: const Icon(
+                                        Icons.more_horiz,
+                                        size: 20,
+                                      ),
+                                      onSelected: (value) {
+                                        if (value == 'edit') {
+                                          onEdit?.call(payment);
+                                        }
+                                        if (value == 'delete') {
+                                          onDelete?.call(payment);
+                                        }
+                                      },
+                                      itemBuilder: (_) => [
+                                        PopupMenuItem(
+                                          value: 'edit',
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.edit_outlined,
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Text('Edit'.tr),
+                                            ],
                                           ),
                                         ),
+                                        if (RoleAccess.canFull(
+                                          'purchase_payment',
+                                        ))
+                                          PopupMenuItem(
+                                            value: 'delete',
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.delete_outline,
+                                                  size: 18,
+                                                  color:
+                                                      theme.colorScheme.error,
+                                                ),
+                                                const SizedBox(width: 12),
+                                                Text(
+                                                  'Delete'.tr,
+                                                  style: TextStyle(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .error,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                       ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                    )
+                                  : const SizedBox.shrink(),
                             ),
                           ],
                         ),

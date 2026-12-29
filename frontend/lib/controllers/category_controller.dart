@@ -5,6 +5,7 @@ import 'package:frontend/helper/confirm_dialog_helper.dart';
 import 'package:frontend/screen/category/widget/add_category_widget.dart';
 import 'package:frontend/screen/category/widget/edit_category_widget.dart';
 import 'package:frontend/services/main_service/category_service.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -15,8 +16,13 @@ class CategoryController extends GetxController {
 
   final CategoryService service;
 
-  bool get canWrite =>
-      storage.hasRole('Admin') || storage.hasRole('Stock Manager');
+  bool get canWrite => RoleAccess.hasStoredPermissions
+      ? RoleAccess.canEdit('category')
+      : (storage.hasRole('Admin') || storage.hasRole('Stock Manager'));
+
+  bool get canDelete => RoleAccess.hasStoredPermissions
+      ? RoleAccess.canFull('category')
+      : (storage.hasRole('Admin') || storage.hasRole('Stock Manager'));
 
   // Shared cache so re-opening the screen does not re-fetch every time.
   static final List<Map<String, dynamic>> _cache = [];
@@ -258,7 +264,7 @@ class CategoryController extends GetxController {
   }
 
   Future<void> onDeleteCategory(int categoryId, BuildContext context) async {
-    if (!canWrite ||
+    if (!canDelete ||
         isClosed ||
         isSaving.value ||
         _confirmingDelete ||
@@ -276,7 +282,7 @@ class CategoryController extends GetxController {
         confirmText: 'Ok'.tr,
         message: 'Do you want to delete this category?'.tr,
         onConfirm: () async {
-          if (!canWrite ||
+          if (!canDelete ||
               isClosed ||
               !context.mounted ||
               route?.isCurrent != true) {

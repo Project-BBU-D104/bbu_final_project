@@ -4,6 +4,7 @@ import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/screen/purchase_payment/payment_format.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -243,40 +244,42 @@ class PurchasePaymentDetailWidget extends StatelessWidget {
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          OutlinedButton.icon(
-            onPressed: busy || id == null
-                ? null
-                : () => ctr.onDeletePurchasePayment(
-                    context,
-                    id,
-                    onDeleted: () => Get.back(),
-                  ),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(100, 48),
-              foregroundColor: theme.colorScheme.error,
-              side: BorderSide(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+          if (RoleAccess.canFull('purchase_payment'))
+            OutlinedButton.icon(
+              onPressed: busy || id == null
+                  ? null
+                  : () => ctr.onDeletePurchasePayment(
+                      context,
+                      id,
+                      onDeleted: () => Get.back(),
+                    ),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(100, 48),
+                foregroundColor: theme.colorScheme.error,
+                side: BorderSide(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: Text('Delete'.tr),
             ),
-            icon: const Icon(Icons.delete_outline, size: 18),
-            label: Text('Delete'.tr),
-          ),
-          FilledButton.icon(
-            onPressed: busy
-                ? null
-                : () => ctr.editPurchasePayment(context, current),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(100, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          if (RoleAccess.canEdit('purchase_payment'))
+            FilledButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => ctr.editPurchasePayment(context, current),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(100, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: Text('Edit'.tr),
             ),
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: Text('Edit'.tr),
-          ),
         ],
       );
     });

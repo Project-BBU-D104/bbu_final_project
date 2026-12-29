@@ -3,6 +3,7 @@ import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_status_badge.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class CurrencyCardWidget extends StatelessWidget {
@@ -18,7 +19,7 @@ class CurrencyCardWidget extends StatelessWidget {
     final isDefault = currency['is_default'] == true;
     final rate = currency['exchange_rate']?.toString() ?? '-';
     return AppListCard(
-      onTap: currencyId == null
+      onTap: currencyId == null || !RoleAccess.canEdit('currency')
           ? null
           : () => controller.editCurrency(context, currencyId),
       child: Column(
@@ -49,45 +50,47 @@ class CurrencyCardWidget extends StatelessWidget {
                   ),
                 ),
               ],
-              PopupMenuButton<String>(
-                tooltip: 'Actions'.tr,
-                onSelected: (value) {
-                  if (currencyId == null) return;
-                  if (value == 'edit') {
-                    controller.editCurrency(context, currencyId);
-                  } else if (value == 'delete') {
-                    controller.onDeleteCurrency(context, currencyId);
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.edit_outlined),
-                        const SizedBox(width: AppSpacing.md),
-                        Text('Edit'.tr),
-                      ],
+              if (RoleAccess.canEdit('currency'))
+                PopupMenuButton<String>(
+                  tooltip: 'Actions'.tr,
+                  onSelected: (value) {
+                    if (currencyId == null) return;
+                    if (value == 'edit') {
+                      controller.editCurrency(context, currencyId);
+                    } else if (value == 'delete') {
+                      controller.onDeleteCurrency(context, currencyId);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.edit_outlined),
+                          const SizedBox(width: AppSpacing.md),
+                          Text('Edit'.tr),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline,
-                          color: theme.colorScheme.error,
+                    if (RoleAccess.canFull('currency'))
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              color: theme.colorScheme.error,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Text(
+                              'Delete'.tr,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text(
-                          'Delete'.tr,
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                      ),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

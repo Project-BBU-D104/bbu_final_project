@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/customer_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:get/get.dart';
 
@@ -69,7 +70,7 @@ class CustomerCardWidget extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: customerId == null
+        onTap: customerId == null || !RoleAccess.canEdit('customer')
             ? null
             : () => controller.editCustomer(context, customerId),
         child: Padding(
@@ -101,47 +102,49 @@ class CustomerCardWidget extends StatelessWidget {
                       ),
                     ),
                   ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Actions'.tr,
-                    icon: const Icon(Icons.more_vert),
-                    onSelected: (value) {
-                      if (customerId == null) return;
-                      if (value == 'edit') {
-                        controller.editCustomer(context, customerId);
-                      } else if (value == 'delete') {
-                        controller.onDeleteCustomer(customerId, context);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            const Icon(Icons.edit_outlined, size: 20),
-                            const SizedBox(width: 10),
-                            Text('Edit'.tr),
-                          ],
+                  if (RoleAccess.canEdit('customer'))
+                    PopupMenuButton<String>(
+                      tooltip: 'Actions'.tr,
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: (value) {
+                        if (customerId == null) return;
+                        if (value == 'edit') {
+                          controller.editCustomer(context, customerId);
+                        } else if (value == 'delete') {
+                          controller.onDeleteCustomer(customerId, context);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.edit_outlined, size: 20),
+                              const SizedBox(width: 10),
+                              Text('Edit'.tr),
+                            ],
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline,
-                              size: 20,
-                              color: colors.error,
+                        if (RoleAccess.canFull('customer'))
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: colors.error,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Delete'.tr,
+                                  style: TextStyle(color: colors.error),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Delete'.tr,
-                              style: TextStyle(color: colors.error),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: 12),

@@ -5,6 +5,7 @@ from typing import Optional
 from sqlmodel import Session, select
 
 from database import engine
+from app.core.permissions import default_role_permissions
 from app.models.role import Role
 from app.models.system_configuration import SystemConfiguration
 from app.models.user import User
@@ -47,7 +48,13 @@ def create_default_user(
             name=role_name,
             description=role_description,
             is_active=True,
+            permissions=default_role_permissions(role_name),
         )
+        session.add(role)
+        session.commit()
+        session.refresh(role)
+    elif role.permissions is None and default_role_permissions(role_name):
+        role.permissions = default_role_permissions(role_name)
         session.add(role)
         session.commit()
         session.refresh(role)
@@ -105,12 +112,19 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
         )
 
         # Supervisor (below Admin)
-        if not session.exec(select(Role).where(Role.name == "Supervisor")).first():
-            session.add(Role(
+        supervisor = session.exec(select(Role).where(Role.name == "Supervisor")).first()
+        if not supervisor:
+            supervisor = Role(
                 name="Supervisor",
                 description="Supervisor",
                 is_active=True,
-            ))
+                permissions=default_role_permissions("Supervisor"),
+            )
+            session.add(supervisor)
+            session.commit()
+        elif supervisor.permissions is None:
+            supervisor.permissions = default_role_permissions("Supervisor")
+            session.add(supervisor)
             session.commit()
 
         # Cashier

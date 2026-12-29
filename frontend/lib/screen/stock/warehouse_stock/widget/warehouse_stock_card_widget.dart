@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:frontend/controllers/warehouse_stock_controller.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/ui/app_list_card.dart';
+import 'package:frontend/utils/role_access.dart';
 
 String stockRelationLabel(Map<String, dynamic> stock, String relation) {
   final value = stock[relation];
@@ -19,6 +20,7 @@ class WarehouseStockActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Get.find<WarehouseStockController>();
     final id = int.tryParse('${stock['id']}');
+    if (!RoleAccess.canEdit('warehouse')) return const SizedBox.shrink();
     return Obx(
       () => PopupMenuButton<String>(
         tooltip: 'Actions'.tr,
@@ -31,15 +33,21 @@ class WarehouseStockActions extends StatelessWidget {
           }
         },
         itemBuilder: (_) => [
-          PopupMenuItem(
-            value: AppRoutes.stockTransfer,
-            child: Text('Stock Transfer'.tr),
-          ),
-          PopupMenuItem(
-            value: AppRoutes.stockAdjustment,
-            child: Text('Stock Adjustment'.tr),
-          ),
-          if (id != null && stock['qty'] == 0)
+          if (!RoleAccess.hasStoredPermissions ||
+              RoleAccess.canAccessRoute(AppRoutes.stockTransfer))
+            PopupMenuItem(
+              value: AppRoutes.stockTransfer,
+              child: Text('Stock Transfer'.tr),
+            ),
+          if (!RoleAccess.hasStoredPermissions ||
+              RoleAccess.canAccessRoute(AppRoutes.stockAdjustment))
+            PopupMenuItem(
+              value: AppRoutes.stockAdjustment,
+              child: Text('Stock Adjustment'.tr),
+            ),
+          if (id != null &&
+              stock['qty'] == 0 &&
+              RoleAccess.canFull('warehouse'))
             PopupMenuItem(value: 'delete', child: Text('Delete'.tr)),
         ],
       ),

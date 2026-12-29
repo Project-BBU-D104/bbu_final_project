@@ -7,6 +7,7 @@ import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_search_field.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'widget/warehouse_stock_card_widget.dart';
 import 'widget/warehouse_stock_table_widget.dart';
@@ -60,13 +61,14 @@ class WarehouseStockScreen extends StatelessWidget {
                               onPressed: loading ? null : ctr.onRefresh,
                               icon: const Icon(Icons.refresh),
                             ),
-                            FilledButton.icon(
-                              onPressed: ctr.isSaving.value
-                                  ? null
-                                  : () => ctr.addWarehouseStock(context),
-                              icon: const Icon(Icons.add),
-                              label: Text('Assign Products'.tr),
-                            ),
+                            if (RoleAccess.canEdit('warehouse'))
+                              FilledButton.icon(
+                                onPressed: ctr.isSaving.value
+                                    ? null
+                                    : () => ctr.addWarehouseStock(context),
+                                icon: const Icon(Icons.add),
+                                label: Text('Assign Products'.tr),
+                              ),
                           ],
                         ),
                       ),

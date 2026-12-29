@@ -4,6 +4,7 @@ import 'package:frontend/screen/customer/widget/customer_card_widget.dart';
 import 'package:frontend/screen/customer/widget/customer_table_widget.dart';
 import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/ui/app_search_field.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -108,23 +109,24 @@ class CustomerScreen extends StatelessWidget {
                                       ),
                                       icon: const Icon(Icons.refresh, size: 20),
                                     ),
-                                    FilledButton.icon(
-                                      onPressed: () =>
-                                          controller.addCustomer(context),
-                                      style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 48),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                                    if (RoleAccess.canEdit('customer'))
+                                      FilledButton.icon(
+                                        onPressed: () =>
+                                            controller.addCustomer(context),
+                                        style: FilledButton.styleFrom(
+                                          minimumSize: const Size(0, 48),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                         ),
+                                        icon: const Icon(Icons.add, size: 20),
+                                        label: Text('Add Customer'.tr),
                                       ),
-                                      icon: const Icon(Icons.add, size: 20),
-                                      label: Text('Add Customer'.tr),
-                                    ),
                                   ],
                                 ),
                               ],
@@ -235,8 +237,11 @@ class CustomerScreen extends StatelessWidget {
                                               ),
                                               const SizedBox(height: 16),
                                               if (controller
-                                                  .customerList
-                                                  .isEmpty)
+                                                      .customerList
+                                                      .isEmpty &&
+                                                  RoleAccess.canEdit(
+                                                    'customer',
+                                                  ))
                                                 FilledButton.icon(
                                                   key: const Key(
                                                     'empty-add-customer',

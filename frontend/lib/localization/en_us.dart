@@ -955,4 +955,11 @@ const Map<String, String> enUS = {
   "Item": "Item",
   "Remove item": "Remove item",
   "Request No": "Request No",
+  "Permissions": "Permissions",
+  "Special permissions": "Special permissions",
+  "No access": "No access",
+  "View only": "View only",
+  "Full permission": "Full permission",
+  "Use role default": "Use role default",
+  "Report": "Report",
 };

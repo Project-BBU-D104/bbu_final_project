@@ -12,6 +12,7 @@ import 'package:frontend/screen/product/widget/edit_product_widget.dart';
 import 'package:frontend/services/api_service.dart';
 import 'package:frontend/services/main_service/product_service.dart';
 import 'package:frontend/utils/barcode_utils.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
@@ -23,8 +24,13 @@ class ProductController extends GetxController {
 
   final ProductService service;
 
-  bool get canWrite =>
-      storage.hasRole('Admin') || storage.hasRole('Stock Manager');
+  bool get canWrite => RoleAccess.hasStoredPermissions
+      ? RoleAccess.canEdit('product')
+      : (storage.hasRole('Admin') || storage.hasRole('Stock Manager'));
+
+  bool get canDelete => RoleAccess.hasStoredPermissions
+      ? RoleAccess.canFull('product')
+      : (storage.hasRole('Admin') || storage.hasRole('Stock Manager'));
 
   CategoryController get categoryCtr => Get.isRegistered<CategoryController>()
       ? Get.find<CategoryController>()
@@ -449,12 +455,12 @@ class ProductController extends GetxController {
   }
 
   void onDeleteProduct(int productId, BuildContext context) async {
-    if (!canWrite) return;
+    if (!canDelete) return;
     showConfirmDialog(
       context: context,
       message: "Do you want to delete this product?".tr,
       onConfirm: () async {
-        if (!canWrite) return;
+        if (!canDelete) return;
         try {
           await service.deleteProduct(productId);
           // Refresh category list

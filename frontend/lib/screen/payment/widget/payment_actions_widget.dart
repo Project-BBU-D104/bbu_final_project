@@ -10,6 +10,7 @@ class PaymentActionsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onEdit == null && onDelete == null) return const SizedBox.shrink();
     final errorColor = Theme.of(context).colorScheme.error;
     return PopupMenuButton<String>(
       tooltip: 'Actions'.tr,

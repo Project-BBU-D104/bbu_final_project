@@ -3,6 +3,7 @@ from typing import Optional
 from datetime import datetime
 from pydantic import field_validator
 
+from app.core.permissions import validate_permission_map
 from app.schemas.role.role import RoleSimple
 
 class UserCreate(SQLModel):
@@ -14,6 +15,12 @@ class UserCreate(SQLModel):
     system_configuration_id: Optional[int] = None
     phone: Optional[str]
     photo: Optional[str]
+    permissions: Optional[dict[str, str]] = None
+
+    @field_validator("permissions")
+    @classmethod
+    def validate_permissions(cls, value):
+        return validate_permission_map(value)
 
 class UserRead(SQLModel):
     id: Optional[int] = None
@@ -24,6 +31,7 @@ class UserRead(SQLModel):
     system_configuration_id: Optional[int] = None
     phone: Optional[str]
     photo: Optional[str]
+    permissions: Optional[dict[str, str]] = None
     created_at: Optional[datetime] = None
 
 class UserSimple(SQLModel):

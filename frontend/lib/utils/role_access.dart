@@ -2,10 +2,74 @@ import 'package:frontend/locator.dart';
 import 'package:frontend/routes/app_routes.dart';
 import 'package:frontend/services/storage_service.dart';
 
+/// Reads the permissions returned by the backend at login.
+///
+/// Sessions created before permissions existed have no `permissions` map; they
+/// fall back to the old role-name rules until the user logs in again.
 class RoleAccess {
   RoleAccess._();
 
-  static const Map<String, Set<String>> routeRoles = {
+  static const List<({String key, String label})> modules = [
+    (key: 'supplier', label: 'Supplier'),
+    (key: 'customer', label: 'Customer'),
+    (key: 'unit', label: 'Unit'),
+    (key: 'category', label: 'Category'),
+    (key: 'product', label: 'Product'),
+    (key: 'warehouse', label: 'Warehouse'),
+    (key: 'stock_adjustment', label: 'Stock Adjustment'),
+    (key: 'stock_transfer', label: 'Stock Transfer'),
+    (key: 'purchase', label: 'Purchase'),
+    (key: 'purchase_request', label: 'Purchase Request'),
+    (key: 'purchase_payment', label: 'Purchase Payment'),
+    (key: 'sale', label: 'Sale'),
+    (key: 'report', label: 'Report'),
+    (key: 'role', label: 'Role Management'),
+    (key: 'user', label: 'User Management'),
+    (key: 'system_configuration', label: 'Configuration Management'),
+    (key: 'currency', label: 'Currency'),
+    (key: 'payment_type', label: 'Payment Type'),
+    (key: 'audit_logs', label: 'Audit Logs'),
+  ];
+
+  static const Map<String, String> routeModules = {
+    AppRoutes.supplier: 'supplier',
+    AppRoutes.customer: 'customer',
+    AppRoutes.unit: 'unit',
+    AppRoutes.category: 'category',
+    AppRoutes.product: 'product',
+    AppRoutes.warehouse: 'warehouse',
+    AppRoutes.warehouseStock: 'warehouse',
+    AppRoutes.stockAdjustment: 'stock_adjustment',
+    AppRoutes.stockTransfer: 'stock_transfer',
+    AppRoutes.purchase: 'purchase',
+    AppRoutes.purchaseReqest: 'purchase_request',
+    AppRoutes.purchasePayment: 'purchase_payment',
+    AppRoutes.saleList: 'sale',
+    AppRoutes.sale: 'sale',
+    AppRoutes.salePayment: 'sale',
+    AppRoutes.role: 'role',
+    AppRoutes.user: 'user',
+    AppRoutes.systemConfiguration: 'system_configuration',
+    AppRoutes.currency: 'currency',
+    AppRoutes.paymentType: 'payment_type',
+    AppRoutes.auditLogs: 'audit_logs',
+  };
+
+  // Route-specific minimum: the POS sale screen edits data even though Sale
+  // List only needs view access.
+  static const Map<String, String> routeMinLevel = {
+    AppRoutes.sale: 'edit',
+    AppRoutes.salePayment: 'edit',
+  };
+
+  static const Map<String, int> _rank = {
+    'none': 0,
+    'view': 1,
+    'edit': 2,
+    'full': 3,
+  };
+
+  static const Map<String, Set<String>> _legacyRouteRoles = {
     AppRoutes.supplier: {'stock manager'},
     AppRoutes.customer: {'cashier'},
     AppRoutes.unit: {},
@@ -26,15 +90,117 @@ class RoleAccess {
     AppRoutes.systemConfiguration: {},
     AppRoutes.currency: {},
     AppRoutes.paymentType: {},
+    AppRoutes.auditLogs: {'supervisor'},
   };
 
-  static bool canAccessRoute(String route) {
-    final role = locator<IStorageService>()
-        .currentUserRole
-        .trim()
-        .toLowerCase();
-    if (role == 'admin' || role == 'owner') return true;
+  static const Map<String, Set<String>> _legacyViewRoles = {
+    'supplier': {'stock manager'},
+    'customer': {'cashier'},
+    'unit': {},
+    'category': {'cashier', 'stock manager'},
+    'product': {'cashier', 'stock manager'},
+    'warehouse': {'stock manager'},
+    'stock_adjustment': {'stock manager'},
+    'stock_transfer': {'stock manager'},
+    'purchase': {'stock manager'},
+    'purchase_request': {'stock manager'},
+    'purchase_payment': {'stock manager'},
+    'sale': {'cashier'},
+    'report': {'supervisor'},
+    'role': {},
+    'user': {},
+    'system_configuration': {},
+    'currency': {},
+    'payment_type': {},
+    'audit_logs': {'supervisor'},
+  };
 
-    return routeRoles[route]?.contains(role) ?? false;
+  static const Map<String, Set<String>> _legacyEditModules = {
+    'stock manager': {
+      'supplier',
+      'category',
+      'product',
+      'warehouse',
+      'stock_adjustment',
+      'stock_transfer',
+      'purchase',
+      'purchase_request',
+      'purchase_payment',
+    },
+    'cashier': {'customer', 'sale'},
+  };
+
+  static IStorageService? get _storage =>
+      locator.isRegistered<IStorageService>() ? locator<IStorageService>() : null;
+
+  static Map<String, dynamic>? _currentUser() {
+    try {
+      final user = _storage?.lastUserLoginRead['user'];
+      return user is Map ? Map<String, dynamic>.from(user) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool get hasStoredPermissions {
+    final permissions = _currentUser()?['permissions'];
+    return permissions is Map;
+  }
+
+  static String _normalize(Object? value) {
+    final level = value?.toString().trim().toLowerCase() ?? 'none';
+    return _rank.containsKey(level) ? level : 'none';
+  }
+
+  static String _legacyRole() {
+    try {
+      return (_storage?.currentUserRole ?? '').trim().toLowerCase();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static String _legacyLevel(String module) {
+    final role = _legacyRole();
+    if (role == 'admin' || role == 'owner') return 'full';
+    if ((_legacyEditModules[role] ?? const {}).contains(module)) return 'full';
+    if ((_legacyViewRoles[module] ?? const {}).contains(role)) return 'view';
+    return 'none';
+  }
+
+  static String levelFor(String module) {
+    if (hasStoredPermissions) {
+      final permissions = _currentUser()!['permissions'] as Map;
+      return _normalize(permissions[module]);
+    }
+    return _legacyLevel(module);
+  }
+
+  static bool canView(String module) => _rank[levelFor(module)]! >= _rank['view']!;
+
+  // Legacy sessions had no per-action gates on most screens, so keep them
+  // visible until the user logs in and receives a permissions map.
+  static bool canEdit(String module) =>
+      !hasStoredPermissions || _rank[levelFor(module)]! >= _rank['edit']!;
+
+  static bool canFull(String module) =>
+      !hasStoredPermissions || _rank[levelFor(module)]! >= _rank['full']!;
+
+  static bool legacyCanEdit(String module) {
+    final role = _legacyRole();
+    if (role == 'admin' || role == 'owner') return true;
+    return (_legacyEditModules[role] ?? const {}).contains(module);
+  }
+
+  static bool canAccessRoute(String route) {
+    final module = routeModules[route];
+    if (!hasStoredPermissions) {
+      final role = _legacyRole();
+      if (role == 'admin' || role == 'owner') return true;
+      return _legacyRouteRoles[route]?.contains(role) ?? false;
+    }
+    if (module == null) return true;
+    final required = routeMinLevel[route] ?? 'view';
+    return _rank[levelFor(module)]! >= _rank[required]!;
   }
 }

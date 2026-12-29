@@ -6,13 +6,13 @@ from database import get_session
 from app.schemas.stock.stock_adjustment import StockAdjustmentCreate,StockAdjustmentRead,StockAdjustmentUpdate
 from app.crud.stock.stock_adjustment import  create_stock_adjustment, get_all_stock_adjustments, get_stock_adjustments, update_stock_adjustment, delete_stock_adjustment
 from app.core.cache import clear_stock_caches
-from app.security import require_roles
+from app.security import require_permission
 
 router = APIRouter(prefix="/stock_adjustment", tags=["stock_adjustment"])
 
 CACHE_NS = "stock_adjustment"
 CACHE_TTL = 60  # seconds
-require_adjustment_access = require_roles("Admin", "Stock Manager", read_only=("Supervisor",))
+require_adjustment_access = require_permission("stock_adjustment")
 
 @router.post("/", response_model=StockAdjustmentRead)
 async def create_new_stock_adjustment(stock_adjustment: StockAdjustmentCreate, session: Session = Depends(get_session), user=Depends(require_adjustment_access)):

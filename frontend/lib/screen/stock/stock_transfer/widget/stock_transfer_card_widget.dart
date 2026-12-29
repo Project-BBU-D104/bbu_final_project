@@ -3,6 +3,7 @@ import 'package:frontend/controllers/product_transfer_controller.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 // Display helpers are feature-local and use one local-time policy everywhere.
@@ -65,43 +66,46 @@ class StockTransferCardWidget extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Obx(
-            () => PopupMenuButton<String>(
-              tooltip: 'Actions'.tr,
-              enabled: !c.isSaving.value && !c.isOpeningEdit.value && id is int,
-              icon: const Icon(Icons.more_vert),
-              onSelected: (action) {
-                if (id is! int) return;
-                if (action == 'edit') {
-                  c.editStockTransfer(context, stockTransfer);
-                } else if (action == 'delete') {
-                  c.onDeleteStockTransfer(context, id);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.edit_outlined),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text('Edit'.tr),
-                    ],
+          if (RoleAccess.canEdit('stock_transfer'))
+            Obx(
+              () => PopupMenuButton<String>(
+                tooltip: 'Actions'.tr,
+                enabled:
+                    !c.isSaving.value && !c.isOpeningEdit.value && id is int,
+                icon: const Icon(Icons.more_vert),
+                onSelected: (action) {
+                  if (id is! int) return;
+                  if (action == 'edit') {
+                    c.editStockTransfer(context, stockTransfer);
+                  } else if (action == 'delete') {
+                    c.onDeleteStockTransfer(context, id);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.edit_outlined),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text('Edit'.tr),
+                      ],
+                    ),
                   ),
-                ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline, color: errorColor),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text('Delete'.tr, style: TextStyle(color: errorColor)),
-                    ],
-                  ),
-                ),
-              ],
+                  if (RoleAccess.canFull('stock_transfer'))
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, color: errorColor),
+                          const SizedBox(width: AppSpacing.sm),
+                          Text('Delete'.tr, style: TextStyle(color: errorColor)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

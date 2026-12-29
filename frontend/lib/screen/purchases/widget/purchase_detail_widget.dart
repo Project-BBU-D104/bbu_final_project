@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_controller.dart';
 import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/utils/purchase_currency.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:intl/intl.dart';
 import 'package:get/get.dart';
@@ -370,37 +371,39 @@ class PurchaseDetailWidget extends StatelessWidget {
       runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        OutlinedButton.icon(
-          onPressed: busy || id is! int
-              ? null
-              : () => ctr.deletePurchase(
-                  context: context,
-                  purchaseId: id,
-                  onDeleted: () => Get.back(),
-                ),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(100, 48),
-            foregroundColor: colors.error,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        if (RoleAccess.canFull('purchase'))
+          OutlinedButton.icon(
+            onPressed: busy || id is! int
+                ? null
+                : () => ctr.deletePurchase(
+                    context: context,
+                    purchaseId: id,
+                    onDeleted: () => Get.back(),
+                  ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(100, 48),
+              foregroundColor: colors.error,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text('Delete'.tr),
           ),
-          icon: const Icon(Icons.delete_outline, size: 18),
-          label: Text('Delete'.tr),
-        ),
-        FilledButton.icon(
-          onPressed: busy || id is! int
-              ? null
-              : () => ctr.editPurchase(context, id),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(100, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        if (RoleAccess.canEdit('purchase'))
+          FilledButton.icon(
+            onPressed: busy || id is! int
+                ? null
+                : () => ctr.editPurchase(context, id),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(100, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text('Edit'.tr),
           ),
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          label: Text('Edit'.tr),
-        ),
       ],
     );
   }

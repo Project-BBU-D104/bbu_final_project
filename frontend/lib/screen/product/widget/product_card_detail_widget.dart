@@ -31,20 +31,21 @@ class ProductCardDetailWidget extends StatelessWidget {
           runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            OutlinedButton.icon(
-              onPressed: busy || id == null
-                  ? null
-                  : () => ctr.onDeleteProduct(id, context),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(100, 48),
-                foregroundColor: Theme.of(context).colorScheme.error,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            if (ctr.canDelete)
+              OutlinedButton.icon(
+                onPressed: busy || id == null
+                    ? null
+                    : () => ctr.onDeleteProduct(id, context),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(100, 48),
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: Text('Delete'.tr),
               ),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: Text('Delete'.tr),
-            ),
             FilledButton.icon(
               onPressed: busy || id == null
                   ? null

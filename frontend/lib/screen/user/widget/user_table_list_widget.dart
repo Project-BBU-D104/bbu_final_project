@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/user_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
 
@@ -200,47 +201,49 @@ class UserTableListWidget extends StatelessWidget {
                 onPressed: openDetails,
                 icon: const Icon(Icons.chevron_right, size: 20),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Actions'.tr,
-                icon: const Icon(Icons.more_horiz, size: 20),
-                onSelected: (action) {
-                  if (userId == null) return;
-                  if (action == 'edit') {
-                    controller.editUser(context, userId);
-                  } else if (action == 'delete') {
-                    controller.deleteUser(userId, context);
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.edit_outlined, size: 20),
-                        const SizedBox(width: 10),
-                        Text('Edit'.tr),
-                      ],
+              if (RoleAccess.canEdit('user'))
+                PopupMenuButton<String>(
+                  tooltip: 'Actions'.tr,
+                  icon: const Icon(Icons.more_horiz, size: 20),
+                  onSelected: (action) {
+                    if (userId == null) return;
+                    if (action == 'edit') {
+                      controller.editUser(context, userId);
+                    } else if (action == 'delete') {
+                      controller.deleteUser(userId, context);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.edit_outlined, size: 20),
+                          const SizedBox(width: 10),
+                          Text('Edit'.tr),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.delete_outline,
-                          color: Colors.red,
-                          size: 20,
+                    if (RoleAccess.canFull('user'))
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.delete_outline,
+                              color: Colors.red,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Delete'.tr,
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Delete'.tr,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                      ),
+                  ],
+                ),
             ],
           ),
         ),

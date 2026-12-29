@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_request_controller.dart';
 import 'package:frontend/screen/purchase_request/widget/card_purchase_request_detail_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class PurchaseRequestTableWidget extends StatelessWidget {
@@ -137,34 +138,37 @@ class PurchaseRequestTableWidget extends StatelessWidget {
                           ),
                           DataCell(cell(_date(request['request_date']))),
                           DataCell(
-                            PopupMenuButton<String>(
-                              tooltip: 'Actions'.tr,
-                              icon: const Icon(Icons.more_vert),
-                              onSelected: (value) {
-                                if (value == 'edit') {
-                                  controller.editPurchaseRequest(
-                                    context,
-                                    request['id'] as int,
-                                  );
-                                }
-                                if (value == 'delete') {
-                                  controller.deletePurchaseRequest(
-                                    context,
-                                    request['id'] as int,
-                                  );
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Edit'.tr),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('Delete'.tr),
-                                ),
-                              ],
-                            ),
+                            RoleAccess.canEdit('purchase_request')
+                                ? PopupMenuButton<String>(
+                                    tooltip: 'Actions'.tr,
+                                    icon: const Icon(Icons.more_vert),
+                                    onSelected: (value) {
+                                      if (value == 'edit') {
+                                        controller.editPurchaseRequest(
+                                          context,
+                                          request['id'] as int,
+                                        );
+                                      }
+                                      if (value == 'delete') {
+                                        controller.deletePurchaseRequest(
+                                          context,
+                                          request['id'] as int,
+                                        );
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(
+                                        value: 'edit',
+                                        child: Text('Edit'.tr),
+                                      ),
+                                      if (RoleAccess.canFull('purchase_request'))
+                                        PopupMenuItem(
+                                          value: 'delete',
+                                          child: Text('Delete'.tr),
+                                        ),
+                                    ],
+                                  )
+                                : const SizedBox.shrink(),
                           ),
                         ],
                       ),

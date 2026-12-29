@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
 
@@ -120,46 +121,54 @@ class CurrencyTableWidget extends StatelessWidget {
                     ),
                     DataCell(Text(DateFormatter.formatDate(createdAt))),
                     DataCell(
-                      PopupMenuButton<String>(
-                        tooltip: 'Actions'.tr,
-                        onSelected: (action) {
-                          if (currencyId == null) return;
-                          if (action == 'edit') {
-                            controller.editCurrency(context, currencyId);
-                          } else if (action == 'delete') {
-                            controller.onDeleteCurrency(context, currencyId);
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                const Icon(Icons.edit_outlined, size: 20),
-                                const SizedBox(width: 10),
-                                Text('Edit'.tr),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.delete_outline,
-                                  color: Colors.red,
-                                  size: 20,
+                      RoleAccess.canEdit('currency')
+                          ? PopupMenuButton<String>(
+                              tooltip: 'Actions'.tr,
+                              onSelected: (action) {
+                                if (currencyId == null) return;
+                                if (action == 'edit') {
+                                  controller.editCurrency(context, currencyId);
+                                } else if (action == 'delete') {
+                                  controller.onDeleteCurrency(
+                                    context,
+                                    currencyId,
+                                  );
+                                }
+                              },
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.edit_outlined, size: 20),
+                                      const SizedBox(width: 10),
+                                      Text('Edit'.tr),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Delete'.tr,
-                                  style: const TextStyle(color: Colors.red),
-                                ),
+                                if (RoleAccess.canFull('currency'))
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          'Delete'.tr,
+                                          style: const TextStyle(
+                                            color: Colors.red,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
-                            ),
-                          ),
-                        ],
-                      ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ],
                 );

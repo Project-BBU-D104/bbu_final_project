@@ -9,6 +9,7 @@ import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/currency_formatter.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 import 'warehouse_card_widget.dart';
@@ -68,27 +69,29 @@ class WareHouseDetailWidget extends StatelessWidget {
         runSpacing: AppSpacing.md,
         alignment: WrapAlignment.end,
         children: [
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
+          if (RoleAccess.canFull('warehouse'))
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+              onPressed: busy
+                  ? null
+                  : () => ctr.deleteWarehouse(
+                      context,
+                      warehouse['id'],
+                      closeDetailOnSuccess: true,
+                    ),
+              icon: const Icon(Icons.delete_outline),
+              label: Text('Delete'.tr),
             ),
-            onPressed: busy
-                ? null
-                : () => ctr.deleteWarehouse(
-                    context,
-                    warehouse['id'],
-                    closeDetailOnSuccess: true,
-                  ),
-            icon: const Icon(Icons.delete_outline),
-            label: Text('Delete'.tr),
-          ),
-          FilledButton.icon(
-            onPressed: busy
-                ? null
-                : () => ctr.editWarehouse(context, warehouse['id']),
-            icon: const Icon(Icons.edit_outlined),
-            label: Text('Edit'.tr),
-          ),
+          if (RoleAccess.canEdit('warehouse'))
+            FilledButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => ctr.editWarehouse(context, warehouse['id']),
+              icon: const Icon(Icons.edit_outlined),
+              label: Text('Edit'.tr),
+            ),
         ],
       );
       return Scaffold(

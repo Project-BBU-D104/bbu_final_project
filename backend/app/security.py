@@ -75,11 +75,19 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid user")
     return user
 
-def require_roles(*allowed, read_only=()):
+def require_permission(module: str):
+    from app.core.permissions import LEVEL_RANK, effective_permissions
+
     def checker(request: Request, user=Depends(get_current_user)):
-        if user.role.name in allowed:
-            return user
-        if request.method in ("GET", "HEAD") and user.role.name in read_only:
-            return user
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        if request.method in ("GET", "HEAD"):
+            required = "view"
+        elif request.method == "DELETE":
+            required = "full"
+        else:
+            required = "edit"
+
+        level = effective_permissions(user).get(module, "none")
+        if LEVEL_RANK.get(level, 0) < LEVEL_RANK[required]:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
     return checker

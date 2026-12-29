@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/warehouse_controller.dart';
 import 'package:frontend/ui/app_list_card.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 String warehouseValue(dynamic value) =>
@@ -51,6 +52,7 @@ class WarehouseRowActions extends StatelessWidget {
       final busy = c.isSaving.value || c.isOpeningEdit.value;
       final id = warehouse['id'];
       final error = Theme.of(context).colorScheme.error;
+      if (!RoleAccess.canEdit('warehouse')) return const SizedBox.shrink();
       return PopupMenuButton<String>(
         tooltip: 'Actions'.tr,
         enabled: !busy && id is int,
@@ -74,16 +76,17 @@ class WarehouseRowActions extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuItem(
-            value: 'delete',
-            child: Row(
-              children: [
-                Icon(Icons.delete_outline, color: error),
-                const SizedBox(width: AppSpacing.sm),
-                Text('Delete'.tr, style: TextStyle(color: error)),
-              ],
+          if (RoleAccess.canFull('warehouse'))
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline, color: error),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text('Delete'.tr, style: TextStyle(color: error)),
+                ],
+              ),
             ),
-          ),
         ],
       );
     });

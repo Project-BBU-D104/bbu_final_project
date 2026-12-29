@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/controllers/currency_controller.dart';
 import 'package:frontend/screen/currency/widget/currency_card_widget.dart';
 import 'package:frontend/screen/currency/widget/currency_table_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/search_widget.dart';
@@ -80,12 +81,14 @@ class CurrencyScreen extends StatelessWidget {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          ctr.addCurrency(context);
-        },
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: RoleAccess.canEdit('currency')
+          ? FloatingActionButton(
+              onPressed: () {
+                ctr.addCurrency(context);
+              },
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

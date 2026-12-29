@@ -5,6 +5,7 @@ import 'package:frontend/controllers/user_controller.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
+import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
 
 class UserFormWidget extends StatefulWidget {
@@ -122,6 +123,26 @@ class _UserFormWidgetState extends State<UserFormWidget> {
                               title: Text('Disable User'.tr),
                               controlAffinity: ListTileControlAffinity.leading,
                             ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          Text(
+                            'Special permissions'.tr,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          PermissionEditor(
+                            values: ctr.permissions,
+                            allowInherit: true,
+                            enabled: !saving,
+                            onChanged: (module, level) {
+                              if (level == null) {
+                                ctr.permissions.remove(module);
+                              } else {
+                                ctr.permissions[module] = level;
+                              }
+                            },
                           ),
                         ],
                       ),

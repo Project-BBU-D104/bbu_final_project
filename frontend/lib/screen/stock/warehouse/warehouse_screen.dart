@@ -8,6 +8,7 @@ import 'package:frontend/ui/app_empty_state.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_search_field.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:get/get.dart';
 
@@ -66,14 +67,16 @@ class WarehouseScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            IconButton.filled(
-                              tooltip: 'Add Warehouse'.tr,
-                              onPressed: busy
-                                  ? null
-                                  : () => ctr.addWarehouse(context),
-                              icon: const Icon(Icons.add),
-                            ),
+                            if (RoleAccess.canEdit('warehouse')) ...[
+                              const SizedBox(width: AppSpacing.md),
+                              IconButton.filled(
+                                tooltip: 'Add Warehouse'.tr,
+                                onPressed: busy
+                                    ? null
+                                    : () => ctr.addWarehouse(context),
+                                icon: const Icon(Icons.add),
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: AppSpacing.lg),

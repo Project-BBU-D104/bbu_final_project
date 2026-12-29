@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
 
@@ -70,53 +71,55 @@ class RoleCardWidget extends StatelessWidget {
                   createdAt == null ? "-" : DateFormatter.formatDate(createdAt),
                 ),
                 Spacer(),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (value) {
-                    switch (value) {
-                      case "edit":
-                        if (roleId != null) {
-                          ctr.editRole(context, roleId);
-                        }
-                        break;
+                if (RoleAccess.canEdit('role'))
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert),
+                    onSelected: (value) {
+                      switch (value) {
+                        case "edit":
+                          if (roleId != null) {
+                            ctr.editRole(context, roleId);
+                          }
+                          break;
 
-                      case "delete":
-                        if (roleId != null) {
-                          ctr.onDeleteRole(roleId, context);
-                        }
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: "edit",
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined, size: 20),
-                          SizedBox(width: 10),
-                          Text("Edit".tr),
-                        ],
+                        case "delete":
+                          if (roleId != null) {
+                            ctr.onDeleteRole(roleId, context);
+                          }
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: "edit",
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 20),
+                            SizedBox(width: 10),
+                            Text("Edit".tr),
+                          ],
+                        ),
                       ),
-                    ),
-                    PopupMenuItem(
-                      value: "delete",
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.delete_outline,
-                            color: Colors.red,
-                            size: 20,
+                      if (RoleAccess.canFull('role'))
+                        PopupMenuItem(
+                          value: "delete",
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                "Delete".tr,
+                                style: TextStyle(color: Colors.red),
+                              ),
+                            ],
                           ),
-                          SizedBox(width: 10),
-                          Text(
-                            "Delete".tr,
-                            style: TextStyle(color: Colors.red),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ],

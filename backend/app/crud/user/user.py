@@ -22,7 +22,8 @@ def create_user(session: Session, user: UserCreate):
         role_id=user.role_id,
         system_configuration_id=user.system_configuration_id,
         phone=user.phone,
-        photo=user.photo
+        photo=user.photo,
+        permissions=dict(user.permissions) if user.permissions is not None else None,
     )
     session.add(db_user)
     session.commit()
@@ -58,6 +59,8 @@ def update_user(session: Session, user_id: int, user: UserCreate):
         db_user.role_id = user.role_id
         if user.system_configuration_id is not None:
             db_user.system_configuration_id = user.system_configuration_id
+        if user.permissions is not None:
+            db_user.permissions = dict(user.permissions)
 
         session.add(db_user)
         session.commit()

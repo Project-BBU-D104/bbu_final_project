@@ -7,11 +7,11 @@ class PaymentTableWidget extends StatelessWidget {
   const PaymentTableWidget({
     super.key,
     required this.payments,
-    required this.onEdit,
-    required this.onDelete,
+    this.onEdit,
+    this.onDelete,
   });
   final List<Map<String, dynamic>> payments;
-  final ValueChanged<Map<String, dynamic>> onEdit, onDelete;
+  final ValueChanged<Map<String, dynamic>>? onEdit, onDelete;
   @override
   Widget build(BuildContext context) => AppTable<Map<String, dynamic>>(
     rows: payments,
@@ -42,8 +42,8 @@ class PaymentTableWidget extends StatelessWidget {
       AppTableColumn(
         title: 'Actions',
         builder: (context, p) => PaymentActionsWidget(
-          onEdit: () => onEdit(p),
-          onDelete: () => onDelete(p),
+          onEdit: onEdit == null ? null : () => onEdit!(p),
+          onDelete: onDelete == null ? null : () => onDelete!(p),
         ),
       ),
     ],

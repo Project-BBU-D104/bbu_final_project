@@ -4,6 +4,7 @@ import 'package:frontend/screen/home/desktop_app_shell.dart';
 import 'package:frontend/screen/home/widget/home_tab_layout.dart';
 import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/custom_app_bar.dart';
 import 'package:frontend/widget/status_widget.dart';
 import 'package:get/get.dart';
@@ -135,20 +136,22 @@ class UserDetailCardWidget extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: id == null
-                                  ? null
-                                  : () => ctr.deleteUser(id, context),
-                              icon: const Icon(Icons.delete_outline),
-                              label: Text('Delete'.tr),
-                            ),
-                            FilledButton.icon(
-                              onPressed: id == null
-                                  ? null
-                                  : () => ctr.editUser(context, id),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: Text('Edit'.tr),
-                            ),
+                            if (RoleAccess.canFull('user'))
+                              OutlinedButton.icon(
+                                onPressed: id == null
+                                    ? null
+                                    : () => ctr.deleteUser(id, context),
+                                icon: const Icon(Icons.delete_outline),
+                                label: Text('Delete'.tr),
+                              ),
+                            if (RoleAccess.canEdit('user'))
+                              FilledButton.icon(
+                                onPressed: id == null
+                                    ? null
+                                    : () => ctr.editUser(context, id),
+                                icon: const Icon(Icons.edit_outlined),
+                                label: Text('Edit'.tr),
+                              ),
                           ],
                         ),
                       ),
@@ -188,20 +191,22 @@ class UserDetailCardWidget extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: id == null
-                          ? null
-                          : () => ctr.deleteUser(id, context),
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text('Delete'.tr),
-                    ),
-                    FilledButton.icon(
-                      onPressed: id == null
-                          ? null
-                          : () => ctr.editUser(context, id),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: Text('Edit'.tr),
-                    ),
+                    if (RoleAccess.canFull('user'))
+                      OutlinedButton.icon(
+                        onPressed: id == null
+                            ? null
+                            : () => ctr.deleteUser(id, context),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text('Delete'.tr),
+                      ),
+                    if (RoleAccess.canEdit('user'))
+                      FilledButton.icon(
+                        onPressed: id == null
+                            ? null
+                            : () => ctr.editUser(context, id),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text('Edit'.tr),
+                      ),
                   ],
                 ),
               ),

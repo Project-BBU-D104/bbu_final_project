@@ -26,6 +26,7 @@ class RoleController extends GetxController {
   final roleNameController = TextEditingController();
   final roleDescriptionController = TextEditingController();
   final isActive = false.obs;
+  final permissions = <String, String>{}.obs;
 
   final key = GlobalKey<FormState>();
 
@@ -60,6 +61,19 @@ class RoleController extends GetxController {
     roleNameController.clear();
     roleDescriptionController.clear();
     isActive.value = false;
+    permissions.clear();
+  }
+
+  void loadPermissions(Object? raw) {
+    permissions.clear();
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        final level = value?.toString();
+        if (key != null && level != null && level != 'none') {
+          permissions[key.toString()] = level;
+        }
+      });
+    }
   }
 
   Future<void> getRoles() async {
@@ -121,6 +135,7 @@ class RoleController extends GetxController {
         "name": roleNameController.text.trim(),
         "description": roleDescriptionController.text.trim(),
         "is_active": isActive.value,
+        "permissions": Map<String, String>.from(permissions),
       };
 
       await service.createRole(data);
@@ -160,6 +175,7 @@ class RoleController extends GetxController {
       roleNameController.text = role["name"]?.toString() ?? "";
       roleDescriptionController.text = role["description"]?.toString() ?? "";
       isActive.value = role["is_active"] == true;
+      loadPermissions(role["permissions"]);
       await AppFormShell.show(context, EditRoleWidget(roleId: roleId));
     } catch (e) {
       ToastWidget.show(message: e.toString(), type: ToastType.error);
@@ -178,6 +194,7 @@ class RoleController extends GetxController {
         "name": roleNameController.text.trim(),
         "description": roleDescriptionController.text.trim(),
         "is_active": isActive.value,
+        "permissions": Map<String, String>.from(permissions),
       };
 
       await service.updateRole(roleId, data);

@@ -5,6 +5,7 @@ class UserModel {
   final String? email;
   final int roleId;
   final bool? disable;
+  final Map<String, String> permissions;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -15,11 +16,13 @@ class UserModel {
     this.email,
     required this.roleId,
     this.disable = true,
+    this.permissions = const {},
     this.createdAt,
     this.updatedAt,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    final raw = json['permissions'];
     return UserModel(
       id: json['id'] as int?,
       username: json['username'] as String,
@@ -27,6 +30,9 @@ class UserModel {
       email: json['email'] as String?,
       roleId: json['role_id'] as int,
       disable: (json['disable'] as bool?) ?? true,
+      permissions: raw is Map
+          ? raw.map((key, value) => MapEntry(key.toString(), value.toString()))
+          : const {},
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : null,
@@ -44,6 +50,7 @@ class UserModel {
       'email': email,
       'role_id': roleId,
       'disable': disable,
+      'permissions': permissions,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
     };
@@ -56,6 +63,7 @@ class UserModel {
     String? email,
     int? roleId,
     bool? disable,
+    Map<String, String>? permissions,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -64,8 +72,9 @@ class UserModel {
       username: username ?? this.username,
       password: password ?? this.password,
       email: email ?? this.email,
-      roleId:  this.roleId,
+      roleId: roleId ?? this.roleId,
       disable: disable ?? this.disable,
+      permissions: permissions ?? this.permissions,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

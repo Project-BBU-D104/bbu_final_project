@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/customer_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:get/get.dart';
 
@@ -118,8 +119,10 @@ class CustomerTableWidget extends StatelessWidget {
                   for (final item in items)
                     if (item['id'] is int)
                       DataRow(
-                        onSelectChanged: (_) =>
-                            controller.editCustomer(context, item['id']),
+                        onSelectChanged: RoleAccess.canEdit('customer')
+                            ? (_) =>
+                                  controller.editCustomer(context, item['id'])
+                            : null,
                         cells: [
                           DataCell(
                             Row(
@@ -206,29 +209,32 @@ class CustomerTableWidget extends StatelessWidget {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                IconButton(
-                                  tooltip: 'Edit'.tr,
-                                  onPressed: () => controller.editCustomer(
-                                    context,
-                                    item['id'],
+                                if (RoleAccess.canEdit('customer'))
+                                  IconButton(
+                                    tooltip: 'Edit'.tr,
+                                    onPressed: () => controller.editCustomer(
+                                      context,
+                                      item['id'],
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 20,
+                                    ),
                                   ),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 20,
+                                if (RoleAccess.canFull('customer'))
+                                  IconButton(
+                                    tooltip: 'Delete'.tr,
+                                    color: colors.error,
+                                    onPressed: () =>
+                                        controller.onDeleteCustomer(
+                                          item['id'],
+                                          context,
+                                        ),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Delete'.tr,
-                                  color: colors.error,
-                                  onPressed: () => controller.onDeleteCustomer(
-                                    item['id'],
-                                    context,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                  ),
-                                ),
                               ],
                             ),
                           ),

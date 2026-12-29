@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 
 from sqlmodel import SQLModel, Field, Relationship
-from typing import Optional, List,TYPE_CHECKING
+from sqlalchemy import JSON, Column
+from typing import Optional, List, Dict, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.models.audit_logs import AuditLogs
@@ -26,6 +27,9 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_active: bool = Field(default=False)
+    permissions: Optional[Dict[str, str]] = Field(
+        default=None, sa_column=Column(JSON, nullable=True)
+    )
     failed_login_attempts: int = Field(default=0)
     lockout_count: int = Field(default=0)
     locked_until: Optional[datetime] = Field(default=None)

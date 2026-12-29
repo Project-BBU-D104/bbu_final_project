@@ -9,6 +9,7 @@ import 'package:frontend/ui/app_page.dart';
 import 'package:frontend/ui/app_search_field.dart';
 import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/ui/app_empty_state.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class PaymentScreen extends StatelessWidget {
@@ -22,6 +23,8 @@ class PaymentScreen extends StatelessWidget {
     final desktop = DesktopAppShell.isVisible(context);
     final shortViewport =
         MediaQuery.sizeOf(context).height < AppTokens.bpSaleShellMinHeight;
+    final canEdit = RoleAccess.canEdit('sale');
+    final canFull = RoleAccess.canFull('sale');
     final addPayment = Obx(
       () => FilledButton.icon(
         onPressed: ctr.isOpeningForm.value
@@ -78,7 +81,7 @@ class PaymentScreen extends StatelessWidget {
                               spacing: AppSpacing.md,
                               runSpacing: AppSpacing.md,
                               children: [
-                                addPayment,
+                                if (canEdit) addPayment,
                                 IconButton.outlined(
                                   tooltip: 'Refresh'.tr,
                                   onPressed: ctr.onRefresh,
@@ -87,7 +90,7 @@ class PaymentScreen extends StatelessWidget {
                               ],
                             ),
                           )
-                        else
+                        else if (canEdit)
                           addPayment,
                         const SizedBox(height: AppSpacing.lg),
                         AppSearchField(
@@ -139,9 +142,13 @@ class PaymentScreen extends StatelessWidget {
                     SliverToBoxAdapter(
                       child: PaymentTableWidget(
                         payments: rows,
-                        onEdit: (payment) => ctr.editPayment(context, payment),
-                        onDelete: (payment) =>
-                            ctr.onDeletePayment(context, payment['id']),
+                        onEdit: canEdit
+                            ? (payment) => ctr.editPayment(context, payment)
+                            : null,
+                        onDelete: canFull
+                            ? (payment) =>
+                                  ctr.onDeletePayment(context, payment['id'])
+                            : null,
                       ),
                     )
                   else if (rows.isNotEmpty)
@@ -149,9 +156,13 @@ class PaymentScreen extends StatelessWidget {
                       itemCount: rows.length,
                       itemBuilder: (context, index) => PaymentCardListWidget(
                         payment: rows[index],
-                        onEdit: () => ctr.editPayment(context, rows[index]),
-                        onDelete: () =>
-                            ctr.onDeletePayment(context, rows[index]['id']),
+                        onEdit: canEdit
+                            ? () => ctr.editPayment(context, rows[index])
+                            : null,
+                        onDelete: canFull
+                            ? () =>
+                                  ctr.onDeletePayment(context, rows[index]['id'])
+                            : null,
                       ),
                     ),
                 ],

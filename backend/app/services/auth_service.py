@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 from sqlalchemy.orm import joinedload
 
+from app.core.permissions import effective_permissions
 from app.models.user import User
 from app.schemas.auth.auth import LoginRequest
 from app.security import verify_password, create_access_token
@@ -108,6 +109,7 @@ def login(request: LoginRequest, session: Session):
             "name": user.name,
             "email": user.email,
             "role": user.role.name,
+            "permissions": effective_permissions(user),
             "system_configuration_id": user.system_configuration_id,
             "phone": user.phone,
             "photo": user.photo

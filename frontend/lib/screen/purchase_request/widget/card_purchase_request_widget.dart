@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/purchase/purchase_request_controller.dart';
 import 'package:frontend/screen/purchase_request/widget/card_purchase_request_detail_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class CardPurchaseRequestWidget extends StatelessWidget {
@@ -54,47 +55,49 @@ class CardPurchaseRequestWidget extends StatelessWidget {
                       ),
                     ),
                   ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Actions'.tr,
-                    icon: const Icon(Icons.more_vert),
-                    onSelected: (value) {
-                      if (requestId == null) return;
-                      if (value == 'edit') {
-                        controller.editPurchaseRequest(context, requestId);
-                      } else if (value == 'delete') {
-                        controller.deletePurchaseRequest(context, requestId);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Row(
-                          children: [
-                            const Icon(Icons.edit_outlined, size: 20),
-                            const SizedBox(width: 10),
-                            Text('Edit'.tr),
-                          ],
+                  if (RoleAccess.canEdit('purchase_request'))
+                    PopupMenuButton<String>(
+                      tooltip: 'Actions'.tr,
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: (value) {
+                        if (requestId == null) return;
+                        if (value == 'edit') {
+                          controller.editPurchaseRequest(context, requestId);
+                        } else if (value == 'delete') {
+                          controller.deletePurchaseRequest(context, requestId);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.edit_outlined, size: 20),
+                              const SizedBox(width: 10),
+                              Text('Edit'.tr),
+                            ],
+                          ),
                         ),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_outline,
-                              size: 20,
-                              color: colors.error,
+                        if (RoleAccess.canFull('purchase_request'))
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: colors.error,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Delete'.tr,
+                                  style: TextStyle(color: colors.error),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Delete'.tr,
-                              style: TextStyle(color: colors.error),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: 10),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/payment_type_controller.dart';
 import 'package:frontend/utils/date_formatter.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class PaymentTypeCardWidget extends StatelessWidget {
@@ -123,66 +124,68 @@ class PaymentTypeCardWidget extends StatelessWidget {
 
                 const SizedBox(width: 4),
                 /// Action Menu
-                PopupMenuButton<String>(
+                if (RoleAccess.canEdit('payment_type'))
+                  PopupMenuButton<String>(
 
-                  icon: const Icon(
-                    Icons.more_vert,
-                  ),
-
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  onSelected: (value) {
-                    if(value == "edit"){
-                      ctr.editPaymentType(
-                        context,
-                        paymentType['id'],
-                      );
-                    }
-                    if(value == "delete"){
-                      ctr.onDeletePaymentType(
-                        context,
-                        paymentType['id'],
-                      );
-                    }
-                  },
-                  itemBuilder: (context)=>[
-                    const PopupMenuItem(
-                      value: "edit",
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.edit,
-                            color: Colors.blue,
-                            size: 20,
-                          ),
-                          SizedBox(width: 10),
-                          Text(
-                            "Edit",
-                          ),
-                        ],
-                      ),
+                    icon: const Icon(
+                      Icons.more_vert,
                     ),
 
-                    const PopupMenuItem(
-                      value: "delete",
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.delete,
-                            color: Colors.red,
-                            size: 20,
-                          ),
-                          SizedBox(width: 10),
-
-                          Text(
-                            "Delete",
-                          ),
-                        ],
-                      ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  ],
-                ),
+                    onSelected: (value) {
+                      if(value == "edit"){
+                        ctr.editPaymentType(
+                          context,
+                          paymentType['id'],
+                        );
+                      }
+                      if(value == "delete"){
+                        ctr.onDeletePaymentType(
+                          context,
+                          paymentType['id'],
+                        );
+                      }
+                    },
+                    itemBuilder: (context)=>[
+                      const PopupMenuItem(
+                        value: "edit",
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.edit,
+                              color: Colors.blue,
+                              size: 20,
+                            ),
+                            SizedBox(width: 10),
+                            Text(
+                              "Edit",
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      if (RoleAccess.canFull('payment_type'))
+                        const PopupMenuItem(
+                          value: "delete",
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              SizedBox(width: 10),
+
+                              Text(
+                                "Delete",
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
               ],
             ),
             const SizedBox(height: 16),
