@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/home_controller.dart';
+import 'package:frontend/routes/app_routes.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 
 class QuickActionWidget extends StatelessWidget {
@@ -11,23 +13,32 @@ class QuickActionWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final actions = [
-      (title: 'Sale', icon: Icons.shopping_cart_outlined, onTap: ctr.gotoSale),
+      (
+        title: 'Sale',
+        icon: Icons.shopping_cart_outlined,
+        onTap: ctr.gotoSale,
+        route: AppRoutes.sale,
+      ),
       (
         title: 'Category',
         icon: Icons.category_outlined,
         onTap: ctr.gotoCategory,
+        route: AppRoutes.category,
       ),
       (
         title: 'Product',
         icon: Icons.inventory_2_outlined,
         onTap: ctr.gotoProduct,
+        route: AppRoutes.product,
       ),
       (
         title: 'Supplier',
         icon: Icons.local_shipping_outlined,
         onTap: ctr.gotoSupplier,
+        route: AppRoutes.supplier,
       ),
-    ];
+    ].where((action) => RoleAccess.canAccessRoute(action.route)).toList();
+    if (actions.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -40,7 +51,10 @@ class QuickActionWidget extends StatelessWidget {
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth < 600 ? 2 : 4;
+            final maxColumns = constraints.maxWidth < 600 ? 2 : 4;
+            final columns = actions.length < maxColumns
+                ? actions.length
+                : maxColumns;
             return Wrap(
               spacing: 12,
               runSpacing: 12,

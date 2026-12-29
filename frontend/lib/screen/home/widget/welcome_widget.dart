@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/controllers/home_controller.dart';
+import 'package:frontend/routes/app_routes.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/app_cached_image.dart';
 import 'package:get/get.dart';
 
@@ -61,18 +63,23 @@ class WelcomeWidget extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.onPrimaryContainer,
-              foregroundColor: colors.primaryContainer,
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          if (RoleAccess.canAccessRoute(AppRoutes.sale)) ...[
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.onPrimaryContainer,
+                foregroundColor: colors.primaryContainer,
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+              ),
+              onPressed: ctr.gotoSale,
+              icon: const Icon(Icons.add_shopping_cart_outlined),
+              label: Text('New sale'.tr),
             ),
-            onPressed: ctr.gotoSale,
-            icon: const Icon(Icons.add_shopping_cart_outlined),
-            label: Text('New sale'.tr),
-          ),
+          ],
         ],
       ),
     );

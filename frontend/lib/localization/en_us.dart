@@ -662,6 +662,7 @@ const Map<String, String> enUS = {
   'Product Management': 'Product Management',
   'Purchase Management': 'Purchase Management',
   'Supplier Management': 'Supplier Management',
+  'Customer Management': 'Customer Management',
   'View Sales': 'View Sales',
   'Go to Sale': 'Go to Sale',
   'Payments': 'Payments',

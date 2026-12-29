@@ -7,8 +7,9 @@ import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class SettingWidget extends StatefulWidget {
-  const SettingWidget({super.key, this.onChangePassword});
+  const SettingWidget({super.key, this.onChangePassword, this.onLogout});
   final VoidCallback? onChangePassword;
+  final VoidCallback? onLogout;
 
   @override
   State<SettingWidget> createState() => _SettingWidgetState();
@@ -197,6 +198,24 @@ class _SettingWidgetState extends State<SettingWidget> {
             ],
           ),
         ),
+        if (widget.onLogout != null) ...[
+          const Divider(height: AppSpacing.xxl),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              minimumSize: const Size(double.infinity, 48),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            onPressed: widget.onLogout,
+            child: Row(
+              children: [
+                const ExcludeSemantics(child: Icon(Icons.logout)),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(child: Text('Logout'.tr)),
+              ],
+            ),
+          ),
+        ],
       ],
     ),
   );

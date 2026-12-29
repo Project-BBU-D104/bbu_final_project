@@ -11,41 +11,53 @@ class HomeContent extends StatelessWidget {
   const HomeContent({super.key});
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: Get.find<HomeController>().refreshHome,
-    child: HomeTabLayout(
-      title: 'Home',
-      subtitle: 'Your daily inventory workspace.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          WelcomeWidget(),
-          const SizedBox(height: 32),
-          QuickActionWidget(),
-          const SizedBox(height: 32),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 900) {
-                return Column(
+  Widget build(BuildContext context) {
+    final controller = Get.find<HomeController>();
+    final showRecentSale = controller.canViewRecentSale;
+    final showRecentPurchase = controller.canViewRecentPurchase;
+    return RefreshIndicator(
+      onRefresh: controller.refreshHome,
+      child: HomeTabLayout(
+        title: 'Home',
+        subtitle: 'Your daily inventory workspace.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WelcomeWidget(),
+            const SizedBox(height: 32),
+            QuickActionWidget(),
+            const SizedBox(height: 32),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cards = [
+                  if (showRecentSale) RecentStockOutWidget(),
+                  if (showRecentPurchase) RecentStockInWidget(),
+                ];
+                if (cards.isEmpty) return const SizedBox.shrink();
+                if (constraints.maxWidth < 900) {
+                  return Column(
+                    children: [
+                      for (var i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 24),
+                        cards[i],
+                      ],
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RecentStockOutWidget(),
-                    const SizedBox(height: 24),
-                    RecentStockInWidget(),
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 24),
+                      Expanded(child: cards[i]),
+                    ],
                   ],
                 );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: RecentStockOutWidget()),
-                  const SizedBox(width: 24),
-                  Expanded(child: RecentStockInWidget()),
-                ],
-              );
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

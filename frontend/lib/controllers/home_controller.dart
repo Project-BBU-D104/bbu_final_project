@@ -10,6 +10,7 @@ import 'package:frontend/screen/report/report_screen.dart';
 import 'package:frontend/services/main_service/home_service.dart';
 import 'package:frontend/services/main_service/purchase/purchase_service.dart';
 import 'package:frontend/services/main_service/sale_service.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/toast_widget.dart';
 import 'package:get/get.dart';
 
@@ -46,6 +47,10 @@ class HomeController extends GetxController {
 
   bool get canViewReport =>
       storage.hasRole('Admin') || storage.hasRole('Supervisor');
+
+  bool get canViewRecentPurchase => RoleAccess.canAccessRoute(AppRoutes.purchase);
+
+  bool get canViewRecentSale => RoleAccess.canAccessRoute(AppRoutes.saleList);
 
   @override
   void onReady() {
