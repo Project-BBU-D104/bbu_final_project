@@ -8,7 +8,6 @@ import 'package:frontend/ui/app_tokens.dart';
 import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/utils/self_lockout.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
-import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
 
 class UserFormWidget extends StatefulWidget {
@@ -107,7 +106,8 @@ class _UserFormWidgetState extends State<UserFormWidget> {
                             controller: ctr.userPasswordController,
                             hint: 'Enter Password',
                             obscureText: true,
-                            enabled: !saving,
+                            enabled:
+                                !saving && (!isEdit || canManageAccess),
                           ),
                         ],
                       ),
@@ -120,7 +120,9 @@ class _UserFormWidgetState extends State<UserFormWidget> {
                             () => CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
                               value: ctr.isChecked.value,
-                              onChanged: ctr.isLoading.value
+                              onChanged:
+                                  ctr.isLoading.value ||
+                                      (isEdit && !canManageAccess)
                                   ? null
                                   : (value) =>
                                         ctr.isChecked.value = value ?? false,
@@ -128,28 +130,6 @@ class _UserFormWidgetState extends State<UserFormWidget> {
                               controlAffinity: ListTileControlAffinity.leading,
                             ),
                           ),
-                          if (canManageAccess) ...[
-                            const SizedBox(height: AppSpacing.lg),
-                            Text(
-                              'Special permissions'.tr,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            PermissionEditor(
-                              values: ctr.permissions,
-                              allowInherit: true,
-                              enabled: !saving,
-                              onChanged: (module, level) {
-                                if (level == null) {
-                                  ctr.permissions.remove(module);
-                                } else {
-                                  ctr.permissions[module] = level;
-                                }
-                              },
-                            ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xxl),
@@ -265,7 +245,7 @@ class _UserFormWidgetState extends State<UserFormWidget> {
               ),
             )
             .toList(),
-        onChanged: ctr.isLoading.value
+        onChanged: ctr.isLoading.value || (isEdit && !canManageAccess)
             ? null
             : (value) => ctr.selectedSystemConfiguration.value = value,
         validator: (value) => value == null || value.isEmpty
@@ -285,7 +265,7 @@ class _UserFormWidgetState extends State<UserFormWidget> {
     final needsWarning = SelfLockout.userWouldLockOut(
       userId: widget.userId,
       selectedRoleId: ctr.selectedRole.value,
-      overrides: Map<String, String>.from(ctr.permissions),
+      overrides: const {},
       roles: roleCtr.roleList,
     );
     if (!needsWarning) {

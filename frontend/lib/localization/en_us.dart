@@ -964,4 +964,30 @@ const Map<String, String> enUS = {
   "Report": "Report",
   "You may remove your own access to role and user management. Save anyway?":
       "You may remove your own access to role and user management. Save anyway?",
+  "Permission": "Permission",
+  "Permission Management": "Permission Management",
+  "Master Data": "Master Data",
+  "Purchasing": "Purchasing",
+  "Sales": "Sales",
+  "Reports": "Reports",
+  "Administration": "Administration",
+  "Search modules": "Search modules",
+  "Set all": "Set all",
+  "None": "None",
+  "View": "View",
+  "Full": "Full",
+  "Access level": "Access level",
+  "Coming soon": "Coming soon",
+  "User permissions are coming soon.": "User permissions are coming soon.",
+  "No roles yet": "No roles yet",
+  "No matching roles": "No matching roles",
+  "Unable to load roles": "Unable to load roles",
+  "Unable to load role permissions. Please try again.":
+      "Unable to load role permissions. Please try again.",
+  "Unable to save permissions. Please try again.":
+      "Unable to save permissions. Please try again.",
+  "Permissions updated successfully": "Permissions updated successfully",
+  "Permissions for @role": "Permissions for @role",
+  "Save permission changes for @role?":
+      "Save permission changes for @role?",
 };

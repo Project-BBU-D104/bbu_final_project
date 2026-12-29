@@ -544,6 +544,7 @@ def test_user_edit_cannot_escalate_self_but_can_edit_profile(session):
             name=caller.name,
             email="changed@example.com",
             phone="012345",
+            password="",
             permissions={},
         ),
         current_user=caller,
@@ -574,6 +575,7 @@ def test_user_edit_allows_unchanged_overrides_and_rejects_changes(session):
             target_role.id,
             name=target.name,
             email=target.email,
+            password="",
             permissions={"product": "view"},
         ),
         current_user=caller,
@@ -607,6 +609,54 @@ def test_user_edit_allows_unchanged_overrides_and_rejects_changes(session):
             current_user=caller,
         )
     assert exc.value.status_code == 403
+
+
+def test_user_edit_cannot_change_password_active_or_configuration(session, seed):
+    editor_role = _make_role(
+        session, "User Manager", {"user": "edit", "product": "view"}
+    )
+    admin_role = _admin_role(session)
+    caller = _make_db_user(session, "caller", editor_role)
+    admin = _make_db_user(session, "admin", admin_role)
+    config = _configuration(session, seed)
+
+    blocked_changes = (
+        {"password": "new-secret"},
+        {"is_active": False},
+        {"system_configuration_id": config.id},
+    )
+    for change in blocked_changes:
+        payload = {
+            "name": admin.name,
+            "email": admin.email,
+            "password": "",
+            **change,
+        }
+        with pytest.raises(HTTPException) as exc:
+            update_user(
+                session,
+                admin.id,
+                _user_payload(admin_role.id, **payload),
+                current_user=caller,
+            )
+        assert exc.value.status_code == 403
+
+    updated = update_user(
+        session,
+        admin.id,
+        _user_payload(
+            admin_role.id,
+            name=admin.name,
+            email=admin.email,
+            password="",
+            phone="012345",
+        ),
+        current_user=caller,
+    )
+    assert updated.phone == "012345"
+    assert updated.is_active is True
+    assert updated.password == admin.password
+    assert updated.system_configuration_id is None
 
 
 def test_full_user_permission_can_assign_role_and_overrides(session):
@@ -710,6 +760,44 @@ def test_role_edit_cannot_create_role_with_permissions_or_defaults(session):
         current_user=caller,
     )
     assert explicit_empty.permissions == {}
+
+
+def test_role_edit_cannot_inject_defaults_into_malformed_role(session):
+    editor_role = _make_role(session, "Role Manager", {"role": "edit"})
+    caller = _make_db_user(session, "role-caller", editor_role)
+    malformed_admin = _make_role(session, "Admin", "not-a-map")
+
+    with pytest.raises(HTTPException) as exc:
+        update_role(
+            session,
+            malformed_admin.id,
+            RoleUpdate(permissions=default_role_permissions("Admin")),
+            current_user=caller,
+        )
+    assert exc.value.status_code == 403
+
+    updated = update_role(
+        session,
+        malformed_admin.id,
+        RoleUpdate(description="Cleaned"),
+        current_user=caller,
+    )
+    assert updated.permissions == {}
+    assert updated.description == "Cleaned"
+
+
+def test_update_role_cleans_malformed_permissions_without_crashing(session):
+    admin_role = _admin_role(session)
+    admin = _make_db_user(session, "admin", admin_role)
+    malformed = _make_role(session, "Legacy", "not-a-map")
+
+    updated = update_role(
+        session,
+        malformed.id,
+        RoleUpdate(description="Cleaned"),
+        current_user=admin,
+    )
+    assert updated.permissions == {}
 
 
 def test_full_role_permission_can_change_permissions(session):

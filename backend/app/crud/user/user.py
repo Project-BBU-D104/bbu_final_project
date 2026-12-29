@@ -31,7 +31,9 @@ def _has_full_access(current_user, module: str) -> bool:
 def _role_permissions(role: Role) -> dict[str, str]:
     if isinstance(role.permissions, dict):
         return role.permissions
-    return default_role_permissions(role.name)
+    if role.permissions is None:
+        return default_role_permissions(role.name)
+    return {}
 
 
 def _ensure_role_not_above_caller(current_user, role: Role):
@@ -110,6 +112,24 @@ def update_user(session: Session, user_id: int, user: UserCreate, current_user=N
                 raise HTTPException(
                     status_code=403,
                     detail="Editing user permissions requires full permission",
+                )
+            if user.password and user.password.strip():
+                raise HTTPException(
+                    status_code=403,
+                    detail="Changing password requires full permission",
+                )
+            if user.is_active != db_user.is_active:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Changing active status requires full permission",
+                )
+            if (
+                user.system_configuration_id is not None
+                and user.system_configuration_id != db_user.system_configuration_id
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Changing system configuration requires full permission",
                 )
         proposed_permissions = (
             dict(user.permissions)

@@ -7,6 +7,7 @@ Future<void> showConfirmDialog({
   required String message,
   String cancelText = "Cancel",
   String confirmText = "Ok",
+  IconData icon = Icons.delete_outline,
   VoidCallback? onCancel,
   VoidCallback? onConfirm,
 }) {
@@ -19,6 +20,7 @@ Future<void> showConfirmDialog({
         message: message,
         cancelText: cancelText,
         confirmText: confirmText,
+        icon: icon,
         onCancel: () {
           Navigator.pop(context);
           if (onCancel != null) onCancel();

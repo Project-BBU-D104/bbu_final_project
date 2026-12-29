@@ -118,6 +118,12 @@ class AppTokens {
 
   /// Minimum width of a directory card before reducing the column count.
   static const double featureCardMinWidth = 200;
+
+  /// Right-aligned permission level badges.
+  static const double permissionBadgeMinWidth = 64;
+
+  /// Icons inside the permission group summary badge.
+  static const double permissionSummaryIconSize = 16;
 }
 
 /// Spacing scale. Screens use these instead of literal gaps.

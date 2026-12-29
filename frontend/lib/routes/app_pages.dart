@@ -3,6 +3,7 @@ import 'package:frontend/binding/category_binding.dart';
 import 'package:frontend/binding/customer_binding.dart';
 import 'package:frontend/binding/home_binding.dart';
 import 'package:frontend/binding/payment_binding.dart';
+import 'package:frontend/binding/permission_binding.dart';
 import 'package:frontend/binding/product_binding.dart';
 import 'package:frontend/binding/purchase/purchase_binding.dart';
 import 'package:frontend/binding/purchase/purchase_payment_binding.dart';
@@ -23,6 +24,8 @@ import 'package:frontend/screen/currency/currency_screen.dart';
 import 'package:frontend/screen/customer/customer_screen.dart';
 import 'package:frontend/screen/payment/payment_screen.dart';
 import 'package:frontend/screen/payment_type/payment_type_screen.dart';
+import 'package:frontend/screen/permission/permission_screen.dart';
+import 'package:frontend/screen/permission/role_permission_screen.dart';
 import 'package:frontend/screen/product/product_screen.dart';
 import 'package:frontend/screen/product/widget/product_card_detail_widget.dart';
 import 'package:frontend/screen/purchase_payment/purchase_payment_screen.dart';
@@ -135,6 +138,23 @@ class AppPages {
       name: AppRoutes.user,
       page: () => UserScreen(),
       binding: UserBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.permission,
+      page: () => PermissionScreen(),
+      binding: PermissionBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.rolePermission,
+      page: () {
+        final args = Get.arguments is Map
+            ? Map<String, dynamic>.from(Get.arguments as Map)
+            : const <String, dynamic>{};
+        return RolePermissionScreen(
+          roleId: int.tryParse(args['roleId']?.toString() ?? '') ?? 0,
+          roleName: args['roleName']?.toString() ?? '',
+        );
+      },
     ),
     GetPage(
       name: AppRoutes.warehouse,

@@ -15,10 +15,21 @@ from app.models.user import User
 def _materialize_defaults(role: Role):
     # Roles created before permissions existed use the built-in defaults so
     # the admin screens show the rules that are actually enforced. Unknown
-    # legacy roles resolve to an explicit empty map, never NULL.
+    # legacy roles resolve to an explicit empty map, never NULL; malformed
+    # stored data fails closed.
     if role is not None and role.permissions is None:
         role.permissions = default_role_permissions(role.name)
+    elif role is not None and not isinstance(role.permissions, dict):
+        role.permissions = {}
     return role
+
+
+def _stored_permissions(role: Role) -> dict[str, str]:
+    if isinstance(role.permissions, dict):
+        return dict(role.permissions)
+    if role.permissions is None:
+        return default_role_permissions(role.name)
+    return {}
 
 
 def create_role(session: Session, role: RoleCreate, current_user=None):
@@ -54,24 +65,19 @@ def get_role(session: Session, role_id: int):
 def update_role(session: Session, role_id: int, role: RoleUpdate, current_user=None):
     db_role = session.get(Role, role_id)
     if db_role:
+        existing = _stored_permissions(db_role)
         if current_user is not None and not has_permission(current_user, "role", "full"):
-            existing = (
-                dict(db_role.permissions)
-                if isinstance(db_role.permissions, dict)
-                else default_role_permissions(db_role.name)
-            )
             if role.permissions is not None and dict(role.permissions) != existing:
                 raise HTTPException(
                     status_code=403,
                     detail="Changing role permissions requires full permission",
                 )
         old_name = db_role.name
-        if role.permissions is not None:
-            proposed_permissions = dict(role.permissions)
-        elif db_role.permissions is None:
-            proposed_permissions = default_role_permissions(old_name)
-        else:
-            proposed_permissions = dict(db_role.permissions)
+        proposed_permissions = (
+            dict(role.permissions)
+            if role.permissions is not None
+            else existing
+        )
         ensure_admin_access_remains(
             session,
             role_overrides={
@@ -87,10 +93,7 @@ def update_role(session: Session, role_id: int, role: RoleUpdate, current_user=N
             },
         )
 
-        if role.permissions is not None:
-            db_role.permissions = dict(role.permissions)
-        elif db_role.permissions is None:
-            db_role.permissions = default_role_permissions(old_name)
+        db_role.permissions = proposed_permissions
         if role.name is not None:
             db_role.name = role.name
         if role.description is not None:

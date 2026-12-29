@@ -25,6 +25,8 @@ const manageRoutes = [
   AppRoutes.salePayment,
   AppRoutes.role,
   AppRoutes.user,
+  AppRoutes.permission,
+  AppRoutes.rolePermission,
   AppRoutes.systemConfiguration,
   AppRoutes.currency,
   AppRoutes.paymentType,

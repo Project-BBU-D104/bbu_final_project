@@ -504,10 +504,12 @@ void main() {
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
     );
-    final selector = tester.widget<SegmentedButton<SaleCustomerMode>>(
-      find.byType(SegmentedButton<SaleCustomerMode>),
+    final tabBar = find.byType(TabBar);
+    expect(tabBar, findsOneWidget);
+    final selector = tester.widget<IgnorePointer>(
+      find.ancestor(of: tabBar, matching: find.byType(IgnorePointer)).first,
     );
-    expect(selector.onSelectionChanged, isNull);
+    expect(selector.ignoring, isTrue);
   });
   setUp(setUpCustomerTests);
   tearDown(Get.reset);

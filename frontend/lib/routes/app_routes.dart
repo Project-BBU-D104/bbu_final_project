@@ -19,6 +19,8 @@ class AppRoutes {
   static const salePayment = '/sale-payment';
   static const role = '/role';
   static const user = '/user';
+  static const permission = '/permission';
+  static const rolePermission = '/role-permission';
   static const warehouse = '/warehouse';
   static const warehouseDetail = '/warehouse-detail';
   static const warehouseStock = '/warehouse-stock';

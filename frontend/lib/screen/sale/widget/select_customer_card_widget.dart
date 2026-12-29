@@ -9,16 +9,48 @@ import 'package:frontend/widget/app_cached_image.dart';
 import 'package:frontend/widget/bottom_sheets.dart';
 import 'package:get/get.dart';
 
-class SelectCustomerCardWidget extends StatelessWidget {
-  SelectCustomerCardWidget({super.key, this.enabled = true});
+class SelectCustomerCardWidget extends StatefulWidget {
+  const SelectCustomerCardWidget({super.key, this.enabled = true});
   final bool enabled;
 
-  final SaleController ctr = Get.find<SaleController>();
+  @override
+  State<SelectCustomerCardWidget> createState() =>
+      _SelectCustomerCardWidgetState();
+}
+
+class _SelectCustomerCardWidgetState extends State<SelectCustomerCardWidget>
+    with SingleTickerProviderStateMixin {
+  late final SaleController ctr;
+  late final TabController _tabController;
+  late final Worker _modeWorker;
+
+  @override
+  void initState() {
+    super.initState();
+    ctr = Get.find<SaleController>();
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: ctr.customerMode.value == SaleCustomerMode.walkIn ? 0 : 1,
+    );
+    _modeWorker = ever<SaleCustomerMode>(ctr.customerMode, (mode) {
+      final index = mode == SaleCustomerMode.walkIn ? 0 : 1;
+      if (_tabController.index != index) _tabController.animateTo(index);
+    });
+  }
+
+  @override
+  void dispose() {
+    _modeWorker.dispose();
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final isWalkIn = ctr.customerMode.value == SaleCustomerMode.walkIn;
+      final mode = ctr.customerMode.value;
+      final isWalkIn = mode == SaleCustomerMode.walkIn;
       final customer = ctr.selectedCustomer.value;
       final loadError = ctr.customerLoadError.value;
       return AppSectionCard(
@@ -26,87 +58,128 @@ class SelectCustomerCardWidget extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SegmentedButton<SaleCustomerMode>(
-              showSelectedIcon: false,
-              expandedInsets: EdgeInsets.zero,
-              segments: [
-                ButtonSegment(
-                  value: SaleCustomerMode.walkIn,
-                  label: Text('Walk-in'.tr),
-                ),
-                ButtonSegment(
-                  value: SaleCustomerMode.reseller,
-                  label: Text('Reseller'.tr),
-                ),
-              ],
-              selected: {ctr.customerMode.value},
-              onSelectionChanged: enabled
-                  ? (selection) {
-                      if (selection.contains(SaleCustomerMode.walkIn)) {
-                        ctr.selectWalkInMode();
-                      } else {
-                        ctr.selectResellerMode();
-                      }
-                    }
-                  : null,
+            IgnorePointer(
+              ignoring: !widget.enabled,
+              child: TabBar(
+                controller: _tabController,
+                onTap: (index) {
+                  if (!widget.enabled) return;
+                  if (index == 0) {
+                    ctr.selectWalkInMode();
+                  } else {
+                    ctr.selectResellerMode();
+                  }
+                },
+                tabs: [
+                  Tab(text: 'Walk-in'.tr),
+                  Tab(text: 'Reseller'.tr),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
-            if (isWalkIn)
-              Text('No customer account needed — pay in full.'.tr)
-            else ...[
-              InkWell(
-                onTap: !enabled
-                    ? null
-                    : () => AppBottomSheets.show<void>(
-                        context,
-                        child: _CustomerPicker(controller: ctr),
-                      ),
-                child: Row(
+            AnimatedSize(
+              duration: kTabScrollDuration,
+              curve: Curves.easeInOut,
+              child: AnimatedSwitcher(
+                duration: kTabScrollDuration,
+                switchInCurve: Curves.easeInOut,
+                switchOutCurve: Curves.easeInOut,
+                transitionBuilder: (child, animation) {
+                  final enteringWalkIn =
+                      child.key == ValueKey(SaleCustomerMode.walkIn);
+                  final begin = enteringWalkIn
+                      ? const Offset(-0.1, 0)
+                      : const Offset(0.1, 0);
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: begin,
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topCenter,
                   children: [
-                    CircleAvatar(
-                      child: ClipOval(
-                        child: AppCachedImage(
-                          url: customer?['photo']?.toString(),
-                          width: AppTokens.controlHeight,
-                          height: AppTokens.controlHeight,
-                          fallbackIcon: Icons.person_outline,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            customer?['name']?.toString() ??
-                                'Select reseller customer'.tr,
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            customer?['phone']?.toString() ??
-                                'Please select a customer for this sale.'.tr,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.expand_more),
+                    ...previousChildren,
+                    if (currentChild != null) currentChild,
                   ],
                 ),
-              ),
-              if (loadError.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(loadError),
-                TextButton(
-                  onPressed: enabled ? ctr.loadCustomers : null,
-                  child: Text('Retry'.tr),
+                child: KeyedSubtree(
+                  key: ValueKey(mode),
+                  child: isWalkIn
+                      ? Text('No customer account needed — pay in full.'.tr)
+                      : _resellerContent(context, customer, loadError),
                 ),
-              ],
-            ],
+              ),
+            ),
           ],
         ),
       );
     });
+  }
+
+  Widget _resellerContent(
+    BuildContext context,
+    Map<String, dynamic>? customer,
+    String loadError,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: !widget.enabled
+              ? null
+              : () => AppBottomSheets.show<void>(
+                  context,
+                  child: _CustomerPicker(controller: ctr),
+                ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                child: ClipOval(
+                  child: AppCachedImage(
+                    url: customer?['photo']?.toString(),
+                    width: AppTokens.controlHeight,
+                    height: AppTokens.controlHeight,
+                    fallbackIcon: Icons.person_outline,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      customer?['name']?.toString() ??
+                          'Select reseller customer'.tr,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      customer?['phone']?.toString() ??
+                          'Please select a customer for this sale.'.tr,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.expand_more),
+            ],
+          ),
+        ),
+        if (loadError.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(loadError),
+          TextButton(
+            onPressed: widget.enabled ? ctr.loadCustomers : null,
+            child: Text('Retry'.tr),
+          ),
+        ],
+      ],
+    );
   }
 }
 

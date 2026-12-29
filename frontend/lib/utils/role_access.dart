@@ -31,6 +31,31 @@ class RoleAccess {
     (key: 'audit_logs', label: 'Audit Logs'),
   ];
 
+  static const List<({String label, List<String> modules})> permissionGroups = [
+    (
+      label: 'Master Data',
+      modules: ['supplier', 'customer', 'unit', 'category', 'product', 'warehouse'],
+    ),
+    (label: 'Stock', modules: ['stock_adjustment', 'stock_transfer']),
+    (
+      label: 'Purchasing',
+      modules: ['purchase', 'purchase_request', 'purchase_payment'],
+    ),
+    (label: 'Sales', modules: ['sale']),
+    (label: 'Reports', modules: ['report']),
+    (
+      label: 'Administration',
+      modules: [
+        'role',
+        'user',
+        'system_configuration',
+        'currency',
+        'payment_type',
+        'audit_logs',
+      ],
+    ),
+  ];
+
   static const Map<String, String> routeModules = {
     AppRoutes.supplier: 'supplier',
     AppRoutes.customer: 'customer',
@@ -57,6 +82,8 @@ class RoleAccess {
     AppRoutes.supplierDetail: 'supplier',
     AppRoutes.productCardDetail: 'product',
     AppRoutes.role: 'role',
+    AppRoutes.permission: 'role',
+    AppRoutes.rolePermission: 'role',
     AppRoutes.user: 'user',
     AppRoutes.userDetail: 'user',
     AppRoutes.systemConfiguration: 'system_configuration',
@@ -122,6 +149,8 @@ class RoleAccess {
     AppRoutes.salePayment: {'cashier'},
     AppRoutes.paymentSuccess: {'cashier'},
     AppRoutes.role: {},
+    AppRoutes.permission: {},
+    AppRoutes.rolePermission: {},
     AppRoutes.user: {},
     AppRoutes.userDetail: {},
     AppRoutes.systemConfiguration: {},

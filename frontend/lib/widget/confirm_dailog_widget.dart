@@ -5,6 +5,7 @@ class ConfirmDialogWidget extends StatelessWidget {
   final String message;
   final String cancelText;
   final String confirmText;
+  final IconData icon;
   final VoidCallback onCancel;
   final VoidCallback onConfirm;
 
@@ -14,6 +15,7 @@ class ConfirmDialogWidget extends StatelessWidget {
     required this.message,
     this.cancelText = "Cancel",
     this.confirmText = "Save",
+    this.icon = Icons.delete_outline,
     required this.onCancel,
     required this.onConfirm,
   });
@@ -49,7 +51,7 @@ class ConfirmDialogWidget extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        Icons.delete_outline,
+                        icon,
                         color: colors.error,
                         size: 20,
                       ),

@@ -19,7 +19,6 @@ import 'package:frontend/screen/user/widget/user_form_widget.dart';
 import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/widget/app_cached_image.dart';
-import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
 
 class _PermissionStorage implements IStorageService {
@@ -358,7 +357,6 @@ void main() {
     await _openableForm(tester, const Size(1024, 480), editing: true);
 
     expect(find.text('Special permissions'), findsNothing);
-    expect(find.byType(PermissionEditor), findsNothing);
     final roleDropdown = find.byType(DropdownButtonFormField<String>).at(0);
     expect(tester.state<FormFieldState<String>>(roleDropdown).value, '1');
     expect(
@@ -368,7 +366,7 @@ void main() {
     expect(find.text('Warehouse Role'), findsOneWidget);
   });
 
-  testWidgets('full user manager can change role and permissions', (
+  testWidgets('full user manager can change role but permissions stay hidden', (
     tester,
   ) async {
     await locator.reset();
@@ -382,8 +380,7 @@ void main() {
     );
     await _openableForm(tester, const Size(1024, 480), editing: true);
 
-    expect(find.text('Special permissions'), findsOneWidget);
-    expect(find.byType(PermissionEditor), findsOneWidget);
+    expect(find.text('Special permissions'), findsNothing);
     final roleDropdown = find.byType(DropdownButtonFormField<String>).at(0);
     expect(
       tester.widget<DropdownButtonFormField<String>>(roleDropdown).onChanged,

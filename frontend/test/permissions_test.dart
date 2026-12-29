@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/constants/enum.dart';
+import 'package:frontend/controllers/permission_controller.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/controllers/system_configuration_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
 import 'package:frontend/locator.dart';
 import 'package:frontend/routes/app_routes.dart';
+import 'package:frontend/screen/permission/permission_screen.dart';
+import 'package:frontend/screen/permission/role_permission_screen.dart';
 import 'package:frontend/screen/role/role_screen.dart';
 import 'package:frontend/screen/role/widget/role_form_widget.dart';
 import 'package:frontend/screen/role/widget/role_table_widget.dart';
@@ -17,8 +20,8 @@ import 'package:frontend/services/main_service/profile_service.dart';
 import 'package:frontend/services/main_service/role_service.dart';
 import 'package:frontend/services/main_service/user_service.dart';
 import 'package:frontend/services/storage_service.dart';
+import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/utils/role_access.dart';
-import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
 
 class _PermissionStorage implements IStorageService {
@@ -302,135 +305,9 @@ void main() {
     expect(RoleAccess.canAccessRoute(AppRoutes.salePayment), isFalse);
   });
 
-  testWidgets('PermissionEditor reports and displays the selected level', (
+  testWidgets('role form submits role details without permissions', (
     tester,
   ) async {
-    final values = <String, String>{'product': 'view'}.obs;
-    final changes = <(String, String?)>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: PermissionEditor(
-              values: values,
-              onChanged: (module, level) {
-                changes.add((module, level));
-                if (level == null) {
-                  values.remove(module);
-                } else {
-                  values[module] = level;
-                }
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-    DropdownButton<String> productDropdown() =>
-        tester.widget<DropdownButton<String>>(
-          find.byType(DropdownButton<String>).at(4),
-        );
-    expect(productDropdown().value, 'view');
-    await tester.tap(find.byType(DropdownButton<String>).at(4));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Full permission').last);
-    await tester.pumpAndSettle();
-    expect(changes.last, ('product', 'full'));
-    expect(values['product'], 'full');
-    expect(productDropdown().value, 'full');
-  });
-
-  testWidgets('PermissionEditor inherit round-trips role default and edit', (
-    tester,
-  ) async {
-    final values = <String, String>{'product': 'view'}.obs;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: PermissionEditor(
-              values: values,
-              allowInherit: true,
-              onChanged: (module, level) {
-                if (level == null) {
-                  values.remove(module);
-                } else {
-                  values[module] = level;
-                }
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-    DropdownButton<String> productDropdown() =>
-        tester.widget<DropdownButton<String>>(
-          find.byType(DropdownButton<String>).at(4),
-        );
-    expect(productDropdown().value, 'view');
-
-    await tester.tap(find.byType(DropdownButton<String>).at(4));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Use role default').last);
-    await tester.pumpAndSettle();
-    expect(values.containsKey('product'), isFalse);
-    expect(productDropdown().value, '__inherit__');
-
-    await tester.tap(find.byType(DropdownButton<String>).at(4));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit').last);
-    await tester.pumpAndSettle();
-    expect(values['product'], 'edit');
-    expect(productDropdown().value, 'edit');
-  });
-
-  testWidgets('selecting No access removes a role permission override', (
-    tester,
-  ) async {
-    final values = <String, String>{'product': 'edit'}.obs;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: PermissionEditor(
-              values: values,
-              onChanged: (module, level) {
-                if (level == null || level == 'none') {
-                  values.remove(module);
-                } else {
-                  values[module] = level;
-                }
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-    DropdownButton<String> productDropdown() =>
-        tester.widget<DropdownButton<String>>(
-          find.byType(DropdownButton<String>).at(4),
-        );
-    expect(productDropdown().value, 'edit');
-
-    await tester.tap(find.byType(DropdownButton<String>).at(4));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('No access').last);
-    await tester.pumpAndSettle();
-    expect(values.containsKey('product'), isFalse);
-    expect(productDropdown().value, 'none');
-  });
-
-  test('role controller loads and clears permissions', () async {
-    Get.testMode = true;
-    final ctr = RoleController(service: _NoopRoles());
-    ctr.loadPermissions({'product': 'view', 'sale': 'edit', 'role': 'none'});
-    expect(ctr.permissions, {'product': 'view', 'sale': 'edit'});
-    ctr.clearRole();
-    expect(ctr.permissions, isEmpty);
-    addTearDown(Get.reset);
-  });
-
-  testWidgets('role form submits selected permissions', (tester) async {
     useDesktopSize(tester);
     Get.testMode = true;
     addTearDown(Get.reset);
@@ -440,23 +317,17 @@ void main() {
       'permissions': {'role': 'full'},
     };
     final service = _RecordingRoles();
-    final ctr = Get.put(RoleController(service: service));
+    final profile = _RecordingProfileService();
+    Get.put(
+      RoleController(service: service, profileService: profile),
+    );
     await tester.pumpWidget(
       GetMaterialApp(home: Scaffold(body: RoleFormWidget())),
     );
     await tester.pump();
 
-    final productDropdown = find.byType(DropdownButton<String>).at(4);
-    await tester.ensureVisible(productDropdown);
-    await tester.tap(productDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit').last);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<DropdownButton<String>>(productDropdown).value,
-      'edit',
-    );
-    expect(ctr.permissions, {'product': 'edit'});
+    expect(find.text('Permissions'), findsNothing);
+    expect(find.byType(DropdownButton<String>), findsNothing);
 
     await tester.ensureVisible(find.byType(TextFormField).first);
     await tester.enterText(find.byType(TextFormField).first, 'Stock Clerk');
@@ -464,32 +335,18 @@ void main() {
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(service.created?['permissions'], {'product': 'edit'});
+    expect(service.created?['name'], 'Stock Clerk');
+    expect(service.created?.containsKey('permissions'), isFalse);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('only full role managers see the permission editor', (
+  testWidgets('role form hides permissions for full role managers too', (
     tester,
   ) async {
     useDesktopSize(tester);
     Get.testMode = true;
     addTearDown(Get.reset);
     Get.put(RoleController(service: _NoopRoles()));
-
-    storage.user = {
-      'id': 1,
-      'role': 'Custom',
-      'permissions': {'role': 'edit'},
-    };
-    await tester.pumpWidget(
-      GetMaterialApp(
-        home: Scaffold(body: RoleFormWidget(key: UniqueKey())),
-      ),
-    );
-    expect(RoleAccess.canFull('role'), isFalse);
-    expect(find.text('Permissions'), findsNothing);
-    expect(find.byType(PermissionEditor), findsNothing);
-    expect(tester.takeException(), isNull);
 
     storage.user = {
       'id': 1,
@@ -503,8 +360,8 @@ void main() {
     );
     await tester.pump();
     expect(RoleAccess.canFull('role'), isTrue);
-    expect(find.text('Permissions'), findsOneWidget);
-    expect(find.byType(PermissionEditor), findsOneWidget);
+    expect(find.text('Permissions'), findsNothing);
+    expect(find.byType(DropdownButton<String>), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -531,102 +388,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'user form sends inherit as removed and keeps explicit none overrides',
-    (tester) async {
-      useDesktopSize(tester);
-      Get.testMode = true;
-      addTearDown(Get.reset);
-      storage.user = {
-        'id': 1,
-        'role': 'Custom',
-        'permissions': {'user': 'full'},
-      };
-      final users = _RecordingUsers();
-      final profile = _RecordingProfileService();
-      final roles = _NoopRoleController()
-        ..roleList.assignAll([
-          {'id': 1, 'name': 'Warehouse Role'},
-        ]);
-      Get.put<RoleController>(roles);
-      final configs = _NoopSystemConfigurationController()
-        ..systemConfigurationList.assignAll([
-          {'id': 2, 'company_name': 'Stock Company'},
-        ]);
-      final ctr = Get.put(
-        UserController(
-          service: users,
-          systemConfigurationCtr: configs,
-          profileService: profile,
-        ),
-      );
-      ctr.userNameController.text = 'Stock Clerk';
-      ctr.selectedRole.value = '1';
-      ctr.selectedSystemConfiguration.value = '2';
-      ctr.permissions.assignAll({
-        'supplier': 'edit',
-        'customer': 'full',
-        'product': 'view',
-        'sale': 'none',
-      });
+  testWidgets('user form no longer edits permissions', (tester) async {
+    useDesktopSize(tester);
+    Get.testMode = true;
+    addTearDown(Get.reset);
+    storage.user = {
+      'id': 1,
+      'role': 'Custom',
+      'permissions': {'user': 'full'},
+    };
+    final users = _RecordingUsers();
+    final profile = _RecordingProfileService();
+    final roles = _NoopRoleController()
+      ..roleList.assignAll([
+        {'id': 1, 'name': 'Warehouse Role'},
+      ]);
+    Get.put<RoleController>(roles);
+    final configs = _NoopSystemConfigurationController()
+      ..systemConfigurationList.assignAll([
+        {'id': 2, 'company_name': 'Stock Company'},
+      ]);
+    final ctr = Get.put(
+      UserController(
+        service: users,
+        systemConfigurationCtr: configs,
+        profileService: profile,
+      ),
+    );
+    ctr.userNameController.text = 'Stock Clerk';
+    ctr.selectedRole.value = '1';
+    ctr.selectedSystemConfiguration.value = '2';
 
-      await tester.pumpWidget(
-        GetMaterialApp(home: Scaffold(body: UserFormWidget(userId: 7))),
-      );
-      await tester.pump();
-      expect(find.byType(PermissionEditor), findsOneWidget);
+    await tester.pumpWidget(
+      GetMaterialApp(home: Scaffold(body: UserFormWidget(userId: 7))),
+    );
+    await tester.pump();
+    expect(find.text('Special permissions'), findsNothing);
 
-      Finder permissionDropdown(int index) => find
-          .descendant(
-            of: find.byType(PermissionEditor),
-            matching: find.byType(DropdownButton<String>),
-          )
-          .at(index);
-      DropdownButton<String> dropdownAt(int index) =>
-          tester.widget<DropdownButton<String>>(permissionDropdown(index));
+    final update = find.widgetWithText(FilledButton, 'Update');
+    await tester.ensureVisible(update);
+    await tester.tap(update);
+    await tester.pumpAndSettle();
 
-      expect(dropdownAt(0).value, 'edit');
-      expect(dropdownAt(1).value, 'full');
-      expect(dropdownAt(4).value, 'view');
-      expect(dropdownAt(11).value, 'none');
+    expect(users.updateCalls, 1);
+    expect(profile.refreshCalls, 1);
+    expect(users.lastUpdatedData?.containsKey('permissions'), isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
-      await tester.ensureVisible(permissionDropdown(4));
-      await tester.tap(permissionDropdown(4));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Use role default').last);
-      await tester.pumpAndSettle();
-      expect(ctr.permissions.containsKey('product'), isFalse);
-      expect(dropdownAt(4).value, '__inherit__');
-
-      await tester.ensureVisible(permissionDropdown(0));
-      await tester.tap(permissionDropdown(0));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('No access').last);
-      await tester.pumpAndSettle();
-      expect(ctr.permissions['supplier'], 'none');
-      expect(dropdownAt(0).value, 'none');
-
-      final update = find.widgetWithText(FilledButton, 'Update');
-      await tester.ensureVisible(update);
-      await tester.tap(update);
-      await tester.pumpAndSettle();
-
-      expect(users.updateCalls, 1);
-      expect(profile.refreshCalls, 1);
-      expect(users.lastUpdatedData?['permissions'], {
-        'supplier': 'none',
-        'customer': 'full',
-        'sale': 'none',
-      });
-      expect(
-        (users.lastUpdatedData?['permissions'] as Map).containsKey('product'),
-        isFalse,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('user form gates permission controls by view/edit/full level', (
+  testWidgets('user form gates role and account controls by level', (
     tester,
   ) async {
     useDesktopSize(tester);
@@ -675,23 +485,230 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(
-        find.byType(PermissionEditor),
-        canFull ? findsOneWidget : findsNothing,
-      );
-      expect(
-        find.text('Special permissions'),
-        canFull ? findsOneWidget : findsNothing,
-      );
+      expect(find.text('Special permissions'), findsNothing);
       final roleDropdown = find.byType(DropdownButtonFormField<String>).at(0);
       expect(
         tester.widget<DropdownButtonFormField<String>>(roleDropdown).onChanged,
         canFull ? isNotNull : isNull,
         reason: level,
       );
+      final configDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(1);
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(configDropdown)
+            .onChanged,
+        canFull ? isNotNull : isNull,
+        reason: level,
+      );
+      expect(
+        tester
+            .widget<CheckboxListTile>(find.byType(CheckboxListTile))
+            .onChanged,
+        canFull ? isNotNull : isNull,
+        reason: level,
+      );
+      final passwordField = tester
+          .widgetList<AppFormField>(find.byType(AppFormField))
+          .firstWhere((field) => field.label == 'Password');
+      expect(passwordField.enabled, canFull, reason: level);
       expect(tester.takeException(), isNull, reason: level);
     }
   });
+
+  testWidgets('permission screen lists roles and leaves user tab unfinished', (
+    tester,
+  ) async {
+    useDesktopSize(tester);
+    Get.testMode = true;
+    addTearDown(Get.reset);
+    final controller = Get.put(
+      PermissionController(
+        service: _PermissionRoles([
+          {
+            'id': 1,
+            'name': 'Cashier',
+            'description': 'Till',
+            'is_active': true,
+          },
+        ]),
+      ),
+    );
+    await tester.pumpWidget(GetMaterialApp(home: PermissionScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Role'), findsOneWidget);
+    expect(find.text('User'), findsOneWidget);
+    expect(find.text('Cashier'), findsOneWidget);
+    expect(controller.roleList.length, 1);
+
+    await tester.tap(find.text('User'));
+    await tester.pumpAndSettle();
+    expect(find.text('User permissions are coming soon.'), findsOneWidget);
+  });
+
+  testWidgets('role permission screen edits and saves levels', (
+    tester,
+  ) async {
+    useDesktopSize(tester);
+    Get.testMode = true;
+    addTearDown(Get.reset);
+    storage.user = {
+      'id': 1,
+      'role': {'id': 9, 'name': 'Admin'},
+      'permissions': {'role': 'full'},
+    };
+    final service = _PermissionRoles([
+      {
+        'id': 2,
+        'name': 'Cashier',
+        'permissions': {'customer': 'full', 'sale': 'edit'},
+      },
+    ]);
+    final profile = _RecordingProfileService();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: RolePermissionScreen(
+          roleId: 2,
+          roleName: 'Cashier',
+          service: service,
+          profileService: profile,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Permissions for Cashier'), findsOneWidget);
+    expect(find.text('Master Data'), findsOneWidget);
+    expect(find.text('Set all'), findsNothing);
+    expect(find.text('1 Full'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Customer'));
+    await tester.tap(find.text('Customer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Access level'), findsOneWidget);
+    await tester.tap(find.text('View only'));
+    await tester.pumpAndSettle();
+    expect(find.text('No access'), findsNothing);
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save permission changes for Cashier?'), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(service.updateCalls, 0);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(service.updateCalls, 1);
+    expect(service.lastUpdated?['permissions'], {
+      'customer': 'view',
+      'sale': 'edit',
+    });
+    expect(profile.refreshCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('role permission screen warns before removing own access', (
+    tester,
+  ) async {
+    useDesktopSize(tester);
+    Get.testMode = true;
+    addTearDown(Get.reset);
+    storage.user = {
+      'id': 1,
+      'role': {'id': 2, 'name': 'Cashier'},
+      'permissions': {'role': 'full', 'user': 'full'},
+    };
+    final service = _PermissionRoles([
+      {
+        'id': 2,
+        'name': 'Cashier',
+        'permissions': {'role': 'full', 'user': 'full'},
+      },
+    ]);
+    final profile = _RecordingProfileService();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: RolePermissionScreen(
+          roleId: 2,
+          roleName: 'Cashier',
+          service: service,
+          profileService: profile,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final listScrollable = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Role Management'),
+      200,
+      scrollable: listScrollable,
+    );
+    await tester.tap(find.text('Role Management'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No access'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'You may remove your own access to role and user management. Save anyway?',
+      ),
+      findsOneWidget,
+    );
+    expect(service.updateCalls, 0);
+
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(service.updateCalls, 0);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(service.updateCalls, 1);
+    expect(profile.refreshCalls, 1);
+  });
+}
+
+class _PermissionRoles extends _NoopRoles {
+  _PermissionRoles(this.roles);
+
+  final List<Map<String, dynamic>> roles;
+  int updateCalls = 0;
+  Map<String, dynamic>? lastUpdated;
+
+  @override
+  Future<dynamic> getRoles() async => roles;
+
+  @override
+  Future<dynamic> getRoleById(int id) async =>
+      roles.firstWhere((role) => role['id'] == id);
+
+  @override
+  Future<dynamic> updateRole(int id, Map<String, dynamic> data) async {
+    updateCalls++;
+    lastUpdated = data;
+    return data;
+  }
 }
 
 class _ListRoles extends _NoopRoles {

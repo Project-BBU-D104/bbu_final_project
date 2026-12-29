@@ -952,4 +952,30 @@ const Map<String, String> kmKH = {
   "Use role default": "ប្រើសិទ្ធិតាមតួនាទី",
   "You may remove your own access to role and user management. Save anyway?":
       "អ្នកអាចបាត់បង់សិទ្ធិគ្រប់គ្រងតួនាទី និងអ្នកប្រើប្រាស់របស់អ្នក។ ចង់រក្សាទុកដែរឬទេ?",
+  "Permission": "សិទ្ធិប្រើប្រាស់",
+  "Permission Management": "គ្រប់គ្រងសិទ្ធិប្រើប្រាស់",
+  "Master Data": "ទិន្នន័យមេ",
+  "Purchasing": "ការទិញ",
+  "Sales": "ការលក់",
+  "Reports": "របាយការណ៍",
+  "Administration": "ការគ្រប់គ្រង",
+  "Search modules": "ស្វែងរកម៉ូឌុល",
+  "Set all": "កំណត់ទាំងអស់",
+  "None": "គ្មាន",
+  "View": "មើល",
+  "Full": "ពេញលេញ",
+  "Access level": "កម្រិតសិទ្ធិ",
+  "Coming soon": "នឹងមានឆាប់ៗនេះ",
+  "User permissions are coming soon.": "សិទ្ធិអ្នកប្រើប្រាស់នឹងមានឆាប់ៗនេះ។",
+  "No roles yet": "មិនទាន់មានតួនាទីនៅឡើយទេ",
+  "No matching roles": "រកមិនឃើញតួនាទីដែលត្រូវគ្នា",
+  "Unable to load roles": "មិនអាចផ្ទុកតួនាទីបានទេ",
+  "Unable to load role permissions. Please try again.":
+      "មិនអាចផ្ទុកសិទ្ធិតួនាទីបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  "Unable to save permissions. Please try again.":
+      "មិនអាចរក្សាទុកសិទ្ធិបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  "Permissions updated successfully": "បានធ្វើបច្ចុប្បន្នភាពសិទ្ធិដោយជោគជ័យ",
+  "Permissions for @role": "សិទ្ធិប្រើប្រាស់សម្រាប់ @role",
+  "Save permission changes for @role?":
+      "រក្សាទុកការផ្លាស់ប្តូរសិទ្ធិសម្រាប់ @role?",
 };

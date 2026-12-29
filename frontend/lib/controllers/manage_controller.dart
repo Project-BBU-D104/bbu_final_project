@@ -145,6 +145,12 @@ class ManageController extends GetxController {
           "icon": Icons.person_outline,
           "route": AppRoutes.user,
         },
+        {
+          "title": "Permission",
+          "subtitle": "Permission Management",
+          "icon": Icons.lock_outline,
+          "route": AppRoutes.permission,
+        },
       ],
     },
     {

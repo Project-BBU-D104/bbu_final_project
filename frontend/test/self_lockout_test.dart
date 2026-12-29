@@ -9,10 +9,8 @@ import 'package:frontend/controllers/system_configuration_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
 import 'package:frontend/localization/app_translation.dart';
 import 'package:frontend/locator.dart';
-import 'package:frontend/screen/role/widget/role_form_widget.dart';
 import 'package:frontend/screen/user/widget/user_form_widget.dart';
 import 'package:frontend/services/main_service/profile_service.dart';
-import 'package:frontend/services/main_service/role_service.dart';
 import 'package:frontend/services/main_service/user_service.dart';
 import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/utils/self_lockout.dart';
@@ -85,31 +83,6 @@ class _RecordingProfileService implements ProfileService {
   Future<dynamic> changePassword(Map<String, dynamic> data) async => data;
   @override
   Future<dynamic> verifyPassword(Map<String, dynamic> data) async => {};
-}
-
-class _RecordingRoles implements RoleService {
-  int updateCalls = 0;
-
-  @override
-  Future<dynamic> getRoles() async => [];
-  @override
-  Future<dynamic> getRoleById(int id) async => {
-    'id': id,
-    'name': 'Admin',
-    'description': '',
-    'is_active': true,
-    'permissions': {'role': 'full', 'user': 'full'},
-  };
-  @override
-  Future<dynamic> createRole(Map<String, dynamic> data) async => data;
-  @override
-  Future<dynamic> updateRole(int id, Map<String, dynamic> data) async {
-    updateCalls++;
-    return data;
-  }
-
-  @override
-  Future<dynamic> deleteRole(int id) async => true;
 }
 
 class _RecordingUsers implements UserService {
@@ -220,51 +193,7 @@ void main() {
     );
   });
 
-  testWidgets('editing own role warns before removing role access', (
-    tester,
-  ) async {
-    final roles = _RecordingRoles();
-    final profile = _RecordingProfileService();
-    final ctr = Get.put(
-      RoleController(service: roles, profileService: profile),
-    );
-    ctr.roleNameController.text = 'Admin';
-    ctr.permissions.assignAll({'role': 'view', 'user': 'full'});
-
-    await tester.pumpWidget(
-      GetMaterialApp(
-        translations: AppTranslation(),
-        locale: const Locale('en', 'US'),
-        home: Scaffold(body: RoleFormWidget(roleId: 7)),
-      ),
-    );
-
-    final update = find.widgetWithText(FilledButton, 'Update');
-    await tester.ensureVisible(update);
-    await tester.tap(update);
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'You may remove your own access to role and user management. Save anyway?',
-      ),
-      findsOneWidget,
-    );
-    expect(roles.updateCalls, 0);
-
-    await tester.tap(find.text('Cancel').last);
-    await tester.pumpAndSettle();
-    expect(roles.updateCalls, 0);
-
-    await tester.ensureVisible(update);
-    await tester.tap(update);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(roles.updateCalls, 1);
-    expect(profile.refreshCalls, 1);
-  });
-
-  testWidgets('editing own user warns before removing own user access', (
+  testWidgets('editing own user warns before changing own role', (
     tester,
   ) async {
     storage.setUser({
@@ -276,6 +205,7 @@ void main() {
       _NoopRoleController()
         ..roleList.assignAll([
           {'id': 1, 'name': 'Admin'},
+          {'id': 2, 'name': 'Cashier'},
         ]),
     );
     final configs = _NoopSystemConfigurationController();
@@ -292,9 +222,8 @@ void main() {
       ),
     );
     ctr.userNameController.text = 'Admin';
-    ctr.selectedRole.value = '1';
+    ctr.selectedRole.value = '2';
     ctr.selectedSystemConfiguration.value = '2';
-    ctr.permissions['user'] = 'view';
 
     await tester.pumpWidget(
       GetMaterialApp(
