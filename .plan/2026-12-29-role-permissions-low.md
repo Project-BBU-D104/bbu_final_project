@@ -1,5 +1,7 @@
 # Low-Severity Fix Plan — Role Permissions Review
 
+**Status:** Done
+
 ## 1. Clarify/limit `Owner` default role
 
 Problem:

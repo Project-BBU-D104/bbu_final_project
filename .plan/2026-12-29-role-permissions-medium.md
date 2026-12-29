@@ -1,5 +1,7 @@
 # Medium-Severity Fix Plan — Role Permissions Review
 
+**Status:** Done
+
 ## 1. Add self-lockout protection and recovery
 
 Problem:
