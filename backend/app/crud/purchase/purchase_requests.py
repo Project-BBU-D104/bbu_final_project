@@ -34,7 +34,7 @@ def create_purchase_request(
 ):
     status = purchase_request.status.strip().lower()
     if status != "pending" and not can_approve_purchase_request(current_user):
-        raise HTTPException(status_code=403, detail="Only Admin can approve or reject requests.")
+        raise HTTPException(status_code=403, detail="Insufficient permission to approve or reject purchase requests.")
     request_data = purchase_request.model_dump(
         exclude_none=True,
         exclude={"request_no"},
@@ -80,7 +80,7 @@ def update_purchase_request(
         status = request_data["status"].strip().lower()
         previous_status = db_purchase_request.status.strip().lower()
         if status != previous_status and not can_approve_purchase_request(current_user):
-            raise HTTPException(status_code=403, detail="Only Admin can approve or reject requests.")
+            raise HTTPException(status_code=403, detail="Insufficient permission to approve or reject purchase requests.")
         request_data["status"] = status
         if status != "approved":
             request_data["approved_by"] = ""

@@ -95,3 +95,12 @@ def require_permission(module: str, *, methods=None):
             raise HTTPException(status_code=403, detail="Insufficient permissions")
         return user
     return checker
+
+
+def require_roles(*role_names):
+    def checker(user=Depends(get_current_user)):
+        role = getattr(user, "role", None)
+        if getattr(role, "name", None) not in role_names:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+    return checker

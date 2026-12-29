@@ -1,9 +1,12 @@
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from fastapi_cache import FastAPICache
+from fastapi_cache.backends.inmemory import InMemoryBackend
 from pydantic import ValidationError
 from sqlmodel import select
 
+from app.core.cache import ORMJsonCoder, cache_key_builder
 from app.core.permissions import (
     PERMISSION_MODULES,
     default_role_permissions,
@@ -15,10 +18,13 @@ from app.crud.user.user import create_user, delete_user, get_user, update_user
 from app.models.role import Role
 from app.models.system_configuration import SystemConfiguration
 from app.models.user import User
+from app.routes.role.role import router as role_router
+from app.routes.users.users import router as users_router
 from app.schemas.role.role import RoleCreate, RoleUpdate
 from app.schemas.user.user import UserCreate
 from app.seeders.create_admin_user import create_default_user
-from app.security import hash_password, require_permission
+from app.security import get_current_user, hash_password, require_permission
+from database import get_session
 
 
 def test_role_defaults_and_user_override():
@@ -35,6 +41,69 @@ def test_role_defaults_and_user_override():
     assert not has_permission(user, "sale", "view")
     assert has_permission(user, "customer", "full")
     assert not has_permission(user, "role", "view")
+
+
+def test_owner_name_defaults_get_full_module_access():
+    user = User(name="owner", role=Role(name="Owner"))
+
+    assert effective_permissions(user) == {
+        module: "full" for module in PERMISSION_MODULES
+    }
+    for module in ("role", "user", "system_configuration"):
+        assert has_permission(user, module, "full")
+
+
+def test_effective_permissions_explicit_empty_role_map_grants_nothing():
+    user = User(name="a", role=Role(name="Admin", permissions={}))
+
+    assert effective_permissions(user) == {}
+    assert not has_permission(user, "product", "view")
+    assert not has_permission(user, "role", "full")
+
+
+def test_effective_permissions_missing_role_is_empty():
+    user = User(name="u", role=None)
+
+    assert effective_permissions(user) == {}
+    assert not has_permission(user, "product", "view")
+
+
+def test_effective_permissions_none_levels_are_ignored_and_revoke():
+    role = Role(name="Custom", permissions={"product": "none", "sale": "view"})
+    user = User(name="u", role=role, permissions={"sale": "none"})
+
+    assert effective_permissions(user) == {}
+    assert not has_permission(user, "sale", "view")
+
+
+@pytest.mark.parametrize("malformed", ["not-a-map", ["product"], 123])
+def test_malformed_stored_role_permissions_fail_closed(malformed):
+    user = User(name="a", role=Role(name="Admin", permissions=malformed))
+
+    assert effective_permissions(user) == {}
+    for module in ("product", "role", "user", "system_configuration"):
+        assert not has_permission(user, module, "view")
+
+
+def test_malformed_permission_entries_are_ignored():
+    role = Role(
+        name="Custom",
+        permissions={"product": "superuser", "unknown": "full"},
+    )
+    user = User(name="u", role=role, permissions="not-a-map")
+
+    assert effective_permissions(user) == {}
+
+
+def test_default_role_permissions_case_and_whitespace_handling():
+    assert default_role_permissions(" Admin ") == default_role_permissions("Admin")
+    assert default_role_permissions("OWNER") == default_role_permissions("Owner")
+
+    user = User(name="a", role=Role(name=" ADMIN "))
+    assert effective_permissions(user) == default_role_permissions("Admin")
+    assert effective_permissions(user) == {
+        module: "full" for module in PERMISSION_MODULES
+    }
 
 
 def test_stored_role_permissions_override_name_defaults():
@@ -129,40 +198,69 @@ def test_user_crud_roundtrips_overrides(session):
 
 
 @pytest.mark.parametrize(
-    "level,get_ok,post_ok,delete_ok",
+    "level,expected",
     [
-        ("none", False, False, False),
-        ("view", True, False, False),
-        ("edit", True, True, False),
-        ("full", True, True, True),
+        (
+            "none",
+            {
+                "GET": 403,
+                "HEAD": 403,
+                "POST": 403,
+                "PUT": 403,
+                "PATCH": 403,
+                "DELETE": 403,
+            },
+        ),
+        (
+            "view",
+            {
+                "GET": 200,
+                "HEAD": 200,
+                "POST": 403,
+                "PUT": 403,
+                "PATCH": 403,
+                "DELETE": 403,
+            },
+        ),
+        (
+            "edit",
+            {
+                "GET": 200,
+                "HEAD": 200,
+                "POST": 200,
+                "PUT": 200,
+                "PATCH": 200,
+                "DELETE": 403,
+            },
+        ),
+        (
+            "full",
+            {
+                "GET": 200,
+                "HEAD": 200,
+                "POST": 200,
+                "PUT": 200,
+                "PATCH": 200,
+                "DELETE": 200,
+            },
+        ),
     ],
 )
-def test_require_permission_enforces_levels(level, get_ok, post_ok, delete_ok):
+def test_require_permission_enforces_levels(level, expected):
     app = FastAPI()
     checker = require_permission("product")
     role = Role(name="Custom", permissions={"product": level})
     user = User(name="u", role=role)
 
-    from app.security import get_current_user
-
     app.dependency_overrides[get_current_user] = lambda: user
 
-    @app.get("/item")
-    def get_item(_=Depends(checker)):
-        return {}
-
-    @app.post("/item")
-    def post_item(_=Depends(checker)):
-        return {}
-
-    @app.delete("/item")
-    def delete_item(_=Depends(checker)):
+    @app.api_route("/item", methods=list(expected))
+    def item(_=Depends(checker)):
         return {}
 
     with TestClient(app) as client:
-        assert (client.get("/item").status_code == 200) is get_ok
-        assert (client.post("/item").status_code == 200) is post_ok
-        assert (client.delete("/item").status_code == 200) is delete_ok
+        for method, status_code in expected.items():
+            assert client.request(method, "/item").status_code == status_code
 
 
 def test_login_response_contains_effective_permissions(session):
@@ -214,17 +312,15 @@ def test_login_role_defaults_apply_when_no_role_permissions(session):
 
 
 @pytest.mark.parametrize(
-    "level,delete_ok",
+    "level,expected_status",
     [
-        ("none", False),
-        ("view", False),
-        ("edit", True),
-        ("full", True),
+        ("none", 403),
+        ("view", 403),
+        ("edit", 200),
+        ("full", 200),
     ],
 )
-def test_require_permission_supports_method_overrides(level, delete_ok):
-    from app.security import get_current_user
-
+def test_require_permission_supports_method_overrides(level, expected_status):
     app = FastAPI()
     checker = require_permission("purchase_request", methods={"DELETE": "edit"})
     role = Role(name="Custom", permissions={"purchase_request": level})
@@ -236,7 +332,7 @@ def test_require_permission_supports_method_overrides(level, delete_ok):
         return {}
 
     with TestClient(app) as client:
-        assert (client.delete("/item").status_code == 200) is delete_ok
+        assert client.delete("/item").status_code == expected_status
 
 
 def _make_role(session, name, permissions):
@@ -743,3 +839,90 @@ def test_can_downgrade_role_when_another_active_admin_remains(session):
     updated = update_role(session, admin_role.id, RoleUpdate(permissions={}))
 
     assert updated.permissions == {}
+
+
+def test_malformed_user_overrides_are_ignored():
+    role = Role(name="Custom", permissions={"product": "view"})
+    user = User(name="u", role=role, permissions="not-a-map")
+
+    assert effective_permissions(user) == {"product": "view"}
+
+
+@pytest.fixture
+def permission_routers(session):
+    FastAPICache.init(
+        InMemoryBackend(),
+        prefix="test-permissions",
+        key_builder=cache_key_builder,
+        coder=ORMJsonCoder,
+        expire=60,
+    )
+    app = FastAPI()
+    app.include_router(
+        role_router, dependencies=[Depends(require_permission("role"))]
+    )
+    app.include_router(
+        users_router, dependencies=[Depends(require_permission("user"))]
+    )
+    app.dependency_overrides[get_session] = lambda: session
+    return app
+
+
+def test_role_rename_cache_round_trip(permission_routers, session):
+    admin_role = _admin_role(session)
+    admin = _make_db_user(session, "admin", admin_role)
+    permission_routers.dependency_overrides[get_current_user] = lambda: admin
+    target = _make_role(session, "Custom", {"product": "view"})
+
+    with TestClient(permission_routers) as client:
+        first = client.get(f"/role/{target.id}")
+        assert first.status_code == 200, first.text
+        assert first.json()["name"] == "Custom"
+        assert first.json()["permissions"] == {"product": "view"}
+
+        cached = client.get(f"/role/{target.id}")
+        assert cached.status_code == 200, cached.text
+        assert cached.json() == first.json()
+
+        renamed = client.put(f"/role/{target.id}", json={"name": "Renamed"})
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["name"] == "Renamed"
+        assert renamed.json()["permissions"] == {"product": "view"}
+
+        after = client.get(f"/role/{target.id}")
+        assert after.status_code == 200, after.text
+        assert after.json()["name"] == "Renamed"
+        assert after.json()["permissions"] == {"product": "view"}
+
+
+@pytest.mark.parametrize("module", ["role", "user"])
+@pytest.mark.parametrize(
+    "level,expected_status",
+    [
+        ("none", 403),
+        ("view", 403),
+        ("edit", 403),
+        ("full", 200),
+    ],
+)
+def test_router_delete_matrix(
+    permission_routers, session, module, level, expected_status
+):
+    caller_role = _make_role(
+        session, f"Caller {module} {level}", {module: level}
+    )
+    caller = _make_db_user(
+        session, f"caller-{module}-{level}", caller_role
+    )
+    permission_routers.dependency_overrides[get_current_user] = lambda: caller
+    target_role = _make_role(session, "Target", {})
+    if module == "role":
+        path = f"/role/{target_role.id}"
+    else:
+        target = _make_db_user(session, "target", target_role)
+        path = f"/users/{target.id}"
+
+    with TestClient(permission_routers) as client:
+        response = client.delete(path)
+
+    assert response.status_code == expected_status, response.text

@@ -118,7 +118,8 @@ def _role_map(role) -> dict[str, str]:
     role_permissions = getattr(role, "permissions", None)
     if isinstance(role_permissions, dict):
         return role_permissions
-    if role is not None:
+    # Only NULL means a legacy role; stored non-dict data fails closed.
+    if role is not None and role_permissions is None:
         return default_role_permissions(getattr(role, "name", ""))
     return {}
 

@@ -18,6 +18,12 @@ class RoleCreate(SQLModel):
         return validate_permission_map(value)
 
 class RoleUpdate(SQLModel):
+    """Role update payload.
+
+    `permissions=None` preserves the stored map while `{}` clears it. There is
+    no API action to reset a role to the built-in defaults.
+    """
+
     name: Optional[str] = None
     description: Optional[str] = None
     is_active: Optional[bool] = None

@@ -11,6 +11,7 @@ from app.models.role import Role
 from app.models.system_configuration import SystemConfiguration
 from app.models.user import User
 from app.routes.home import home as home_routes
+from app.routes.telegram import telegram_router as telegram_routes
 from app.security import get_current_user
 from app.services import telegram_service
 from database import get_session
@@ -52,10 +53,15 @@ DELETE_ROLE_OVERRIDES = {
 }
 
 
-def _make_role_user(session, role_name, config_id):
+def _make_role_user(session, role_name, config_id, permissions=None):
     role = session.exec(select(Role).where(Role.name == role_name)).first()
     if role is None:
         role = Role(name=role_name)
+        session.add(role)
+        session.commit()
+        session.refresh(role)
+    if permissions is not None:
+        role.permissions = permissions
         session.add(role)
         session.commit()
         session.refresh(role)
@@ -79,6 +85,7 @@ def _make_role_user(session, role_name, config_id):
 def client_factory(session, seed, monkeypatch):
     monkeypatch.setattr(telegram_service, "BOT_TOKEN", None)
     monkeypatch.setattr(telegram_service, "CHAT_ID", None)
+    monkeypatch.setattr(telegram_routes, "send_message", lambda message: None)
     monkeypatch.setattr(home_routes, "engine", session.get_bind())
 
     config = SystemConfiguration(
@@ -90,12 +97,14 @@ def client_factory(session, seed, monkeypatch):
     session.commit()
     session.refresh(config)
 
-    def make_client(role_name):
+    def make_client(role_name, permissions=None):
         backend_main.app.dependency_overrides[get_session] = lambda: session
         if role_name is None:
             backend_main.app.dependency_overrides.pop(get_current_user, None)
         else:
-            user = _make_role_user(session, role_name, config.id)
+            user = _make_role_user(
+                session, role_name, config.id, permissions=permissions
+            )
             backend_main.app.dependency_overrides[get_current_user] = lambda: user
         return TestClient(backend_main.app)
 
@@ -285,6 +294,23 @@ def test_telegram_and_auth_gates(client_factory):
             assert client.post("/telegram/send", json={}).status_code == 403
     with client_factory(None) as client:
         assert client.post("/auth/login/", json={}).status_code == 422
+
+
+def test_telegram_stays_admin_role_only(client_factory):
+    payload = {"title": "Test", "message": "Hello"}
+    with client_factory("Admin") as client:
+        response = client.post("/telegram/send", json=payload)
+        assert response.status_code == 200, response.text
+
+    with client_factory(
+        "Config Editor", {"system_configuration": "full"}
+    ) as client:
+        response = client.post("/telegram/send", json=payload)
+        assert response.status_code == 403, response.text
+
+    with client_factory("Owner") as client:
+        response = client.post("/telegram/send", json=payload)
+        assert response.status_code == 403, response.text
 
 
 def test_no_token_is_rejected(client_factory):

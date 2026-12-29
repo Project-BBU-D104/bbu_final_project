@@ -115,12 +115,18 @@ def test_other_users_cannot_approve_or_reject_on_create_or_update(
     actor.role.name = "Cashier"
     forbidden = client.post("/purchase_request/", json=request_payload(seed, status=status))
     assert forbidden.status_code == 403, forbidden.text
+    assert forbidden.json()["detail"] == (
+        "Insufficient permission to approve or reject purchase requests."
+    )
 
     pending = client.post("/purchase_request/", json=request_payload(seed))
     assert pending.status_code == 200, pending.text
     url = f"/purchase_request/{pending.json()['id']}"
     forbidden = client.put(url, json={"status": status})
     assert forbidden.status_code == 403, forbidden.text
+    assert forbidden.json()["detail"] == (
+        "Insufficient permission to approve or reject purchase requests."
+    )
 
     edited = client.put(url, json={"reason": "Edited", "status": "pending"})
     assert edited.status_code == 200, edited.text

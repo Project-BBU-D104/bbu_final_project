@@ -7,6 +7,12 @@ from app.core.permissions import validate_permission_map
 from app.schemas.role.role import RoleSimple
 
 class UserCreate(SQLModel):
+    """User create/update payload.
+
+    On update, `permissions=None` preserves the stored overrides while `{}`
+    clears them.
+    """
+
     name: str
     email: str
     password: str
