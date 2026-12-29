@@ -57,9 +57,12 @@ class FakePurchaseRequestService implements PurchaseRequestService {
   List<Map<String, dynamic>> items = [];
   bool failGet = false;
   bool failWrite = false;
+  bool failItemCreate = false;
+  bool failRequestDelete = false;
   int createCalls = 0;
   int updateCalls = 0;
   int deleteCalls = 0;
+  final deletedItemIds = <int>[];
   Map<String, dynamic>? lastCreatedData;
   Map<String, dynamic>? lastUpdatedData;
   Map<String, dynamic>? lastCreatedItemData;
@@ -118,7 +121,7 @@ class FakePurchaseRequestService implements PurchaseRequestService {
   @override
   Future<dynamic> deletePurchaseRequest(int id) async {
     deleteCalls++;
-    if (failWrite) throw Exception('failed');
+    if (failWrite || failRequestDelete) throw Exception('failed');
     requests = requests.where((request) => request['id'] != id).toList();
     return true;
   }
@@ -132,7 +135,7 @@ class FakePurchaseRequestService implements PurchaseRequestService {
   @override
   Future<dynamic> createPurchaseRequestItem(Map<String, dynamic> data) async {
     lastCreatedItemData = data;
-    if (failWrite) throw Exception('failed');
+    if (failWrite || failItemCreate) throw Exception('failed');
     final created = {'id': 10, ...data};
     items = [...items, created];
     return created;
@@ -150,6 +153,7 @@ class FakePurchaseRequestService implements PurchaseRequestService {
   @override
   Future<dynamic> deletePurchaseRequestItem(int id) async {
     if (failWrite) throw Exception('failed');
+    deletedItemIds.add(id);
     items = items.where((item) => item['id'] != id).toList();
     return true;
   }
@@ -200,6 +204,7 @@ void setUpPurchaseRequestTests() {
     locator.registerSingleton<IStorageService>(purchaseRequestStorage);
   }
   purchaseRequestStorage.stored['user']['role'] = 'Cashier';
+  (purchaseRequestStorage.stored['user'] as Map).remove('permissions');
   Get.testMode = true;
 }
 

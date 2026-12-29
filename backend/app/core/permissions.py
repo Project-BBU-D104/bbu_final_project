@@ -61,7 +61,8 @@ _STOCK_MANAGER = {
     "stock_adjustment": "full",
     "stock_transfer": "full",
     "purchase": "full",
-    # Edit (not full) keeps approval admin-only until an admin grants full.
+    # Edit (not full) allows request/item edits but keeps approval and deleting
+    # the request admin-only until an admin grants full.
     "purchase_request": "edit",
     "purchase_payment": "full",
     "system_configuration": "view",

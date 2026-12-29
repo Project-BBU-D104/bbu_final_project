@@ -1,8 +1,12 @@
+from datetime import datetime, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import select
 
 import main as backend_main
+from app.models.product import Product
+from app.models.purchase_requests import PurchaseRequest
 from app.models.role import Role
 from app.models.system_configuration import SystemConfiguration
 from app.models.user import User
@@ -40,6 +44,12 @@ ROUTER_MATRIX = (
     ("sale_payment", "/sale_payment/", ("Admin", "Cashier"), ("Supervisor",)),
     ("audit_logs", "/audit_logs/", ("Admin",), ("Supervisor",)),
 )
+
+# DELETE defaults to full except where the router grants edit-level deletion.
+DELETE_ROLE_OVERRIDES = {
+    "purchase_request": ("Admin",),
+    "purchase_request_items": ("Admin", "Stock Manager"),
+}
 
 
 def _make_role_user(session, role_name, config_id):
@@ -117,6 +127,82 @@ def test_router_role_gates(
             assert post_response.status_code != 403, (name, role_name, post_response.text)
         else:
             assert post_response.status_code == 403, (name, role_name, post_response.text)
+
+        delete_roles = DELETE_ROLE_OVERRIDES.get(name, write_roles)
+        delete_response = client.delete(f"{path.rstrip('/')}/999999")
+        if role_name in delete_roles:
+            assert delete_response.status_code != 403, (
+                name,
+                role_name,
+                delete_response.text,
+            )
+        else:
+            assert delete_response.status_code == 403, (
+                name,
+                role_name,
+                delete_response.text,
+            )
+
+
+def test_stock_manager_mutates_request_items_but_cannot_delete_request(
+    client_factory, session, seed
+):
+    product = Product(
+        category_id=seed["category"].id,
+        currency_id=seed["currency"].id,
+        unit_id=seed["unit"].id,
+        name="Cola",
+        barcode="COLA-1",
+        photo="",
+    )
+    purchase_request = PurchaseRequest(
+        warehouse_id=seed["warehouse_a"].id,
+        request_no="PR-TEST-1",
+        request_type="purchase",
+        requested_by="Stock Manager",
+        approved_by="",
+        status="pending",
+        reason="Restock",
+        request_date=datetime.now(timezone.utc),
+    )
+    session.add_all([product, purchase_request])
+    session.commit()
+    session.refresh(product)
+    session.refresh(purchase_request)
+
+    with client_factory("Stock Manager") as client:
+        created = client.post(
+            "/purchase_request_items/",
+            json={
+                "stock_request_id": purchase_request.id,
+                "product_id": product.id,
+                "unit": "pc",
+                "qty": 2,
+            },
+        )
+        assert created.status_code == 200, created.text
+        item_id = created.json()["id"]
+
+        updated = client.put(
+            f"/purchase_request_items/{item_id}",
+            json={"qty": 5},
+        )
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["qty"] == 5
+
+        deleted = client.delete(f"/purchase_request_items/{item_id}")
+        assert deleted.status_code == 200, deleted.text
+
+        request_delete = client.delete(
+            f"/purchase_request/{purchase_request.id}"
+        )
+        assert request_delete.status_code == 403, request_delete.text
+
+    with client_factory("Admin") as client:
+        admin_delete = client.delete(
+            f"/purchase_request/{purchase_request.id}"
+        )
+        assert admin_delete.status_code == 200, admin_delete.text
 
 
 @pytest.mark.parametrize(

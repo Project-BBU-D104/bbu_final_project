@@ -4,6 +4,7 @@ import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/ui/app_tokens.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:frontend/widget/image_upload_widget.dart';
 import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
@@ -23,6 +24,7 @@ class _UserFormWidgetState extends State<UserFormWidget> {
   final upload = Get.put(ImageUploadController());
 
   bool get isEdit => widget.userId != null;
+  bool get canManageAccess => RoleAccess.canFull('user');
 
   @override
   void initState() {
@@ -124,26 +126,28 @@ class _UserFormWidgetState extends State<UserFormWidget> {
                               controlAffinity: ListTileControlAffinity.leading,
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.lg),
-                          Text(
-                            'Special permissions'.tr,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
+                          if (canManageAccess) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            Text(
+                              'Special permissions'.tr,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          PermissionEditor(
-                            values: ctr.permissions,
-                            allowInherit: true,
-                            enabled: !saving,
-                            onChanged: (module, level) {
-                              if (level == null) {
-                                ctr.permissions.remove(module);
-                              } else {
-                                ctr.permissions[module] = level;
-                              }
-                            },
-                          ),
+                            const SizedBox(height: AppSpacing.sm),
+                            PermissionEditor(
+                              values: ctr.permissions,
+                              allowInherit: true,
+                              enabled: !saving,
+                              onChanged: (module, level) {
+                                if (level == null) {
+                                  ctr.permissions.remove(module);
+                                } else {
+                                  ctr.permissions[module] = level;
+                                }
+                              },
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xxl),
@@ -226,7 +230,7 @@ class _UserFormWidgetState extends State<UserFormWidget> {
               ),
             )
             .toList(),
-        onChanged: ctr.isLoading.value
+        onChanged: ctr.isLoading.value || (isEdit && !canManageAccess)
             ? null
             : (value) => ctr.selectedRole.value = value,
         validator: (value) =>

@@ -24,48 +24,55 @@ class PermissionEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final module in RoleAccess.modules)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            child: Row(
-              children: [
-                Expanded(child: Text(module.label.tr)),
-                const SizedBox(width: AppSpacing.md),
-                DropdownButton<String>(
-                  value: values[module.key] ?? (allowInherit ? '__inherit__' : 'none'),
-                  isDense: true,
-                  onChanged: enabled
-                      ? (value) => onChanged(
-                          module.key,
-                          value == '__inherit__' ? null : value,
-                        )
-                      : null,
-                  items: [
-                    if (allowInherit)
+    return Obx(
+      () => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final module in RoleAccess.modules)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Row(
+                children: [
+                  Expanded(child: Text(module.label.tr)),
+                  const SizedBox(width: AppSpacing.md),
+                  DropdownButton<String>(
+                    value:
+                        values[module.key] ??
+                        (allowInherit ? '__inherit__' : 'none'),
+                    isDense: true,
+                    onChanged: enabled
+                        ? (value) => onChanged(
+                            module.key,
+                            value == '__inherit__' ? null : value,
+                          )
+                        : null,
+                    items: [
+                      if (allowInherit)
+                        DropdownMenuItem(
+                          value: '__inherit__',
+                          child: Text('Use role default'.tr),
+                        ),
                       DropdownMenuItem(
-                        value: '__inherit__',
-                        child: Text('Use role default'.tr),
+                        value: 'none',
+                        child: Text('No access'.tr),
                       ),
-                    DropdownMenuItem(value: 'none', child: Text('No access'.tr)),
-                    DropdownMenuItem(
-                      value: 'view',
-                      child: Text('View only'.tr),
-                    ),
-                    DropdownMenuItem(value: 'edit', child: Text('Edit'.tr)),
-                    DropdownMenuItem(
-                      value: 'full',
-                      child: Text('Full permission'.tr),
-                    ),
-                  ],
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
+                      DropdownMenuItem(
+                        value: 'view',
+                        child: Text('View only'.tr),
+                      ),
+                      DropdownMenuItem(value: 'edit', child: Text('Edit'.tr)),
+                      DropdownMenuItem(
+                        value: 'full',
+                        child: Text('Full permission'.tr),
+                      ),
+                    ],
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -66,6 +66,12 @@ class FakeProfileService implements ProfileService {
   final verifyCalls = <Map<String, dynamic>>[];
 
   @override
+  Future<dynamic> getMe() async => {};
+
+  @override
+  Future<void> refreshStoredPermissions() async {}
+
+  @override
   Future<dynamic> updateProfile(Map<String, dynamic> data) async {
     updateCalls.add(data);
     return {'id': 5, ...data};

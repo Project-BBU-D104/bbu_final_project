@@ -75,11 +75,15 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid user")
     return user
 
-def require_permission(module: str):
+def require_permission(module: str, *, methods=None):
     from app.core.permissions import LEVEL_RANK, effective_permissions
 
+    method_overrides = methods or {}
+
     def checker(request: Request, user=Depends(get_current_user)):
-        if request.method in ("GET", "HEAD"):
+        if request.method in method_overrides:
+            required = method_overrides[request.method]
+        elif request.method in ("GET", "HEAD"):
             required = "view"
         elif request.method == "DELETE":
             required = "full"

@@ -131,7 +131,9 @@ class RoleAccess {
   };
 
   static IStorageService? get _storage =>
-      locator.isRegistered<IStorageService>() ? locator<IStorageService>() : null;
+      locator.isRegistered<IStorageService>()
+      ? locator<IStorageService>()
+      : null;
 
   static Map<String, dynamic>? _currentUser() {
     try {
@@ -176,15 +178,25 @@ class RoleAccess {
     return _legacyLevel(module);
   }
 
-  static bool canView(String module) => _rank[levelFor(module)]! >= _rank['view']!;
+  static bool canView(String module) =>
+      _rank[levelFor(module)]! >= _rank['view']!;
 
   // Legacy sessions had no per-action gates on most screens, so keep them
   // visible until the user logs in and receives a permissions map.
   static bool canEdit(String module) =>
       !hasStoredPermissions || _rank[levelFor(module)]! >= _rank['edit']!;
 
-  static bool canFull(String module) =>
-      !hasStoredPermissions || _rank[levelFor(module)]! >= _rank['full']!;
+  static bool canFull(String module) {
+    if (hasStoredPermissions) {
+      return _rank[levelFor(module)]! >= _rank['full']!;
+    }
+    final role = _legacyRole();
+    if (role == 'admin' || role == 'owner') return true;
+    if (module == 'purchase_request') return false;
+    const knownRoles = {'stock manager', 'cashier', 'supervisor'};
+    if (!knownRoles.contains(role)) return true;
+    return (_legacyEditModules[role] ?? const {}).contains(module);
+  }
 
   static bool legacyCanEdit(String module) {
     final role = _legacyRole();

@@ -222,6 +222,9 @@ void main() {
   });
 
   testWidgets('detail renders placeholders for missing fields', (tester) async {
+    purchaseRequestStorage.stored['user']['permissions'] = {
+      'purchase_request': 'full',
+    };
     Get.put(
       PurchaseRequestController(
         service: FakePurchaseRequestService(),
@@ -388,6 +391,9 @@ void main() {
   testWidgets('detail keeps actions in the header on desktop only', (
     tester,
   ) async {
+    purchaseRequestStorage.stored['user']['permissions'] = {
+      'purchase_request': 'full',
+    };
     Get.put(
       PurchaseRequestController(
         service: FakePurchaseRequestService(),
@@ -468,6 +474,9 @@ void main() {
   testWidgets('card exposes edit and delete in the actions menu', (
     tester,
   ) async {
+    purchaseRequestStorage.stored['user']['permissions'] = {
+      'purchase_request': 'full',
+    };
     Get.put(
       PurchaseRequestController(
         service: FakePurchaseRequestService(),

@@ -388,7 +388,11 @@ class PurchaseRequestController extends GetxController {
           line.itemId = int.tryParse(item["id"].toString());
         }
       } catch (_) {
-        await service.deletePurchaseRequest(requestId);
+        try {
+          await service.deletePurchaseRequest(requestId);
+        } catch (_) {
+          // Rollback can be denied for edit-level roles; keep the original error.
+        }
         rethrow;
       }
 

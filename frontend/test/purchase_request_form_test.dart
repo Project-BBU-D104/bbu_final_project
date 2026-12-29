@@ -6,6 +6,7 @@ import 'package:frontend/controllers/purchase/purchase_request_controller.dart';
 import 'package:frontend/screen/purchase_request/purchase_request_screen.dart';
 import 'package:frontend/screen/purchase_request/widget/add_purchase_request_widget.dart';
 import 'package:frontend/screen/purchase_request/widget/edit_purchase_request_widget.dart';
+import 'package:frontend/utils/role_access.dart';
 import 'package:get/get.dart';
 import 'purchase_request_test_support.dart';
 
@@ -262,6 +263,75 @@ void main() {
       expect(s.lastUpdatedData!.containsKey('approved_date'), isFalse);
     },
   );
+
+  testWidgets('edit-level manager can remove an item without status override', (
+    tester,
+  ) async {
+    purchaseRequestStorage.stored['user']
+      ..['role'] = 'Stock Manager'
+      ..['permissions'] = {'purchase_request': 'edit'};
+    addTearDown(
+      () =>
+          (purchaseRequestStorage.stored['user'] as Map).remove('permissions'),
+    );
+    final s = FakePurchaseRequestService()
+      ..requests = [purchaseRequestJson(1, requestNo: 'REQ-1')]
+      ..items = [
+        purchaseRequestItemJson(11, requestId: 1),
+        purchaseRequestItemJson(12, requestId: 1, productId: 2),
+      ];
+    final c = await seed(tester, s);
+    expect(RoleAccess.canEdit('purchase_request'), isTrue);
+    expect(RoleAccess.canFull('purchase_request'), isFalse);
+
+    unawaited(
+      c.editPurchaseRequest(
+        tester.element(find.byType(PurchaseRequestScreen)),
+        1,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(EditPurchaseRequestWidget), findsOneWidget);
+    expect(c.itemLines, hasLength(2));
+
+    await tester.tap(find.byTooltip('Remove item').first);
+    await tester.pumpAndSettle();
+    expect(c.itemLines, hasLength(1));
+    expect(c.removedItemIds, [11]);
+
+    await tester.ensureVisible(find.text('Save Changes'));
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(s.deletedItemIds, [11]);
+    expect(s.items.map((item) => item['id']), [12]);
+    expect(s.lastUpdatedData!.containsKey('status'), isFalse);
+    expect(s.lastUpdatedData!.containsKey('approved_date'), isFalse);
+    expect(s.deleteCalls, 0);
+    expect(find.byType(EditPurchaseRequestWidget), findsNothing);
+  });
+
+  testWidgets('rollback failure keeps the original save error', (tester) async {
+    final s = FakePurchaseRequestService()
+      ..failItemCreate = true
+      ..failRequestDelete = true;
+    final c = await seed(tester, s);
+    c.addPurchaseRequest(tester.element(find.byType(PurchaseRequestScreen)));
+    await tester.pumpAndSettle();
+    fill(c);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Create Request'));
+    await tester.tap(find.text('Create Request'));
+    await tester.pumpAndSettle();
+
+    expect(s.createCalls, 1);
+    expect(s.deleteCalls, 1);
+    expect(find.byType(AddPurchaseRequestWidget), findsOneWidget);
+    expect(
+      find.text('Unable to save purchase request. Please try again.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('save button shows progress while saving', (tester) async {
     final s = FakePurchaseRequestService()..createGate = Completer();

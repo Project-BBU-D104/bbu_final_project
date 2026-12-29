@@ -3,6 +3,14 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlmodel import Session, select
 from sqlalchemy.orm import joinedload
+from app.core.permissions import (
+    LEVEL_RANK,
+    PERMISSION_MODULES,
+    default_role_permissions,
+    effective_permissions,
+    has_permission,
+)
+from app.models.role import Role
 from app.models.user import User
 from app.schemas.user.user import (
     PasswordChange,
@@ -13,7 +21,41 @@ from app.schemas.user.user import (
 
 from app.security import hash_password, verify_password
 
-def create_user(session: Session, user: UserCreate):
+
+def _has_full_access(current_user, module: str) -> bool:
+    return current_user is None or has_permission(current_user, module, "full")
+
+
+def _role_permissions(role: Role) -> dict[str, str]:
+    if isinstance(role.permissions, dict):
+        return role.permissions
+    return default_role_permissions(role.name)
+
+
+def _ensure_role_not_above_caller(current_user, role: Role):
+    assigned = _role_permissions(role)
+    caller = effective_permissions(current_user)
+    for module in PERMISSION_MODULES:
+        if LEVEL_RANK.get(assigned.get(module, "none"), 0) > LEVEL_RANK.get(
+            caller.get(module, "none"), 0
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Cannot assign a role with higher permissions than your own",
+            )
+
+
+def create_user(session: Session, user: UserCreate, current_user=None):
+    role = session.get(Role, user.role_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Role not found")
+    if not _has_full_access(current_user, "user"):
+        if user.permissions:
+            raise HTTPException(
+                status_code=403,
+                detail="Editing user permissions requires full permission",
+            )
+        _ensure_role_not_above_caller(current_user, role)
     db_user = User(
         name=user.name,
         email=user.email,
@@ -44,9 +86,29 @@ def get_user(session: Session, user_id: int):
         select(User).options(joinedload(User.role)).where(User.id == user_id)
     ).first()
 
-def update_user(session: Session, user_id: int, user: UserCreate):
+def update_user(session: Session, user_id: int, user: UserCreate, current_user=None):
     db_user = session.get(User, user_id)
     if db_user:
+        role = session.get(Role, user.role_id)
+        if role is None:
+            raise HTTPException(status_code=404, detail="Role not found")
+        if not _has_full_access(current_user, "user"):
+            if user.role_id != db_user.role_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Changing user role requires full permission",
+                )
+            existing = (
+                db_user.permissions if isinstance(db_user.permissions, dict) else {}
+            )
+            requested = (
+                dict(user.permissions) if user.permissions is not None else existing
+            )
+            if requested != existing:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Editing user permissions requires full permission",
+                )
         db_user.name = user.name
         db_user.email = user.email
         # A blank password means "keep the stored one" (the edit form never

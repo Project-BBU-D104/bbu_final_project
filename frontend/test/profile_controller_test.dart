@@ -91,6 +91,12 @@ class FakeProfileService implements ProfileService {
   final verifyCalls = <Map<String, dynamic>>[];
 
   @override
+  Future<dynamic> getMe() async => {};
+
+  @override
+  Future<void> refreshStoredPermissions() async {}
+
+  @override
   Future<dynamic> updateProfile(Map<String, dynamic> data) async {
     updateCalls.add(data);
     if (updateGate != null) await updateGate!.future;
@@ -150,10 +156,7 @@ Future<void> tapButton(WidgetTester tester, String label) async {
 }
 
 Future<void> verifyPassword(WidgetTester tester) async {
-  final finder = find.widgetWithText(
-    OutlinedButton,
-    'Verify Current Password',
-  );
+  final finder = find.widgetWithText(OutlinedButton, 'Verify Current Password');
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
@@ -287,47 +290,48 @@ void main() {
     await closeToasts(tester);
   });
 
-  testWidgets('password change stays locked until the current one is verified', (
-    tester,
-  ) async {
-    final service = FakeProfileService();
-    final ctr = await pumpProfile(tester, service);
+  testWidgets(
+    'password change stays locked until the current one is verified',
+    (tester) async {
+      final service = FakeProfileService();
+      final ctr = await pumpProfile(tester, service);
 
-    await openPassword(tester);
-    ctr.currentPasswordCtrl.text = 'oldpass123';
-    ctr.newPasswordCtrl.text = 'newpass123';
-    ctr.confirmPasswordCtrl.text = 'newpass123';
-    await tester.pump();
+      await openPassword(tester);
+      ctr.currentPasswordCtrl.text = 'oldpass123';
+      ctr.newPasswordCtrl.text = 'newpass123';
+      ctr.confirmPasswordCtrl.text = 'newpass123';
+      await tester.pump();
 
-    TextField field(TextEditingController controller) => tester
-        .widgetList<TextField>(find.byType(TextField))
-        .singleWhere((f) => f.controller == controller);
-    expect(field(ctr.newPasswordCtrl).enabled, isFalse);
-    expect(field(ctr.confirmPasswordCtrl).enabled, isFalse);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Update Password'),
-          )
-          .onPressed,
-      isNull,
-    );
+      TextField field(TextEditingController controller) => tester
+          .widgetList<TextField>(find.byType(TextField))
+          .singleWhere((f) => f.controller == controller);
+      expect(field(ctr.newPasswordCtrl).enabled, isFalse);
+      expect(field(ctr.confirmPasswordCtrl).enabled, isFalse);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Update Password'),
+            )
+            .onPressed,
+        isNull,
+      );
 
-    await verifyPassword(tester);
+      await verifyPassword(tester);
 
-    expect(field(ctr.newPasswordCtrl).enabled, isTrue);
-    expect(field(ctr.confirmPasswordCtrl).enabled, isTrue);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Update Password'),
-          )
-          .onPressed,
-      isNotNull,
-    );
-    expect(service.verifyCalls, hasLength(1));
-    expect(service.passwordCalls, isEmpty);
-  });
+      expect(field(ctr.newPasswordCtrl).enabled, isTrue);
+      expect(field(ctr.confirmPasswordCtrl).enabled, isTrue);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Update Password'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(service.verifyCalls, hasLength(1));
+      expect(service.passwordCalls, isEmpty);
+    },
+  );
 
   testWidgets('new password length hint shows only while too short', (
     tester,

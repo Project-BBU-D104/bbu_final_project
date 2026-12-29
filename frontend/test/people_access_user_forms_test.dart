@@ -10,13 +10,47 @@ import 'package:frontend/controllers/image_upload_controller.dart';
 import 'package:frontend/controllers/role_controller.dart';
 import 'package:frontend/controllers/system_configuration_controller.dart';
 import 'package:frontend/controllers/user_controller.dart';
+import 'package:frontend/constants/enum.dart';
 import 'package:frontend/localization/app_translation.dart';
+import 'package:frontend/locator.dart';
 import 'package:frontend/services/main_service/user_service.dart';
+import 'package:frontend/services/storage_service.dart';
 import 'package:frontend/screen/user/widget/user_form_widget.dart';
 import 'package:frontend/themes/app_theme.dart';
 import 'package:frontend/ui/app_form.dart';
 import 'package:frontend/widget/app_cached_image.dart';
+import 'package:frontend/widget/permission_editor.dart';
 import 'package:get/get.dart';
+
+class _PermissionStorage implements IStorageService {
+  _PermissionStorage(this.user);
+
+  final Map<String, dynamic> user;
+
+  @override
+  Map<String, dynamic> get lastUserLoginRead => {'token': 't', 'user': user};
+  @override
+  String get currentUserRole => user['role']?.toString() ?? '';
+  @override
+  bool hasRole(String role) =>
+      currentUserRole.toLowerCase() == role.toLowerCase();
+  @override
+  T? readStorage<T>(StorageKey key) => null;
+  @override
+  Future<void> writeStorage(StorageKey key, dynamic value) async {}
+  @override
+  Future<void> removeStorage(StorageKey key) async {}
+  @override
+  Future<void> removeStorageMultiple(List<StorageKey> keys) async {}
+  @override
+  Future<void> appStartUpWrite({required String route}) async {}
+  @override
+  String get appStartUpRead => '';
+  @override
+  Future<void> lastUserLoginWrite({required Map<String, dynamic> data}) async {}
+  @override
+  Future<void> lastUserLoginRemove() async {}
+}
 
 class _SlowUsers implements UserService {
   final createResponse = Completer<dynamic>();
@@ -306,6 +340,54 @@ void main() {
     expect(
       tester.widget<AppCachedImage>(find.byType(AppCachedImage)).url,
       'https://cdn.example/users/next.png',
+    );
+  });
+
+  testWidgets('edit-only user manager cannot change role or permissions', (
+    tester,
+  ) async {
+    await locator.reset();
+    addTearDown(locator.reset);
+    locator.registerSingleton<IStorageService>(
+      _PermissionStorage({
+        'id': 1,
+        'role': 'Custom',
+        'permissions': {'user': 'edit'},
+      }),
+    );
+    await _openableForm(tester, const Size(1024, 480), editing: true);
+
+    expect(find.text('Special permissions'), findsNothing);
+    expect(find.byType(PermissionEditor), findsNothing);
+    final roleDropdown = find.byType(DropdownButtonFormField<String>).at(0);
+    expect(tester.state<FormFieldState<String>>(roleDropdown).value, '1');
+    expect(
+      tester.widget<DropdownButtonFormField<String>>(roleDropdown).onChanged,
+      isNull,
+    );
+    expect(find.text('Warehouse Role'), findsOneWidget);
+  });
+
+  testWidgets('full user manager can change role and permissions', (
+    tester,
+  ) async {
+    await locator.reset();
+    addTearDown(locator.reset);
+    locator.registerSingleton<IStorageService>(
+      _PermissionStorage({
+        'id': 1,
+        'role': 'Admin',
+        'permissions': {'user': 'full'},
+      }),
+    );
+    await _openableForm(tester, const Size(1024, 480), editing: true);
+
+    expect(find.text('Special permissions'), findsOneWidget);
+    expect(find.byType(PermissionEditor), findsOneWidget);
+    final roleDropdown = find.byType(DropdownButtonFormField<String>).at(0);
+    expect(
+      tester.widget<DropdownButtonFormField<String>>(roleDropdown).onChanged,
+      isNotNull,
     );
   });
 

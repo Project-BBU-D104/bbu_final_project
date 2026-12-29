@@ -54,7 +54,10 @@ for router, deps in (
     (purchase_router, [enable_low_stock_alerts, require_permission("purchase")]),
     (purchase_payments_router, [require_permission("purchase_payment")]),
     (purchase_requests_router, [require_permission("purchase_request")]),
-    (purchase_request_items_router, [require_permission("purchase_request")]),
+    (
+        purchase_request_items_router,
+        [require_permission("purchase_request", methods={"DELETE": "edit"})],
+    ),
     (sale_router, [enable_low_stock_alerts, require_permission("sale")]),
     (sale_payment_router, [require_permission("sale")]),
     (audit_logs_router, [require_permission("audit_logs")]),
